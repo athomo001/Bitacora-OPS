@@ -5,7 +5,7 @@
 # porque este Dockerfile necesita copiar frontend-v2/, que vive fuera de
 # backend-go/ — Docker no permite `COPY ../algo` con un contexto más chico.
 
-FROM node:24.22.1-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS frontend-build
+FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS frontend-build
 WORKDIR /src/frontend-v2
 RUN corepack enable
 COPY frontend-v2/package.json frontend-v2/pnpm-lock.yaml frontend-v2/pnpm-workspace.yaml ./
