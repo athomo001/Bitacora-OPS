@@ -5,24 +5,87 @@
   </picture>
 </p>
 
-# Bitácora Ops
+<h1 align="center">Bitácora Ops</h1>
+
+<p align="center"><strong>Español</strong> · <a href="README.en.md">English</a></p>
 
 <!-- Marca de autor en comentarios: Athan Espinoza -->
 
-<a href="https://github.com/sponsors/athomo001"><img src="https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor en GitHub Sponsors" /></a>
+<p align="center">
+  <strong>El turno, los tickets, las guardias y los clientes de tu SOC o NOC, en un solo lugar.</strong>
+</p>
 
-Bitácora de operaciones para centros **SOC** (ciberseguridad) y **NOC** (red), y para las áreas que trabajan con ellos: **TI**, **Infraestructura** y **CSM**. En un mismo lugar está:
+<p align="center">
+  <a href="https://github.com/athomo001/Bitacora-OPS/actions/workflows/e2e.yml"><img src="https://github.com/athomo001/Bitacora-OPS/actions/workflows/e2e.yml/badge.svg?branch=main" alt="Pruebas punta a punta" /></a>
+  <a href="https://github.com/athomo001/Bitacora-OPS/actions/workflows/seguridad.yml"><img src="https://github.com/athomo001/Bitacora-OPS/actions/workflows/seguridad.yml/badge.svg?branch=main" alt="Seguridad" /></a>
+  <a href="LICENSE.md"><img src="https://img.shields.io/badge/licencia-BSL%201.1-blue" alt="Licencia BSL 1.1" /></a>
+  <a href="https://github.com/sponsors/athomo001"><img src="https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white" alt="Sponsor en GitHub Sponsors" /></a>
+</p>
 
-- el registro del turno, el checklist de relevo y las guardias,
-- el escalamiento a contratas y equipos,
-- una ticketera ITIL con colas por área,
-- el inventario de equipos, la agenda de tareas y las notificaciones,
-- los reportes a clientes,
-- la auditoría de todo lo anterior.
+<p align="center">
+  <a href="#pantallas">Pantallas</a> ·
+  <a href="#qué-hace">Qué hace</a> ·
+  <a href="#inicio-rápido-desarrollo">Inicio rápido</a> ·
+  <a href="#documentación">Documentación</a> ·
+  <a href="#licencia">Licencia</a>
+</p>
 
-Es la **versión 2.0** del sistema que antes se llamaba BitacoraSOC. Es una reescritura completa en **Go + Angular + PostgreSQL**.
+<a href="docs/img/pantallas/bitacora.webp"><img src="docs/img/pantallas/bitacora.webp" alt="Bitácora del turno con el detalle de una ofensa" /></a>
 
-> **Estado (2026-10):** el núcleo y las áreas TI, Infra y CSM están construidos. Faltan la Gestión CSM (en validación), la segunda etapa de áreas y la wiki. Después viene el ensayo de paridad 2 y el corte. En producción sigue corriendo el legacy v1.x hasta ese día, que no tiene fecha fija. Lo hecho y lo que falta está en **[TAREAS.md](TAREAS.md)**. El corte se explica en [Migración desde el legacy](docs/migracion-legacy.md).
+Para centros **SOC** (ciberseguridad) y **NOC** (red), y para las áreas que trabajan con ellos: **TI**, **Infraestructura** y **CSM**. Se instala en tu servidor con Docker y está hecha en **Go, Angular y PostgreSQL**.
+
+> **Estado (diciembre de 2026):** en desarrollo, todavía sin una versión publicada. Lo hecho y lo que falta está en **[TAREAS.md](TAREAS.md)**. Reemplaza a BitacoraSOC 1.x; cómo pasar los datos se explica en [Migración desde el legacy](docs/migracion-legacy.md).
+
+---
+
+## Pantallas
+
+Todas las imágenes usan datos inventados. Haz clic en una para verla grande.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/img/pantallas/ticketera.webp"><img src="docs/img/pantallas/ticketera.webp" alt="Lista de tickets con su SLA y el detalle de uno" /></a><br /><strong>Ticketera</strong><br />Incidentes y requerimientos con SLA, que se pausa mientras se espera al proveedor.</td>
+    <td width="50%" valign="top"><a href="docs/img/pantallas/escalamiento.webp"><img src="docs/img/pantallas/escalamiento.webp" alt="Flujo de llamados de un servicio en tres niveles" /></a><br /><strong>Escalamiento</strong><br />A quién llamar y en qué orden. Cada intento queda registrado.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/img/pantallas/turnos.webp"><img src="docs/img/pantallas/turnos.webp" alt="Checklist de cierre y relevo del turno" /></a><br /><strong>Turnos y checklist</strong><br />El relevo con lo pendiente, las mantenciones y quién está de guardia.</td>
+    <td width="50%" valign="top"><a href="docs/img/pantallas/mapa.webp"><img src="docs/img/pantallas/mapa.webp" alt="Mapa con tres localidades por revisar" /></a><br /><strong>Mapa</strong><br />Incidentes, mantenciones y tickets por localidad, sobre OpenStreetMap.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/img/pantallas/reportes.webp"><img src="docs/img/pantallas/reportes.webp" alt="Formulario de informe de incidente con la vista previa del correo" /></a><br /><strong>Reportes a clientes</strong><br />Se llena el formulario y el correo se arma al lado, listo para enviar.</td>
+    <td width="50%" valign="top"><a href="docs/img/pantallas/inventario.webp"><img src="docs/img/pantallas/inventario.webp" alt="Lista de equipos y ficha de un firewall" /></a><br /><strong>Inventario</strong><br />Cada equipo con sus IP, responsables e historial de trabajos.</td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>Ver más pantallas</strong>: agenda, guardias, equipo, gestión de clientes, temas y login</summary>
+
+<br />
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/img/pantallas/agenda.webp"><img src="docs/img/pantallas/agenda.webp" alt="Calendario mensual con tareas de cada área" /></a><br /><strong>Agenda</strong><br />Tareas recurrentes por área, en días hábiles.</td>
+    <td width="50%" valign="top"><a href="docs/img/pantallas/guardias.webp"><img src="docs/img/pantallas/guardias.webp" alt="Línea de tiempo de la guardia" /></a><br /><strong>Guardias</strong><br />Quién está, quién sigue y dónde falta gente.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/img/pantallas/mi-equipo.webp"><img src="docs/img/pantallas/mi-equipo.webp" alt="Personas del departamento con su estado y tickets" /></a><br /><strong>Mi equipo</strong><br />La gente del área, cómo está hoy y su carga.</td>
+    <td width="50%" valign="top"><a href="docs/img/pantallas/actividad.webp"><img src="docs/img/pantallas/actividad.webp" alt="Mapa de calor de la actividad por hora y día" /></a><br /><strong>Actividad</strong><br />En qué horas y días trabaja el equipo.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/img/pantallas/gestion.webp"><img src="docs/img/pantallas/gestion.webp" alt="Ficha de un cliente con su estado y sus próximas acciones" /></a><br /><strong>Gestión de clientes</strong><br />Salud de cada cuenta, renovación, acciones y metas.</td>
+    <td width="50%" valign="top"><a href="docs/img/pantallas/indicadores.webp"><img src="docs/img/pantallas/indicadores.webp" alt="Gráfico de cumplimiento del SLA y carga por área" /></a><br /><strong>Indicadores</strong><br />Cumplimiento del SLA por cliente y por área.</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="docs/img/pantallas/tema-claro.webp"><img src="docs/img/pantallas/tema-claro.webp" alt="Ticketera en tema claro" /></a><br /><strong>Tema claro</strong><br />La misma ticketera de día.</td>
+    <td width="50%" valign="top"><a href="docs/img/pantallas/tema-rosa.webp"><img src="docs/img/pantallas/tema-rosa.webp" alt="Bitácora en tema rosa" /></a><br /><strong>Tema rosa</strong><br />Y en rosa.</td>
+  </tr>
+</table>
+
+**Seis temas para la pantalla de login:**
+
+<a href="docs/img/pantallas/login.webp"><img src="docs/img/pantallas/login.webp" alt="Los seis temas de login: moderno, CRT, InfoFlow, surrealismo, Windows 3.11 y Unix 89" /></a>
+
+</details>
 
 ---
 

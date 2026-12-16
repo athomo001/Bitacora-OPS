@@ -129,7 +129,7 @@ Los errores siguen **RFC 7807 (Problem Details)**:
 
 | Qué | Límite | Ventana |
 | --- | --- | --- |
-| Login fallido por IP | 5 intentos | 15 min (guardado en PostgreSQL) |
+| Login fallido por IP | 20 intentos | 15 min (guardado en PostgreSQL) |
 | API sin sesión, por IP | 300 peticiones | 15 min |
 | API con sesión, por usuario | 1.200 peticiones | 15 min |
 | PIN del enlace público de un ticket | 30 intentos por enlace | 15 min |

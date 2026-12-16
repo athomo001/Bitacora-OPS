@@ -10,6 +10,7 @@ Registro de cambios relevantes del proyecto.
 - **Logo propio** en vectorial (`frontend-v2/public/brand/`): claro, oscuro y chico. Va en la pestaña, la barra lateral, el login y el README; si la instalación sube su logo en Marca, manda ese.
 - Ejemplos, pruebas y muestras de correo usan nombres inventados.
 - `.gitignore` más estricto (claves, bases, respaldos, planillas, correos, capturas de red) y una carpeta `privado/` para datos propios.
+- El README muestra las pantallas, con datos inventados (`docs/img/pantallas/`), y tiene versión en inglés (`README.en.md`).
 - `scripts/hooks/pre-commit`: detiene el commit si trae nombres de la empresa o de clientes (`docs/desarrollo.md` §4).
 - Se quita `ISSUES.md`, el plan de trabajo del legacy.
 

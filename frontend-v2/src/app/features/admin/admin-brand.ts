@@ -73,7 +73,7 @@ import '../../core/i18n/packs/admin';
           <div class="adm-field">
             <span class="adm-label">{{ i18n.t('brand.logo') }}</span>
             <div class="br__file">
-              <span class="br__thumb">@if (b.logoUrl(); as l) { <img [src]="l" alt="" /> } @else { {{ title().charAt(0) }} }</span>
+              <span class="br__thumb">@if (b.logoUrl(); as l) { <img [src]="l" alt="" /> } @else { <img src="brand/logo-small.svg" alt="" /> }</span>
               <label class="br__drop" [class.br__drop--over]="over() === 'logo'" (dragover)="$event.preventDefault(); over.set('logo')" (dragleave)="over.set(null)" (drop)="drop($event, 'logo')">
                 {{ b.brand().logoName || i18n.t('brand.dropOrPick') }} · png/svg/webp
                 <input type="file" hidden accept="image/png,image/svg+xml,image/webp,image/jpeg" (change)="pick($event, 'logo')" />
@@ -147,7 +147,7 @@ import '../../core/i18n/packs/admin';
           <span class="adm-label">{{ i18n.t('brand.previewBar') }}</span>
           <div class="pv__tab"><img class="pv__fav" [src]="faviconSrc()" alt="" />{{ title() }}</div>
           <div class="pv__bar">
-            <span class="br__thumb" style="width: 26px; height: 26px">@if (b.logoUrl(); as l) { <img [src]="l" alt="" /> } @else { {{ title().charAt(0) }} }</span>
+            <span class="br__thumb" style="width: 26px; height: 26px">@if (b.logoUrl(); as l) { <img [src]="l" alt="" /> } @else { <img src="brand/logo-small.svg" alt="" /> }</span>
             <span class="pv__name" [style.font-family]="font() === 'custom' ? 'BrandTitle, inherit' : null">{{ title() }}</span>
           </div>
           <span class="adm-label">{{ i18n.t('brand.previewMail') }}</span>
