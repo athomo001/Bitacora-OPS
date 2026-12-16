@@ -1,0 +1,17 @@
+# Valores de ejemplo y de pruebas que el detector toma por claves. Son públicos a
+# propósito; la clave de cifrado de desarrollo la rechaza el servidor en producción
+# (backend-go/cmd/server/dev_flags.go). No agregar aquí nada que se use de verdad.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Ejemplos y datos de prueba"
+regexTarget = "secret"
+regexes = [
+  '''^dkbE1vL8G50ufsA0EsATSDDsu\+F1LAhKNNykSrG9Z3w=$''',
+  '''^(0011223344556677889{2}aabbccddeeff){2}$''',
+  '''^(Nueva-clave-12345|Otra-clave-2026|una-clave-de-12-o-mas)$''',
+  '''^(Abc23456789xyz|Ab3dEf7hJk9mNp)$''',
+  '''^wazuh-5712-ticket$''',
+  '''^eyJhbGciOiJIUzI1NiIs\.*$''',
+]
