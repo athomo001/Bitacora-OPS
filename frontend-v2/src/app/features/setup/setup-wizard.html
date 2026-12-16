@@ -1,0 +1,117 @@
+<main class="setup">
+  <header class="setup__header">
+    <h1 class="setup__title">{{ i18n.t('setup.title') }}</h1>
+    @if (step() !== 'done') {
+      <p class="setup__progress mono">{{ i18n.t('setup.step') }} {{ stepNumber() }} / {{ totalSteps() }}</p>
+    }
+  </header>
+
+  @switch (step()) {
+    @case ('modules') {
+      <section class="panel">
+        <h2 class="panel__title">{{ i18n.t('setup.modulesTitle') }}</h2>
+        <p class="panel__hint">{{ i18n.t('setup.modulesHint') }}</p>
+        <div class="setup__stack">
+          <label class="check-row">
+            <input type="checkbox" name="soc" [ngModel]="socEnabled()" (ngModelChange)="socEnabled.set($event)" />
+            <span>
+              <span class="check-row__label">{{ i18n.t('setup.soc') }}</span>
+              <span class="check-row__desc">{{ i18n.t('setup.socDesc') }}</span>
+            </span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" name="noc" [ngModel]="nocEnabled()" (ngModelChange)="nocEnabled.set($event)" />
+            <span>
+              <span class="check-row__label">{{ i18n.t('setup.noc') }}</span>
+              <span class="check-row__desc">{{ i18n.t('setup.nocDesc') }}</span>
+            </span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" name="tickets" [ngModel]="ticketsEnabled()" (ngModelChange)="ticketsEnabled.set($event)" />
+            <span>
+              <span class="check-row__label">{{ i18n.t('setup.tickets') }}</span>
+              <span class="check-row__desc">{{ i18n.t(ticketsOnly() ? 'setup.ticketsOnlyDesc' : 'setup.ticketsDesc') }}</span>
+            </span>
+          </label>
+        </div>
+        @if (!canContinueModules()) {
+          <p class="msg msg--error">{{ i18n.t('setup.pickOne') }}</p>
+        }
+        <div class="actions">
+          <app-button variant="primary" icon="arrow_forward" [disabled]="!canContinueModules()" (pressed)="goToAdmin()">
+            {{ i18n.t('setup.continue') }}
+          </app-button>
+        </div>
+      </section>
+    }
+
+    @case ('admin') {
+      <section class="panel">
+        <h2 class="panel__title">{{ i18n.t('setup.adminTitle') }}</h2>
+        <p class="panel__hint">{{ i18n.t('setup.adminHint') }}</p>
+        <form class="setup__stack" (ngSubmit)="createAdmin()">
+          @if (codeRequired()) {
+            <label class="field">
+              <span>{{ i18n.t('setup.code') }}</span>
+              <input class="mono" type="text" name="setupCode" autocomplete="off" aria-describedby="setup-code-hint" [ngModel]="setupCode()" (ngModelChange)="setupCode.set($event)" />
+            </label>
+            <p id="setup-code-hint" class="panel__hint">{{ i18n.t('setup.codeHint') }}</p>
+          }
+          <label class="field">
+            <span>{{ i18n.t('setup.username') }}</span>
+            <input type="text" name="username" autocomplete="username" [ngModel]="adminUsername()" (ngModelChange)="adminUsername.set($event)" />
+          </label>
+          <label class="field">
+            <span>{{ i18n.t('setup.email') }}</span>
+            <input type="email" name="email" autocomplete="email" [ngModel]="adminEmail()" (ngModelChange)="adminEmail.set($event)" />
+          </label>
+          <div class="field-grid">
+            <label class="field">
+              <span>{{ i18n.t('setup.password') }}</span>
+              <input type="password" name="password" autocomplete="new-password" [ngModel]="adminPassword()" (ngModelChange)="adminPassword.set($event)" />
+            </label>
+            <label class="field">
+              <span>{{ i18n.t('setup.passwordRepeat') }}</span>
+              <input type="password" name="passwordConfirm" autocomplete="new-password" [ngModel]="adminPasswordConfirm()" (ngModelChange)="adminPasswordConfirm.set($event)" />
+            </label>
+          </div>
+          @if (errorMessage()) {
+            <p class="msg msg--error">{{ errorMessage() }}</p>
+          }
+          <div class="actions">
+            <app-button variant="text" icon="arrow_back" [disabled]="loading()" (pressed)="backToModules()">{{ i18n.t('setup.back') }}</app-button>
+            <button type="submit" class="setup__submit" [disabled]="loading()">
+              {{ i18n.t(loading() ? 'setup.creating' : 'setup.createAdmin') }}
+            </button>
+          </div>
+        </form>
+      </section>
+    }
+
+    @case ('territory') {
+      <section class="panel">
+        <h2 class="panel__title">{{ i18n.t('setup.territoryTitle') }}</h2>
+        <p class="panel__hint">{{ i18n.t('setup.territoryHint') }}</p>
+        <app-territorial-labels-form />
+      </section>
+      <section class="panel">
+        <h2 class="panel__title">{{ i18n.t('setup.importTitle') }}</h2>
+        <p class="panel__hint">{{ i18n.t('setup.importHint') }}</p>
+        <app-territory-import />
+      </section>
+      <div class="actions">
+        <app-button variant="primary" icon="arrow_forward" (pressed)="finishTerritory()">{{ i18n.t('setup.finish') }}</app-button>
+      </div>
+    }
+
+    @case ('done') {
+      <section class="panel">
+        <h2 class="panel__title">{{ i18n.t('setup.doneTitle') }}</h2>
+        <p class="panel__hint">{{ i18n.tf('setup.doneHint', activeModules()) }}</p>
+        <div class="actions">
+          <app-button variant="primary" icon="login" (pressed)="enterApp()">{{ i18n.t('setup.enter') }}</app-button>
+        </div>
+      </section>
+    }
+  }
+</main>

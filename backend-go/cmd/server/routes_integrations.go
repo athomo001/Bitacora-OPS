@@ -1,0 +1,95 @@
+package main
+
+import (
+	"net/http"
+
+	"github.com/athomo001/Bitacora-OPS/backend-go/internal/middleware"
+)
+
+// GLPI, complementos, API de integraciones y enlaces públicos.
+func (a *app) integrationsRoutes(mux *http.ServeMux) {
+	mux.Handle("GET /api/glpi/config", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.GetConfig)))
+	mux.Handle("PUT /api/glpi/config", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.PutConfig)))
+	mux.Handle("POST /api/glpi/test", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.Test)))
+	mux.Handle("GET /api/glpi/catalog", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.Catalog)))
+	mux.Handle("POST /api/glpi/preview", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.Preview)))
+	mux.Handle("POST /api/glpi/import", a.admin(a.glpiHandler.RequireEnabled(middleware.LongRunning(a.glpiHandler.Import))))
+	mux.Handle("POST /api/glpi/link", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.Link)))
+	mux.Handle("GET /api/glpi/runs", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.Runs)))
+
+	// Tickets de GLPI en la Ticketera (10d.1, spec/18): solo para mirar.
+	mux.Handle("GET /api/glpi/tickets/config", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.GetTicketsConfig)))
+	mux.Handle("PUT /api/glpi/tickets/config", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.PutTicketsConfig)))
+	mux.Handle("GET /api/glpi/tickets/catalog", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.TicketsCatalog)))
+	mux.Handle("POST /api/glpi/tickets/sync", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.SyncTickets)))
+	mux.Handle("GET /api/glpi/tickets/runs", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.TicketRuns)))
+
+	// Escribir en GLPI (10d.2, spec/18 §4).
+	mux.Handle("GET /api/glpi/write/config", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.WriteConfig)))
+	mux.Handle("PUT /api/glpi/write/config", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.PutWriteConfig)))
+	mux.Handle("POST /api/glpi/write/test", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.TestWrite)))
+	mux.Handle("GET /api/glpi/write/queue", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.WriteQueue)))
+	mux.Handle("POST /api/glpi/write/retry", a.admin(a.glpiHandler.RequireEnabled(a.glpiHandler.RetryWrite)))
+	mux.Handle("GET /api/complements", a.complAdmin(a.complementsHandler.List))
+	mux.Handle("POST /api/complements", a.complAdmin(a.complementsHandler.CreateManual))
+	mux.Handle("GET /api/complements/active", a.complAuthed(a.complementsHandler.Active))
+	mux.Handle("POST /api/complements/uploads", a.complAdmin(middleware.LongRunning(a.complementsHandler.Upload)))
+	mux.Handle("GET /api/complements/uploads/{id}/preview", a.complAdmin(a.complementsHandler.Preview))
+	mux.Handle("POST /api/complements/uploads/{id}/publish", a.complAdmin(a.complementsHandler.Publish))
+	mux.Handle("GET /api/complements/{slug}", a.complAdmin(a.complementsHandler.Get))
+	mux.Handle("PATCH /api/complements/{slug}", a.complAdmin(a.complementsHandler.Patch))
+	mux.Handle("DELETE /api/complements/{slug}", a.complAdmin(a.complementsHandler.Delete))
+	mux.Handle("POST /api/complements/{slug}/token", a.complAdmin(a.complementsHandler.RegenerateToken))
+	mux.Handle("POST /api/complements/{slug}/test", a.complAdmin(a.complementsHandler.Test))
+	mux.Handle("POST /api/complements/{slug}/embed", a.complOpen(a.complementsHandler.Embed))
+	mux.Handle("POST /api/complements/{slug}/entries", a.complAuthed(a.complementsHandler.CreateEntry))
+
+	// Complementos que agregan funciones (10i, spec/11 §12).
+	mux.Handle("GET /api/complements/slots", a.complAuthed(a.complementsHandler.Slots))
+	mux.Handle("PUT /api/complements/{slug}/approvals", a.complAdmin(a.complementsHandler.SetApprovals))
+	mux.Handle("POST /api/complements/{slug}/manifest", a.complAdmin(a.complementsHandler.RefreshManifest))
+	mux.Handle("GET /api/complements/{slug}/settings", a.complAdmin(a.complementsHandler.GetSettings))
+	mux.Handle("PUT /api/complements/{slug}/settings", a.complAdmin(a.complementsHandler.PutSettings))
+	mux.Handle("POST /api/complements/{slug}/api", a.complOpen(a.complementsHandler.APIRequest))
+	mux.Handle("POST /api/complements/{slug}/note", a.complAuthed(a.complementsHandler.AddNote))
+
+	// Complement Runtime API (ruta del legacy): token de aplicación, no sesión.
+	mux.HandleFunc("GET /api/internal/versions", a.runtimeAPI.Versions)
+	mux.Handle("GET /api/internal/v1/context", a.runtimeAPI.Auth("READ_CONTEXT", a.runtimeAPI.Context))
+	mux.Handle("POST /api/internal/v1/log-entry", a.runtimeAPI.Auth("WRITE_ENTRIES", a.runtimeAPI.LogEntry))
+	mux.Handle("GET /api/internal/v1/query-general", a.runtimeAPI.Auth("READ_LOGS", a.runtimeAPI.QueryGeneral))
+	mux.Handle("GET /api/internal/v1/storage", a.runtimeAPI.Auth("READ_STORAGE", a.runtimeAPI.StorageGet))
+	mux.Handle("POST /api/internal/v1/storage", a.runtimeAPI.Auth("WRITE_STORAGE", a.runtimeAPI.StoragePut))
+	mux.Handle("POST /api/internal/v1/log", a.runtimeAPI.Auth("WRITE_LOGS", a.runtimeAPI.Log))
+	mux.Handle("GET /api/internal/v1/settings", a.runtimeAPI.Auth("", a.runtimeAPI.Settings))
+	mux.Handle("GET /api/internal/v1/credentials", a.runtimeAPI.Auth("", a.runtimeAPI.Credentials))
+	mux.Handle("GET /api/public-links", a.admin(a.publicLinksHandler.List))
+	mux.Handle("GET /api/public-links/meta", a.admin(a.publicLinksHandler.Meta))
+	mux.Handle("POST /api/public-links", a.admin(a.publicLinksHandler.Create))
+	mux.Handle("POST /api/public-links/{id}/rotate", a.admin(a.publicLinksHandler.Rotate))
+	mux.Handle("PATCH /api/public-links/{id}", a.admin(a.publicLinksHandler.Patch))
+	mux.Handle("DELETE /api/public-links/{id}", a.admin(a.publicLinksHandler.Delete))
+	mux.Handle("GET /api/public/views/{token}", a.public(a.publicLinksHandler.View))
+	mux.Handle("GET /api/integrations/meta", a.admin(a.integrationsHandler.Meta))
+	mux.Handle("GET /api/integrations/destinations", a.admin(a.integrationsHandler.ListDestinations))
+	mux.Handle("POST /api/integrations/destinations", a.admin(a.integrationsHandler.CreateDestination))
+	mux.Handle("PUT /api/integrations/destinations/{id}", a.admin(a.integrationsHandler.UpdateDestination))
+	mux.Handle("DELETE /api/integrations/destinations/{id}", a.admin(a.integrationsHandler.DeleteDestination))
+	mux.Handle("POST /api/integrations/destinations/{id}/test", a.admin(a.integrationsHandler.TestDestination))
+	mux.Handle("GET /api/integrations/keys", a.admin(a.integrationsHandler.ListKeys))
+	mux.Handle("POST /api/integrations/keys", a.admin(a.integrationsHandler.CreateKey))
+	mux.Handle("POST /api/integrations/keys/{id}/revoke", a.admin(a.integrationsHandler.RevokeKey))
+	mux.Handle("GET /api/integrations/keys/{id}/requests", a.admin(a.integrationsHandler.KeyRequests))
+	mux.Handle("GET /api/v1", a.integrationsAPI.Route("", a.integrationsAPI.Discovery))
+	mux.Handle("GET /api/v1/entries", a.integrationsAPI.Route("entries:read", a.integrationsAPI.ListEntries))
+	mux.Handle("GET /api/v1/entries/{id}", a.integrationsAPI.Route("entries:read", a.integrationsAPI.GetEntry))
+	mux.Handle("POST /api/v1/entries", a.integrationsAPI.Route("entries:write", a.integrationsAPI.CreateEntry))
+	mux.Handle("POST /api/v1/entries/{id}/comments", a.integrationsAPI.Route("entries:write", a.integrationsAPI.CommentEntry))
+	mux.Handle("GET /api/v1/clients", a.integrationsAPI.Route("clients:read", a.integrationsAPI.ListClients))
+	mux.Handle("GET /api/v1/oncall", a.integrationsAPI.Route("oncall:read", a.integrationsAPI.OnCall))
+	mux.Handle("GET /api/v1/tickets", a.integrationsAPI.Route("tickets:read", a.integrationsAPI.ListTickets))
+	mux.Handle("GET /api/v1/tickets/{ref}", a.integrationsAPI.Route("tickets:read", a.integrationsAPI.GetTicket))
+	mux.Handle("POST /api/v1/tickets", a.integrationsAPI.Route("tickets:write", a.integrationsAPI.CreateTicket))
+	mux.Handle("POST /api/v1/tickets/{ref}/comments", a.integrationsAPI.Route("tickets:write", a.integrationsAPI.CommentTicket))
+	mux.Handle("POST /api/v1/reports/incident", a.integrationsAPI.Route("", a.integrationsAPI.IncidentReport))
+}

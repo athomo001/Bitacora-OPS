@@ -1,0 +1,12 @@
+{
+  "reportData": {
+    "ofensa": "1772",
+    "tipoOperacion": "Ofensas",
+    "nombreEvento": "Firewall Deny"
+  },
+  "images": [],
+  "logoCid": null,
+  "autor": "pveloso",
+  "brandName": "Bitácora Demo",
+  "paletteKey": "cdc-verde"
+}

@@ -1,0 +1,82 @@
+@import url("./styles/tokens.css");
+@import url("./styles/fonts.css");
+@import url("./styles/forms.css");
+@import url("./styles/pills.css");
+@import url("./styles/admin-kit.css");
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* IPs, timestamps, IDs de circuito: siempre monoespaciado — regla 1.2 */
+.mono {
+  font-family: var(--font-mono);
+}
+
+/*
+ * Fondo de los diálogos (CDK Dialog): CDK pone la estructura del overlay,
+ * pero el color del fondo es del tema. Sin esto la pantalla de atrás no se
+ * oscurecía (diseño aprobado del popup de turno).
+ */
+.cdk-overlay-dark-backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+/*
+ * Impresión / "Exportar PDF" (historial de checklists): solo el contenido,
+ * sin barra lateral ni controles, y con el alto real en vez del scroll.
+ */
+@media print {
+  .shell__sidebar,
+  .shifts__head,
+  .no-print {
+    /* Tiene que ganarle a los estilos encapsulados de cada componente. */
+    /* stylelint-disable-next-line declaration-no-important */
+    display: none !important;
+  }
+
+  html,
+  body,
+  .shell,
+  .shell__workspace {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+}
+
+/*
+ * «Descargar PDF» desde un diálogo (Gestión → Exportar resumen): se imprime
+ * solo el diálogo, sin la página de atrás ni el fondo oscuro.
+ */
+@media print {
+  body.print-dialog > :not(.cdk-overlay-container),
+  body.print-dialog .cdk-overlay-backdrop,
+  body.print-dialog .app-modal__header,
+  body.print-dialog .app-modal__footer {
+    /* stylelint-disable-next-line declaration-no-important */
+    display: none !important;
+  }
+
+  body.print-dialog .cdk-overlay-container,
+  body.print-dialog .cdk-global-overlay-wrapper,
+  body.print-dialog .cdk-overlay-pane {
+    position: static;
+    display: block;
+  }
+}

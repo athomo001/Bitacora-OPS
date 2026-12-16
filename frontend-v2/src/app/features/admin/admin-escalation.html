@@ -1,0 +1,138 @@
+@if (!area()) {
+  <header class="adm-head">
+    <div>
+      <h2 class="adm-title">{{ i18n.t('admin.nav.escalation') }}</h2>
+      <p class="adm-muted">{{ i18n.t('escAdmin.subtitle') }}</p>
+    </div>
+  </header>
+}
+
+@if (error(); as e) { <p class="adm-error" role="alert">{{ e }}</p> }
+
+<div class="adm-split">
+  <section class="adm-card">
+    <div class="adm-card__head">
+      <h3 class="adm-card__title"><mat-icon>call_split</mat-icon>{{ i18n.t('escAdmin.policies') }} <span class="mono adm-secondary">{{ policies().length }}</span></h3>
+    </div>
+    <p class="adm-card__note ea__lead">{{ i18n.t('escAdmin.policiesHint') }}</p>
+    <form class="adm-row ea__form" (ngSubmit)="createPolicy()">
+      <label class="adm-field adm-field--narrow">
+        <span class="adm-label">{{ i18n.t('escAdmin.appliesTo') }}</span>
+        <select class="adm-input" name="policyKind" [ngModel]="policyKind()" (ngModelChange)="policyKind.set($event); policyTarget.set('')">
+          @for (k of kinds(); track k) { <option [value]="k">{{ i18n.t(kindKey(k)) }}</option> }
+        </select>
+      </label>
+      <label class="adm-field">
+        <span class="adm-label">{{ i18n.t('escAdmin.target') }}</span>
+        <select class="adm-input" name="policyTarget" [ngModel]="policyTarget()" (ngModelChange)="policyTarget.set($event)">
+          <option value="">{{ i18n.t('teams.pick') }}</option>
+          @for (o of targetOptions(); track o.id) { <option [value]="o.id">{{ o.label }}</option> }
+        </select>
+      </label>
+      @if (!area() && areaList().length > 1) {
+        <label class="adm-field adm-field--narrow">
+          <span class="adm-label">{{ i18n.t('escAdmin.ownerArea') }}</span>
+          <select class="adm-input" name="newArea" [ngModel]="newArea()" (ngModelChange)="newArea.set($event)">
+            @for (a of areaList(); track a.code) { <option [value]="a.code">{{ a.name }}</option> }
+          </select>
+        </label>
+      }
+      <button type="submit" class="adm-btn adm-btn--primary" [disabled]="busy() || !policyTarget()"><mat-icon>add</mat-icon>{{ i18n.t('escAdmin.createPolicy') }}</button>
+    </form>
+    <div class="adm-table-wrap">
+      <table class="adm-table">
+        <thead><tr><th>{{ i18n.t('escAdmin.appliesTo') }}</th><th>{{ i18n.t('escAdmin.steps') }}</th></tr></thead>
+        <tbody>
+          @for (p of policies(); track p.id) {
+            <tr class="adm-row-click" [class.adm-row--active]="selectedId() === p.id" appRowAction (click)="select(p)">
+              <td>
+                <span class="pill tone-neutral">{{ i18n.t(kindKey(kindOf(p))) }}</span>
+                @if (!area()) { <span class="pill tone-accent">{{ areaName(p.area) }}</span> }
+                <strong class="adm-block ea__name">{{ targetName(p) }}</strong>
+              </td>
+              <td class="adm-small adm-secondary">{{ stepsSummary(p) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (!policies().length) { <p class="adm-empty">{{ i18n.t('escAdmin.noPolicies') }}</p> }
+    </div>
+  </section>
+
+  <section class="adm-card">
+    @if (selected(); as p) {
+      <div class="adm-card__head">
+        <h3 class="adm-card__title"><mat-icon>format_list_numbered</mat-icon>{{ targetName(p) }}</h3>
+        @if (confirmDelete()) {
+          <span class="ea__confirm adm-push">
+            {{ i18n.t('escAdmin.confirmDelete') }}
+            <button type="button" class="adm-btn" (click)="confirmDelete.set(false)">{{ i18n.t('adminChecklist.cancel') }}</button>
+            <button type="button" class="adm-btn adm-btn--danger" [disabled]="busy()" (click)="deletePolicy(p)">{{ i18n.t('adminChecklist.delete') }}</button>
+          </span>
+        } @else {
+          <button type="button" class="adm-btn adm-btn--danger adm-push" (click)="confirmDelete.set(true)"><mat-icon>delete_outline</mat-icon>{{ i18n.t('escAdmin.deletePolicy') }}</button>
+        }
+      </div>
+      @if (!area() && areaList().length > 1) {
+        <div class="ea__reminder">
+          <div class="adm-field">
+            <span class="adm-label">{{ i18n.t('escAdmin.ownerArea') }}</span>
+            <span class="ea__owner" role="group" [attr.aria-label]="i18n.t('escAdmin.ownerArea')">
+              @for (a of areaList(); track a.code) {
+                <button type="button" class="seg" [attr.aria-pressed]="p.area === a.code" [disabled]="busy()" (click)="setArea(p, a.code)">{{ a.name }}</button>
+              }
+            </span>
+            <span class="adm-small adm-muted">{{ i18n.t('escAdmin.ownerHint') }}</span>
+          </div>
+        </div>
+      }
+      <form class="ea__reminder" (ngSubmit)="saveReminder(p)">
+        <label class="adm-field">
+          <span class="adm-label">{{ i18n.t('escAdmin.reminder') }}</span>
+          <input class="adm-input" name="reminder" [placeholder]="i18n.t('escAdmin.reminderPlaceholder')" [ngModel]="reminder()" (ngModelChange)="reminder.set($event)" />
+        </label>
+        <button type="submit" class="adm-btn" [disabled]="busy() || reminder().trim() === (p.reminder ?? '')"><mat-icon>save</mat-icon>{{ i18n.t('admin.save') }}</button>
+      </form>
+      <app-escalation-steps [policy]="p" [teams]="teams()" [pools]="pools()" (changed)="replacePolicy($event)" />
+    } @else {
+      <p class="adm-empty">{{ i18n.t(policies().length ? 'escAdmin.pickPolicy' : 'escAdmin.noPoliciesYet') }}</p>
+    }
+  </section>
+</div>
+
+@if (socEnabled() && !area()) {
+  <section class="adm-card">
+    <div class="adm-card__head">
+      <h3 class="adm-card__title"><mat-icon>security</mat-icon>{{ i18n.t('escAdmin.services') }} <span class="mono adm-secondary">{{ services().length }}</span></h3>
+    </div>
+    <p class="adm-card__note ea__lead">{{ i18n.t('escAdmin.servicesHint') }}</p>
+    <form class="adm-row ea__form" (ngSubmit)="createService()">
+      <label class="adm-field">
+        <span class="adm-label">{{ i18n.t('orgs.type.client') }}</span>
+        <select class="adm-input" name="svcOrg" [ngModel]="svcOrg()" (ngModelChange)="svcOrg.set($event)">
+          <option value="">{{ i18n.t('teams.pick') }}</option>
+          @for (o of clients(); track o.id) { <option [value]="o.id">{{ o.name }}</option> }
+        </select>
+      </label>
+      <label class="adm-field"><span class="adm-label">{{ i18n.t('teams.name') }}</span><input class="adm-input" name="svcName" placeholder="SIEM Cliente A" [ngModel]="svcName()" (ngModelChange)="svcName.set($event)" /></label>
+      <label class="adm-field"><span class="adm-label">{{ i18n.t('orgs.code') }}</span><input class="adm-input mono" name="svcCode" placeholder="SIEM-A" [ngModel]="svcCode()" (ngModelChange)="svcCode.set($event)" /></label>
+      <button type="submit" class="adm-btn adm-btn--primary" [disabled]="busy() || !svcOrg() || !svcName().trim()"><mat-icon>add</mat-icon>{{ i18n.t('escAdmin.createService') }}</button>
+    </form>
+    <div class="adm-table-wrap">
+      <table class="adm-table">
+        <thead><tr><th>{{ i18n.t('escAdmin.service') }}</th><th>{{ i18n.t('orgs.code') }}</th><th>{{ i18n.t('orgs.type.client') }}</th></tr></thead>
+        <tbody>
+          @for (s of services(); track s.id) {
+            <tr><td><strong>{{ s.name }}</strong></td><td class="mono adm-secondary">{{ s.code }}</td><td>{{ s.organizationName }}</td></tr>
+          }
+        </tbody>
+      </table>
+      @if (!services().length) { <p class="adm-empty">{{ i18n.t('escAdmin.noServices') }}</p> }
+    </div>
+  </section>
+}
+
+@if (!area()) {
+  <app-admin-escalation-pools />
+  <app-maintenance-windows />
+}

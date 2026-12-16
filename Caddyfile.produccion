@@ -1,0 +1,22 @@
+# HTTPS para producción. Lo usa docker-compose.produccion.yml; no hay que
+# editarlo: las dos direcciones salen del .env. Caddy pide y renueva los
+# certificados solo (Let's Encrypt) y manda HTTP a HTTPS. Guía completa:
+# docs/instalacion.md, sección 5.
+#
+# Sin salida a internet o con un nombre interno, Let's Encrypt no sirve. Agrega
+# dentro de los dos bloques una de estas líneas:
+#   tls internal                          (autoridad propia de Caddy: hay que instalarla en los equipos)
+#   tls /certs/bitacora.pem /certs/bitacora.key   (certificado de tu organización, montado en /certs)
+
+{$PUBLIC_BASE_URL} {
+	encode zstd gzip
+	# Obligatorio para los eventos en vivo: sin él la pantalla no se actualiza sola.
+	reverse_proxy bitacora-app:8080 {
+		flush_interval -1
+	}
+}
+
+# Origen aislado de los complementos: otro puerto u otro subdominio.
+{$COMPLEMENTS_PUBLIC_URL} {
+	reverse_proxy bitacora-app:8082
+}

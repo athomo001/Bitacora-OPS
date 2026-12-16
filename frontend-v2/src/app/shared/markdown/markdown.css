@@ -1,0 +1,47 @@
+.app-markdown {
+  font-family: var(--font-ui);
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
+.app-markdown :first-child {
+  margin-top: 0;
+}
+
+.app-markdown :last-child {
+  margin-bottom: 0;
+}
+
+.app-markdown code {
+  font-family: var(--font-mono);
+  background: var(--bg-surface-hover);
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+}
+
+.app-markdown a {
+  color: var(--border-active);
+}
+
+/* Listas de tareas GFM ("- [ ]"): el checkbox reemplaza a la viñeta, no se suma a ella. */
+.app-markdown ul:has(> li > input[type="checkbox"]) {
+  padding-left: 0;
+  list-style: none;
+}
+
+.app-markdown li > input[type="checkbox"] {
+  margin: 0 6px 0 0;
+  vertical-align: -2px;
+}
+
+/* Variante compacta (vista previa del popup de turno): los ## no son titulares. */
+.app-markdown--compact .app-markdown :is(h1, h2, h3) {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.app-markdown--compact .app-markdown :is(p, ul) {
+  margin: 0 0 4px;
+}

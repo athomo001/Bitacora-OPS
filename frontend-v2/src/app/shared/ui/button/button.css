@@ -1,0 +1,24 @@
+.app-button {
+  --mat-sys-primary: var(--accent);
+  --mat-sys-on-primary: var(--accent-contrast);
+
+  min-height: 36px;
+  border-radius: var(--radius-md);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  transition: background-color var(--transition-instant);
+}
+
+.app-button--critical {
+  /* Se pisan las variables de tema de Material en vez de forzar con
+     !important (prohibido por la gobernanza de CI, ver
+     spec/06-frontend-arquitectura-y-ui.md sección 7 y stylelint.config.js) */
+  --mdc-filled-button-container-color: var(--status-critical);
+  --mdc-filled-button-label-text-color: var(--text-primary);
+}
+
+/* Material quita el contorno y deja solo un velo que casi no se nota. */
+.app-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

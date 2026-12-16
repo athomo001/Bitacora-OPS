@@ -1,0 +1,51 @@
+name: Seguridad
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 11 * * 1" # lunes: avisos nuevos en dependencias que no cambiaron
+
+permissions:
+  contents: read
+
+jobs:
+  dependencias:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: backend-go/go.sum
+
+      - name: govulncheck (solo falla con vulnerabilidades que el código alcanza)
+        working-directory: backend-go
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: always()
+        with:
+          package_json_file: frontend-v2/package.json
+
+      - name: pnpm audit (altas y críticas de lo que llega al navegador)
+        if: always()
+        working-directory: frontend-v2
+        run: pnpm audit --prod --audit-level high
+
+  secretos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # Solo los commits nuevos: los secretos del historial ya se conocen y se
+      # arreglan rotándolos, no con un CI en rojo permanente.
+      - name: gitleaks en los commits nuevos
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          case "$BASE" in ""|0000000*) RANGO="-1" ;; *) RANGO="$BASE..HEAD" ;; esac
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --log-opts="$RANGO" --redact

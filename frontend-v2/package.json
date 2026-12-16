@@ -1,0 +1,46 @@
+{
+  "name": "frontend-v2",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "node scripts/copy-seed.mjs && ng serve",
+    "build": "node scripts/copy-seed.mjs && ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "e2e": "node --test e2e/recorridos.test.mjs",
+    "lint": "eslint src",
+    "lint:css": "stylelint \"src/**/*.css\" && node scripts/check-css-vars.mjs"
+  },
+  "private": true,
+  "packageManager": "pnpm@12.4.2",
+  "dependencies": {
+    "@angular/cdk": "^22.2.4",
+    "@angular/common": "^22.2.3",
+    "@angular/compiler": "^22.2.3",
+    "@angular/core": "^22.2.3",
+    "@angular/forms": "^22.2.3",
+    "@angular/material": "^22.2.4",
+    "@angular/platform-browser": "^22.2.3",
+    "@angular/router": "^22.2.3",
+    "dompurify": "^3.5.1",
+    "leaflet": "^1.9.4",
+    "marked": "^18.1.1",
+    "rxjs": "~7.8.2",
+    "tslib": "^2.8.1"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.2.4",
+    "@angular/cli": "^22.2.4",
+    "@angular/compiler-cli": "^22.2.3",
+    "@types/leaflet": "^1.9.22",
+    "angular-eslint": "^22.8.0",
+    "eslint": "^10.17.0",
+    "jsdom": "^28.1.0",
+    "prettier": "^3.9.10",
+    "stylelint": "^17.16.0",
+    "stylelint-config-standard": "^40.0.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^4.1.12"
+  }
+}

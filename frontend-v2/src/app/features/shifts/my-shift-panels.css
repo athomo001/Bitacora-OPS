@@ -1,0 +1,69 @@
+/* Paneles de relevo y de cierre de "Mi turno" (hoja aparte solo por el presupuesto de CSS por hoja). */
+.ms-relay--pending {
+  border-color: var(--status-warning);
+}
+
+.ms-relay__ack {
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.ms-btn.ms-relay__ack {
+  color: var(--accent-contrast);
+}
+
+.ms-relay__grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+}
+
+.ms-relay__col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 16px;
+}
+
+.ms-relay__col + .ms-relay__col {
+  border-left: 1px solid var(--border-subtle);
+}
+
+.ms-relay__col p {
+  margin: 0;
+}
+
+.ms-relay__md {
+  font-size: 12.5px;
+}
+
+.ms-relay__line {
+  font-size: 12px;
+}
+
+.ms-relay__line--split {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ===== Cierre (resumen; el formulario está en el popup) ===== */
+.ms-closure__done {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 16px;
+}
+
+@media (width <= 960px) {
+  .ms-relay__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ms-relay__col + .ms-relay__col {
+    border-top: 1px solid var(--border-subtle);
+    border-left: none;
+  }
+}

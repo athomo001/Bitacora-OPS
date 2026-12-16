@@ -1,0 +1,181 @@
+<div class="dir" [class.dir--side]="panelOpen()">
+  <div class="dir__main">
+    <div class="dir__toolbar">
+      <h1 class="dir__title">{{ i18n.t('dir.title') }}</h1>
+      <label class="dir__search">
+        <mat-icon>search</mat-icon>
+        <input type="search" name="q" [placeholder]="i18n.t('dir.search')" [attr.aria-label]="i18n.t('dir.search')" [ngModel]="search()" (ngModelChange)="onSearch($event)" />
+      </label>
+      <span class="dir__segs" role="group" [attr.aria-label]="i18n.t('dir.scope')">
+        <button type="button" class="seg" [attr.aria-pressed]="scopeFilter() === ''" (click)="scopeFilter.set(''); applyFilters()">{{ i18n.t('entries.all') }}</button>
+        <button type="button" class="seg" [attr.aria-pressed]="scopeFilter() === 'internal'" (click)="scopeFilter.set('internal'); applyFilters()">{{ i18n.t('dir.internal') }}</button>
+        <button type="button" class="seg" [attr.aria-pressed]="scopeFilter() === 'external'" (click)="scopeFilter.set('external'); applyFilters()">{{ i18n.t('dir.external') }}</button>
+      </span>
+      <select class="adm-input dir__org" name="org" [attr.aria-label]="i18n.t('teams.org')" [ngModel]="organizationFilter()" (ngModelChange)="organizationFilter.set($event); applyFilters()">
+        <option value="">{{ i18n.t('dir.allOrgs') }}</option>
+        @for (org of organizations(); track org.id) { <option [value]="org.id">{{ org.name }}</option> }
+      </select>
+      <button type="button" class="seg" [attr.aria-pressed]="favoritesOnly()" (click)="favoritesOnly.set(!favoritesOnly()); applyFilters()"><mat-icon>star</mat-icon>{{ i18n.t('dir.favorites') }}</button>
+      <span class="dir__push dir__actions">
+        @if (perms.isAdmin()) {
+          <button type="button" class="adm-btn" [disabled]="merging()" (click)="confirmMerge.set(true)"><mat-icon>merge_type</mat-icon>{{ i18n.t(merging() ? 'dir.merging' : 'dir.merge') }}</button>
+        }
+        <button type="button" class="adm-btn" [attr.aria-expanded]="showImport()" [disabled]="!perms.canWriteDirectory()" (click)="showImport.set(!showImport())"><mat-icon>upload_file</mat-icon>{{ i18n.t('dir.import') }}</button>
+        @if (perms.canWriteDirectory()) {
+          <button type="button" class="adm-btn" [disabled]="exporting()" [title]="i18n.t('dir.exportHint')" (click)="exportCsv()"><mat-icon>download</mat-icon>{{ i18n.t('dir.export') }}</button>
+        }
+        <button type="button" class="adm-icon-btn" [title]="i18n.t('dir.refresh')" [attr.aria-label]="i18n.t('dir.refresh')" [disabled]="loading()" (click)="load()"><mat-icon>refresh</mat-icon></button>
+        <button type="button" class="adm-btn adm-btn--primary" [disabled]="!perms.canWriteDirectory()" (click)="startCreate()"><mat-icon>person_add</mat-icon>{{ i18n.t('dir.add') }}</button>
+      </span>
+    </div>
+
+    @if (confirmMerge()) {
+      <div class="dir__strip" role="alertdialog" [attr.aria-label]="i18n.t('dir.merge')">
+        <mat-icon>merge_type</mat-icon>
+        <span>{{ i18n.t('dir.mergeConfirm') }}</span>
+        <span class="dir__push dir__actions">
+          <button type="button" class="adm-btn" (click)="confirmMerge.set(false)">{{ i18n.t('adminChecklist.cancel') }}</button>
+          <button type="button" class="adm-btn adm-btn--primary" (click)="mergeDuplicates()">{{ i18n.t('dir.merge') }}</button>
+        </span>
+      </div>
+    }
+
+    @if (showImport()) {
+      <div class="dir__strip">
+        <mat-icon>upload_file</mat-icon>
+        <span class="adm-small">{{ i18n.t('dir.importHint') }}</span>
+        <select class="adm-input dir__org" name="importOrg" [attr.aria-label]="i18n.t('dir.importOrg')" [title]="i18n.t('dir.importOrg')" [ngModel]="importOrganization()" (ngModelChange)="importOrganization.set($event)">
+          <option value="">{{ i18n.t('dir.importOrg') }}</option>
+          @for (org of organizations(); track org.id) { <option [value]="org.id">{{ org.name }}</option> }
+        </select>
+        <label class="adm-btn adm-btn--primary dir__file" [class.dir__file--busy]="importing()">
+          <input type="file" accept=".csv,text/csv" [disabled]="importing()" (change)="onCsvSelected($event)" />
+          <mat-icon>upload</mat-icon>{{ i18n.t(importing() ? 'territory.importing' : 'dir.chooseCsv') }}
+        </label>
+        <button type="button" class="adm-btn" (click)="downloadTemplate()"><mat-icon>download</mat-icon>{{ i18n.t('territory.template') }}</button>
+      </div>
+    }
+
+    @if (!perms.canWriteDirectory()) {
+      <p class="dir__note" role="note"><mat-icon>lock</mat-icon>{{ i18n.t('dir.readonly') }}</p>
+    }
+    @if (notice(); as n) {
+      <p class="dir__note" [class]="n.kind === 'ok' ? 'tone-ok' : 'tone-bad'" role="status">{{ n.text }}</p>
+    }
+    @if (importResult(); as r) {
+      @if (r.errors.length > 0) {
+        <ul class="dir__import-errors">
+          @for (e of r.errors; track e.line) { <li><span class="mono">{{ i18n.tf('dir.row', e.line) }}</span> — {{ e.reason }}</li> }
+        </ul>
+      }
+    }
+
+    <div class="dir__table-wrap" [class.dir__table-wrap--loading]="loading()">
+      <table class="dir-table">
+        <thead>
+          <tr>
+            <th [attr.aria-label]="i18n.t('dir.favorite')"></th>
+            <th>{{ i18n.t('teams.name') }}</th>
+            <th>{{ i18n.t('dir.phone') }}</th>
+            <th>{{ i18n.t('dir.email') }}</th>
+            <th>{{ i18n.t('teams.org') }}</th>
+            <th>{{ i18n.t('dir.scope') }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (person of contacts(); track person.id) {
+            <tr class="dir-row" [class.dir-row--active]="editingId() === person.id">
+              <td>
+                <button type="button" class="dir__star" [class.dir__star--on]="person.isFavorite" [disabled]="!perms.canWriteDirectory()" (click)="toggleFavorite(person)"
+                  [attr.aria-label]="i18n.t(person.isFavorite ? 'dir.unfavorite' : 'dir.makeFavorite')" [attr.aria-pressed]="person.isFavorite">
+                  <mat-icon>{{ person.isFavorite ? 'star' : 'star_border' }}</mat-icon>
+                </button>
+              </td>
+              <td>
+                <button type="button" class="dir__copy" [title]="i18n.t('dir.clickToCopy')" (click)="copy(person.name, i18n.t('teams.name'))"><strong>{{ person.name }}</strong></button>
+                <span class="adm-small adm-secondary dir__sub">{{ person.position || '—' }}@if (person.specialty) { · {{ person.specialty }} }</span>
+              </td>
+              <td>
+                @if (person.phone) { <button type="button" class="dir__copy mono" [title]="i18n.t('dir.clickToCopy')" (click)="copy(person.phone, i18n.t('dir.phone'))">{{ person.phone }}</button> } @else { — }
+              </td>
+              <td>
+                @if (person.email) { <button type="button" class="dir__copy mono" [title]="i18n.t('dir.clickToCopy')" (click)="copy(person.email, i18n.t('dir.email'))">{{ person.email }}</button> } @else { — }
+              </td>
+              <td class="adm-secondary">{{ person.organizationName }}</td>
+              <td>
+                <span class="pill" [class]="person.scope === 'internal' ? 'tone-info' : 'tone-neutral'">{{ i18n.t(person.scope === 'internal' ? 'dir.internal' : 'dir.external') }}</span>
+                @if (person.source === 'user_sync') { <span class="pill tone-system dir__synced" [title]="i18n.t('dir.syncedHint')">{{ i18n.t('dir.synced') }}</span> }
+              </td>
+              <td class="dir__row-actions">
+                @if (confirmDeleteId() === person.id) {
+                  <span class="adm-small">{{ i18n.t('dir.confirmDelete') }}</span>
+                  <button type="button" class="adm-btn" (click)="confirmDeleteId.set(null)">{{ i18n.t('adminChecklist.cancel') }}</button>
+                  <button type="button" class="adm-btn adm-btn--danger" (click)="remove(person)">{{ i18n.t('dir.delete') }}</button>
+                } @else {
+                  <button type="button" class="adm-icon-btn" [disabled]="!perms.canWriteDirectory()" [attr.aria-label]="i18n.t('dir.edit')" [title]="i18n.t('dir.edit')" (click)="startEdit(person)"><mat-icon>edit</mat-icon></button>
+                  <button type="button" class="adm-icon-btn adm-icon-btn--danger" [disabled]="!perms.canDeleteDirectory() || person.source === 'user_sync'" [attr.aria-label]="i18n.t('dir.delete')"
+                    [title]="i18n.t(person.source === 'user_sync' ? 'dir.syncedNoDelete' : 'dir.delete')" (click)="confirmDeleteId.set(person.id)"><mat-icon>delete_outline</mat-icon></button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (!contacts().length) { <p class="adm-empty">{{ i18n.t(loading() ? 'dir.loading' : 'dir.empty') }}</p> }
+    </div>
+
+    <footer class="dir__pager">
+      <span class="mono">{{ rangeLabel() }}</span>
+      <span class="dir__push dir__actions">
+        <span class="adm-muted">{{ i18n.t('audit.perPage') }}</span>
+        @for (n of [50, 100, 500]; track n) {
+          <button type="button" class="seg" [attr.aria-pressed]="pageSize() === n" (click)="setPageSize(n)">{{ n }}</button>
+        }
+      </span>
+      <button type="button" class="adm-icon-btn" [attr.aria-label]="i18n.t('audit.prev')" [disabled]="meta().page <= 1 || loading()" (click)="load(meta().page - 1)"><mat-icon>chevron_left</mat-icon></button>
+      <span class="mono">{{ meta().page }} / {{ totalPages() }}</span>
+      <button type="button" class="adm-icon-btn" [attr.aria-label]="i18n.t('audit.next')" [disabled]="meta().page >= totalPages() || loading()" (click)="load(meta().page + 1)"><mat-icon>chevron_right</mat-icon></button>
+    </footer>
+  </div>
+
+  @if (panelOpen() && perms.canWriteDirectory()) {
+    <aside class="dir__side" [attr.aria-label]="i18n.t(editingId() ? 'dir.editTitle' : 'dir.newTitle')">
+      <div class="dir__side-head">
+        <h2 class="adm-card__title"><mat-icon>{{ editingId() ? 'edit' : 'person_add' }}</mat-icon>{{ i18n.t(editingId() ? 'dir.editTitle' : 'dir.newTitle') }}</h2>
+        <button type="button" class="adm-icon-btn dir__push" [attr.aria-label]="i18n.t('common.close')" (click)="cancelForm()"><mat-icon>close</mat-icon></button>
+      </div>
+      <form class="dir__form" (ngSubmit)="save()">
+        @if (editingSynced()) { <p class="adm-hint dir__synced-note"><mat-icon>sync</mat-icon>{{ i18n.t('dir.syncedEdit') }}</p> }
+        <label class="adm-field"><span class="adm-label">{{ i18n.t('teams.name') }}</span><input class="adm-input" name="name" required [disabled]="editingSynced()" [ngModel]="form().name" (ngModelChange)="setFormField('name', $event)" /></label>
+        <label class="adm-field">
+          <span class="adm-label">{{ i18n.t('teams.org') }}</span>
+          <select class="adm-input" name="organizationId" [ngModel]="form().organizationId" (ngModelChange)="setFormField('organizationId', $event)">
+            <option value="" disabled>{{ i18n.t('teams.pick') }}</option>
+            @for (org of organizations(); track org.id) { <option [value]="org.id">{{ org.name }}</option> }
+          </select>
+        </label>
+        <label class="adm-field"><span class="adm-label">{{ i18n.t('dir.position') }}</span><input class="adm-input" name="position" [disabled]="editingSynced()" [ngModel]="form().position" (ngModelChange)="setFormField('position', $event)" /></label>
+        <label class="adm-field"><span class="adm-label">{{ i18n.t('dir.specialty') }}</span><input class="adm-input" name="specialty" [placeholder]="i18n.t('dir.specialtyPlaceholder')" [disabled]="editingSynced()" [ngModel]="form().specialty" (ngModelChange)="setFormField('specialty', $event)" /></label>
+        <label class="adm-field"><span class="adm-label">{{ i18n.t('dir.phone') }}</span><input class="adm-input mono" name="phone" type="tel" [ngModel]="form().phone" (ngModelChange)="setFormField('phone', $event)" /></label>
+        <label class="adm-field"><span class="adm-label">{{ i18n.t('dir.email') }}</span><input class="adm-input" name="email" type="email" [disabled]="editingSynced()" [ngModel]="form().email" (ngModelChange)="setFormField('email', $event)" /></label>
+        <span class="adm-label">{{ i18n.t('dir.scope') }}</span>
+        <span class="dir__segs">
+          <button type="button" class="seg" [attr.aria-pressed]="form().scope === 'external'" (click)="setFormField('scope', 'external')">{{ i18n.t('dir.external') }}</button>
+          <button type="button" class="seg" [attr.aria-pressed]="form().scope === 'internal'" (click)="setFormField('scope', 'internal')">{{ i18n.t('dir.internal') }}</button>
+        </span>
+        <label class="adm-switch-row">
+          <span class="switch">
+            <input class="switch__input" type="checkbox" role="switch" name="isFavorite" [checked]="form().isFavorite" (change)="setFormField('isFavorite', !form().isFavorite)" />
+            <span class="switch__track" aria-hidden="true"></span>
+          </span>
+          <span class="adm-strong">{{ i18n.t('dir.favorite') }}</span>
+        </label>
+        <div class="dir__form-actions">
+          <button type="button" class="adm-btn" (click)="cancelForm()">{{ i18n.t('adminChecklist.cancel') }}</button>
+          <button type="submit" class="adm-btn adm-btn--primary" [disabled]="saving()"><mat-icon>save</mat-icon>{{ i18n.t('admin.save') }}</button>
+        </div>
+      </form>
+    </aside>
+  }
+</div>

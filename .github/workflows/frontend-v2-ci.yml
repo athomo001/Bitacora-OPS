@@ -1,0 +1,55 @@
+name: frontend-v2 CI
+
+on:
+  push:
+    paths:
+      - "frontend-v2/**"
+      - "seed/**" # el build copia el seed de Chile (scripts/copy-seed.mjs)
+      - ".github/workflows/frontend-v2-ci.yml"
+  pull_request:
+    paths:
+      - "frontend-v2/**"
+      - "seed/**" # el build copia el seed de Chile (scripts/copy-seed.mjs)
+      - ".github/workflows/frontend-v2-ci.yml"
+
+jobs:
+  build-lint-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend-v2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Sin `version`: instala exactamente la de `packageManager` en package.json
+      # (pnpm-workspace.yaml tiene pmOnFail: error y falla con cualquier otra).
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend-v2/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.22.1"
+          cache: "pnpm"
+          cache-dependency-path: frontend-v2/pnpm-lock.yaml
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Verificar fuentes versionadas
+        run: git ls-files --error-unmatch src/app/core/backups/backups.service.ts
+
+      - name: stylelint (anti-AI-look — sin hex sueltos, sin ::ng-deep, sin !important)
+        run: pnpm run lint:css
+
+      - name: eslint (errores de Angular y accesibilidad)
+        run: pnpm run lint
+
+      - name: Tests (vitest)
+        run: pnpm run test
+
+      - name: Typecheck Angular
+        run: pnpm exec tsc -p tsconfig.app.json --noEmit
+
+      - name: Build de producción
+        run: pnpm run build

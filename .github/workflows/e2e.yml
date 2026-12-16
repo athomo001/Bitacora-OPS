@@ -1,0 +1,80 @@
+name: Punta a punta
+
+on:
+  push:
+    paths:
+      - "backend-go/**"
+      - "frontend-v2/**"
+      - "seed/**"
+      - ".github/workflows/e2e.yml"
+  pull_request:
+    paths:
+      - "backend-go/**"
+      - "frontend-v2/**"
+      - "seed/**"
+      - ".github/workflows/e2e.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  recorridos:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: bitacora
+          POSTGRES_PASSWORD: prueba
+          POSTGRES_DB: bitacora
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U bitacora" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgres://bitacora:prueba@127.0.0.1:5432/bitacora?sslmode=disable
+      E2E_URL: http://127.0.0.1:8090
+      E2E_USER: e2e
+      E2E_PASSWORD: Solo-para-el-CI-1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend-v2/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.22.1"
+          cache: "pnpm"
+          cache-dependency-path: frontend-v2/pnpm-lock.yaml
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: backend-go/go.sum
+
+      - name: Compilar el frontend y embeberlo
+        run: sh scripts/sync-frontend.sh
+
+      - name: Base de prueba
+        working-directory: backend-go
+        run: DSN="$DATABASE_URL" sh sql/aplicar_migraciones.sh
+
+      # Los secretos de .env.example solo sirven en una máquina local.
+      - name: Levantar el servidor
+        working-directory: backend-go
+        run: |
+          go build -o "$RUNNER_TEMP/bitacora" ./cmd/server
+          set -a; . ../.env.example; set +a
+          HTTP_ADDR=127.0.0.1:8090 PUBLIC_BASE_URL="$E2E_URL" \
+          COMPLEMENTS_ADDR=127.0.0.1:8092 COMPLEMENTS_PUBLIC_URL=http://127.0.0.1:8092 \
+          BOOTSTRAP_ADMIN_USERNAME="$E2E_USER" BOOTSTRAP_ADMIN_EMAIL=e2e@test.local BOOTSTRAP_ADMIN_PASSWORD="$E2E_PASSWORD" \
+            "$RUNNER_TEMP/bitacora" > "$RUNNER_TEMP/servidor.log" 2>&1 &
+          curl --retry 30 --retry-delay 1 --retry-connrefused -fsS "$E2E_URL/api/setup/status"
+
+      - name: Ingresar, crear una entrada y cerrar el turno
+        working-directory: frontend-v2
+        run: pnpm run e2e
+
+      - name: Log del servidor si algo falló
+        if: failure()
+        run: cat "$RUNNER_TEMP/servidor.log"

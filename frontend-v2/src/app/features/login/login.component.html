@@ -1,0 +1,1486 @@
+<!-- ══════════════════════════════════════════════════════════
+     TEMA CRT (default)
+     ══════════════════════════════════════════════════════════ -->
+@if (activeTheme === 'crt' && themeLoaded) {
+  <div class="crt-container">
+    <!-- Carcasa física del monitor retro -->
+    <div class="crt-monitor">
+      <!-- Pantalla curvada del tubo de imagen -->
+      <div class="crt-screen">
+        <!-- Rejilla de fósforo de fondo -->
+        <div class="crt-grid"></div>
+
+        <!-- Líneas de escaneo analógicas -->
+        <div class="crt-scanlines"></div>
+
+        <!-- Capa de brillo y reflejos de luz en el cristal -->
+        <div class="crt-reflection"></div>
+
+        <!-- Contenedor del contenido que se animará al apagarse/encenderse -->
+        <div class="crt-content">
+          <!-- Banner de estado o error -->
+          @if (showBanner) {
+            <div [class]="'banner banner-' + bannerType">
+              <div class="banner-text">{{ bannerMessage }}</div>
+              @if (bannerType === 'success') {
+                <div class="banner-secondary">SI LA CUENTA EXISTE, LLEGARÁ UN CORREO</div>
+              }
+            </div>
+          }
+
+          <!-- Panel de Inicio de Sesión -->
+          <div class="login-panel" [class.hidden]="currentView !== 'login'">
+            <div class="panel-header">
+              <div class="header-line"></div>
+              <h1 class="panel-title">{{ appTitle }}</h1>
+              <div class="header-line"></div>
+            </div>
+
+            <form [formGroup]="loginForm" (ngSubmit)="onLoginSubmit()" class="crt-form">
+              <!-- Campo de nombre de usuario -->
+              <div class="form-group">
+                <label for="username-crt" class="form-label">USUARIO O CORREO:</label>
+                <div class="input-wrapper">
+                  <span class="input-prompt">></span>
+                  <input
+                    id="username-crt"
+                    type="text"
+                    formControlName="username"
+                    class="crt-input"
+                    autocomplete="username"
+                    [disabled]="loading"
+                    placeholder="Ingrese usuario o correo"
+                  />
+                  <span class="input-glow"></span>
+                </div>
+                <div class="error-messages">
+                  @if (showsError(loginForm, 'username', 'required')) {
+                    <div class="error-text">* USUARIO REQUERIDO</div>
+                  }
+                  @if (showsError(loginForm, 'username', 'minlength')) {
+                    <div class="error-text">* MÍNIMO 3 CARACTERES</div>
+                  }
+                </div>
+              </div>
+
+              <!-- Campo de contraseña -->
+              <div class="form-group">
+                <label for="password-crt" class="form-label">CONTRASEÑA:</label>
+                <div class="input-wrapper">
+                  <span class="input-prompt">></span>
+                  <input
+                    id="password-crt"
+                    [type]="hidePassword ? 'password' : 'text'"
+                    formControlName="password"
+                    class="crt-input"
+                    autocomplete="current-password"
+                    [disabled]="loading"
+                    placeholder="Ingrese clave"
+                  />
+                  <button
+                    type="button"
+                    class="visibility-toggle"
+                    (click)="hidePassword = !hidePassword"
+                    [disabled]="loading"
+                    tabindex="-1"
+                  >
+                    {{ hidePassword ? '[VER]' : '[OCULTAR]' }}
+                  </button>
+                  <span class="input-glow"></span>
+                </div>
+                <div class="error-messages">
+                  @if (showsError(loginForm, 'password', 'required')) {
+                    <div class="error-text">* CONTRASEÑA REQUERIDA</div>
+                  }
+                </div>
+              </div>
+
+              <!-- Consentimiento de Aviso de Privacidad -->
+              @if (showPrivacyConsent) {
+                <div class="form-group privacy-consent-group">
+                  <label class="crt-checkbox-label">
+                    <input type="checkbox" formControlName="privacyConsent" class="crt-checkbox" />
+                    ACEPTO EL
+                    <a
+                      href="/legal/aviso-privacidad.html"
+                      rel="noopener"
+                      target="_blank"
+                      class="privacy-link"
+                      >AVISO DE PRIVACIDAD</a
+                    >
+                  </label>
+                  @if (showsError(loginForm, 'privacyConsent', 'required')) {
+                    <div class="error-messages">
+                      <div class="error-text">* CONSENTIMIENTO REQUERIDO</div>
+                    </div>
+                  }
+                </div>
+              }
+
+              <!-- Botón de envío de login -->
+              <button
+                type="submit"
+                class="crt-button"
+                [disabled]="loading || loginForm.invalid"
+                [class.loading]="loading"
+              >
+                @if (!loading) {
+                  <span>[ INGRESAR ]</span>
+                }
+                @if (loading) {
+                  <span class="pulse">[ AUTENTICANDO... ]</span>
+                }
+              </button>
+
+              <!-- Información operacional de sesión -->
+              <div class="session-info">⏰ LA SESIÓN DURA 8 HORAS</div>
+            </form>
+
+            <!-- Enlace animado para recuperar contraseña -->
+            <button
+              type="button"
+              class="recover-link"
+              (click)="animateToRecovery()"
+              [disabled]="loading"
+            >
+              RECUPERAR CONTRASEÑA
+            </button>
+
+            <!-- Pie de página del panel -->
+            <div class="panel-footer">
+              <div class="footer-text">
+                {{ appTitle }}
+                @if (appTitle) {
+                  <span> v{{ appVersion }}</span>
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel de Recuperación de Contraseña -->
+          <div class="recovery-panel" [class.hidden]="currentView !== 'recovery'">
+            <div class="panel-header">
+              <div class="header-line"></div>
+              <h1 class="panel-title">RECUPERAR CONTRASEÑA</h1>
+              <div class="header-line"></div>
+            </div>
+
+            <form [formGroup]="recoveryForm" (ngSubmit)="onRecoverySubmit()" class="crt-form">
+              <!-- Campo de correo electrónico -->
+              <div class="form-group">
+                <label for="email-crt" class="form-label">CORREO ELECTRÓNICO:</label>
+                <div class="input-wrapper">
+                  <span class="input-prompt">></span>
+                  <input
+                    id="email-crt"
+                    type="email"
+                    formControlName="email"
+                    class="crt-input"
+                    [disabled]="loading"
+                    placeholder="Ingrese su correo"
+                  />
+                  <span class="input-glow"></span>
+                </div>
+                <div class="error-messages">
+                  @if (showsError(recoveryForm, 'email', 'required')) {
+                    <div class="error-text">* CORREO REQUERIDO</div>
+                  }
+                  @if (showsError(recoveryForm, 'email', 'email')) {
+                    <div class="error-text">* FORMATO DE CORREO INVÁLIDO</div>
+                  }
+                </div>
+              </div>
+
+              <!-- Botón de envío de recuperación -->
+              <button
+                type="submit"
+                class="crt-button"
+                [disabled]="loading || recoveryForm.invalid"
+                [class.loading]="loading"
+              >
+                @if (!loading) {
+                  <span>[ ENVIAR ENLACE ]</span>
+                }
+                @if (loading) {
+                  <span class="pulse">[ ENVIANDO SOLICITUD... ]</span>
+                }
+              </button>
+            </form>
+
+            <!-- Enlace animado de vuelta al login -->
+            <button
+              type="button"
+              class="recover-link"
+              (click)="animateToLogin()"
+              [disabled]="loading"
+            >
+              VOLVER AL LOGIN
+            </button>
+
+            <!-- Pie de página de recuperación -->
+            <div class="panel-footer">
+              <div class="footer-text">RECUPERACIÓN SEGURA ACTIVA</div>
+              <div class="footer-text small">NO SE DIVULGARÁ EL ESTADO DE LA CUENTA</div>
+              @if (domainAccounts) {
+                <div class="footer-text small">CUENTA DEL DOMINIO: CAMBIE LA CONTRASEÑA EN EL DIRECTORIO</div>
+              }
+            </div>
+          </div>
+
+          <!-- Panel de Verificación MFA -->
+          <div class="mfa-panel" [class.hidden]="currentView !== 'mfa'">
+            <div class="panel-header">
+              <div class="header-line"></div>
+              <h1 class="panel-title">VERIFICACIÓN MFA</h1>
+              <div class="header-line"></div>
+            </div>
+
+            <p
+              class="mfa-prompt"
+              style="
+                color: var(--text-color);
+                font-size: 13px;
+                margin-bottom: 15px;
+                text-align: center;
+              "
+            >
+              INGRESE el código de 6 dígitos de su aplicación autenticadora:
+            </p>
+
+            <form [formGroup]="mfaForm" (ngSubmit)="onMfaSubmit()" class="crt-form">
+              <div class="form-group">
+                <label for="mfa-code-crt" class="form-label">CÓDIGO MFA:</label>
+                <div class="input-wrapper">
+                  <span class="input-prompt">></span>
+                  <input
+                    id="mfa-code-crt"
+                    type="text"
+                    formControlName="code"
+                    class="crt-input"
+                    [disabled]="loading"
+                    placeholder="123456"
+                    maxlength="6"
+                    autocomplete="one-time-code"
+                  />
+                  <span class="input-glow"></span>
+                </div>
+                <div class="error-messages">
+                  @if (mfaForm.touched && mfaForm.invalid) {
+                    <div class="error-text">* CÓDIGO DE 6 DÍGITOS REQUERIDO</div>
+                  }
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                class="crt-button"
+                [disabled]="loading || mfaForm.invalid"
+                [class.loading]="loading"
+              >
+                @if (!loading) {
+                  <span>[ VERIFICAR CÓDIGO ]</span>
+                }
+                @if (loading) {
+                  <span class="pulse">[ VERIFICANDO... ]</span>
+                }
+              </button>
+            </form>
+
+            <!-- Enlace animado de cancelación de MFA -->
+            <button
+              type="button"
+              class="recover-link"
+              (click)="animateCancelMfa()"
+              [disabled]="loading"
+              style="margin-top: 15px; width: 100%; text-align: center"
+            >
+              CANCELAR
+            </button>
+
+            <div class="panel-footer">
+              <div class="footer-text">INTEGRIDAD DE ACCESO SEGURA</div>
+              <div class="footer-text small">MFA ACTIVO MULTIFACTOR</div>
+            </div>
+          </div>
+        </div>
+        <!-- Cierre de .crt-content -->
+      </div>
+      <!-- Cierre de .crt-screen -->
+    </div>
+    <!-- Cierre de .crt-monitor -->
+  </div>
+}
+
+<!-- ══════════════════════════════════════════════════════════
+     TEMA CYBER (Matrix / Cyberpunk)
+     ══════════════════════════════════════════════════════════ -->
+@if (activeTheme === 'infoflow' && themeLoaded) {
+  <div class="theme-cyber">
+    <canvas id="matrix-canvas"></canvas>
+
+    <div class="cy-card">
+      <!-- Mensajes de Banner -->
+      @if (showBanner) {
+        <div class="cy-banner">
+          <div class="cy-banner-text">{{ bannerMessage }}</div>
+        </div>
+      }
+
+      <header class="cy-header">
+        <h1 class="cy-title">{{ appTitle }}</h1>
+        <div class="cy-subtitle">{{ typingTitle }}</div>
+      </header>
+
+      <div class="cy-divider">
+        <img class="cy-shield" src="brand/logo-dark.svg" alt="" width="32" height="32" />
+      </div>
+
+      <!-- Panel de Login -->
+      @if (currentView === 'login') {
+        <div class="cy-login-panel">
+          <form [formGroup]="loginForm" (ngSubmit)="onLoginSubmit()" class="cy-form">
+            <!-- Usuario -->
+            <div class="cy-field">
+              <label for="username-cy" class="cy-field-label">
+                <!--  <span class="cy-field-icon">👤</span> -->
+                USUARIO
+              </label>
+              <div class="cy-input-wrap">
+                <input
+                  type="text"
+                  id="username-cy"
+                  formControlName="username"
+                  class="cy-input"
+                  placeholder="Ingresa tu usuario o correo"
+                  autocomplete="username"
+                />
+              </div>
+              <div class="cy-errors">
+                @if (showsError(loginForm, 'username', 'required')) {
+                  <span class="cy-error-text"> EL USUARIO ES REQUERIDO </span>
+                }
+              </div>
+            </div>
+
+            <!-- Contraseña -->
+            <div class="cy-field">
+              <label for="password-cy" class="cy-field-label">
+                <!-- <span class="cy-field-icon">🔒</span> -->
+                CONTRASEÑA
+              </label>
+              <div class="cy-input-wrap">
+                <input
+                  [type]="hidePassword ? 'password' : 'text'"
+                  id="password-cy"
+                  formControlName="password"
+                  class="cy-input"
+                  placeholder="Ingresa tu contraseña"
+                  autocomplete="current-password"
+                />
+                <button
+                  type="button"
+                  class="cy-toggle-btn"
+                  (click)="hidePassword = !hidePassword"
+                  [title]="hidePassword ? 'Mostrar' : 'Ocultar'"
+                >
+                  <span>{{ hidePassword ? '[VER]' : '[OCULTAR]' }}</span>
+                </button>
+              </div>
+              <div class="cy-errors">
+                @if (showsError(loginForm, 'password', 'required')) {
+                  <span class="cy-error-text"> LA CONTRASEÑA ES REQUERIDA </span>
+                }
+              </div>
+            </div>
+
+            <!-- Casilla de Privacidad (QA-COMPLIANCE-PRIVACY-NOTICE) -->
+            @if (showPrivacyConsent) {
+              <div class="cy-field privacy-consent-group">
+                <label class="cy-checkbox-label">
+                  <input type="checkbox" formControlName="privacyConsent" class="cy-checkbox" />
+                  Acepto el
+                  <a
+                    href="/legal/aviso-privacidad.html"
+                    rel="noopener"
+                    target="_blank"
+                    class="cy-privacy-link"
+                    >Aviso de Privacidad</a
+                  >
+                </label>
+                @if (showsError(loginForm, 'privacyConsent', 'required')) {
+                  <div class="cy-errors">
+                    <span class="cy-error-text">DEBE ACEPTAR EL AVISO DE PRIVACIDAD</span>
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- Botón Entrar -->
+            <button type="submit" class="cy-submit-btn" [disabled]="loginForm.invalid || loading">
+              @if (!loading) {
+                <span>INICIAR SESIÓN</span>
+              }
+              @if (loading) {
+                <span>ACCEDIENDO...</span>
+              }
+            </button>
+          </form>
+
+          <div class="cy-session-info">⏰ LA SESIÓN DURA 8 HORAS</div>
+
+          <button type="button" class="cy-recover-btn" (click)="switchToRecovery()">
+            <span class="cy-recover-icon">🔑</span> RECUPERAR CONTRASEÑA
+          </button>
+        </div>
+      }
+
+      <!-- Panel de MFA (Cyberpunk) -->
+      @if (currentView === 'mfa') {
+        <div class="cy-login-panel">
+          <p
+            style="
+              font-size: 14px;
+              text-align: center;
+              color: var(--text-muted);
+              margin-bottom: 20px;
+              line-height: 1.4;
+            "
+          >
+            Ingresa el código temporal de 6 dígitos para continuar.
+          </p>
+
+          <form [formGroup]="mfaForm" (ngSubmit)="onMfaSubmit()" class="cy-form">
+            <div class="cy-field">
+              <label for="code-cy" class="cy-field-label">CÓDIGO MFA</label>
+              <div class="cy-input-wrap">
+                <input
+                  type="text"
+                  id="code-cy"
+                  formControlName="code"
+                  class="cy-input"
+                  placeholder="123456"
+                  maxlength="6"
+                  autocomplete="one-time-code"
+                />
+              </div>
+              <div class="cy-errors">
+                @if (mfaForm.touched && mfaForm.invalid) {
+                  <span class="cy-error-text"> EL CÓDIGO DEBE TENER 6 DÍGITOS </span>
+                }
+              </div>
+            </div>
+
+            <button type="submit" class="cy-submit-btn" [disabled]="mfaForm.invalid || loading">
+              @if (!loading) {
+                <span>VERIFICAR CÓDIGO</span>
+              }
+              @if (loading) {
+                <span>VERIFICANDO...</span>
+              }
+            </button>
+          </form>
+
+          <button
+            type="button"
+            class="cy-secondary-btn"
+            (click)="cancelMfa()"
+            style="margin-top: 15px; width: 100%"
+          >
+            CANCELAR
+          </button>
+        </div>
+      }
+
+      <!-- Footer -->
+      <footer class="cy-footer">
+        {{ appTitle }}
+        @if (appTitle) {
+          <span> vDEV</span>
+        }
+      </footer>
+    </div>
+
+    <!-- Modal de Recuperación -->
+    @if (currentView === 'recovery') {
+      <div class="cy-recovery-overlay" tabindex="-1" (click)="switchToLogin()" (keydown.escape)="switchToLogin()">
+        <div class="cy-recovery-modal" role="dialog" aria-modal="true" aria-label="Recuperar contraseña" cdkTrapFocus cdkTrapFocusAutoCapture (click)="$event.stopPropagation()" (keydown.escape)="switchToLogin()">
+          <div class="cy-modal-topbar">
+            <div class="cy-modal-topbar-left">🛡️ RECUPERACIÓN SEGURA</div>
+            <div class="cy-modal-clock">{{ currentTime }}</div>
+            <button type="button" class="cy-modal-close" aria-label="Cerrar" (click)="switchToLogin()">×</button>
+          </div>
+
+          <div class="cy-modal-body">
+            <h2 class="cy-modal-title">RECUPERACIÓN DE CONTRASEÑA</h2>
+
+            <div class="cy-info-box">
+              <span>ℹ️</span>
+              <span
+                >Ingresa tu email registrado. Si existe una cuenta, recibirás un link de
+                recuperación. Por seguridad no se reconoce el estado de la cuenta.</span
+              >
+            </div>
+            @if (domainAccounts) {
+              <div class="cy-info-box">
+                <span>🏢</span>
+                <span>Si entras con tu cuenta del dominio, cambia la contraseña en el directorio de tu organización.</span>
+              </div>
+            }
+
+            <form [formGroup]="recoveryForm" (ngSubmit)="onRecoverySubmit()" class="cy-form">
+              <div class="cy-field">
+                <label for="email-cy" class="cy-field-label"> <span class="cy-field-icon">📧</span> EMAIL </label>
+                <div class="cy-input-wrap">
+                  <input
+                    type="email"
+                    id="email-cy"
+                    formControlName="email"
+                    class="cy-input"
+                    placeholder="ejemplo@correo.com"
+                  />
+                </div>
+                <div class="cy-errors">
+                  @if (showsError(recoveryForm, 'email', 'required')) {
+                    <span class="cy-error-text"> EL EMAIL ES REQUERIDO </span>
+                  }
+                  @if (showsError(recoveryForm, 'email', 'email')) {
+                    <span class="cy-error-text"> FORMATO DE EMAIL INVÁLIDO </span>
+                  }
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                class="cy-submit-btn"
+                [disabled]="recoveryForm.invalid || loading"
+              >
+                @if (!loading) {
+                  <span>ENVIAR ENLACE</span>
+                }
+                @if (loading) {
+                  <span>ENVIANDO...</span>
+                }
+              </button>
+
+              <button type="button" class="cy-secondary-btn" (click)="switchToLogin()">
+                VOLVER AL LOGIN
+              </button>
+            </form>
+          </div>
+
+          <footer class="cy-footer">
+            {{ appTitle }}
+          </footer>
+        </div>
+      </div>
+    }
+  </div>
+}
+
+<!-- Las tres vistas (ingreso, código y recuperar) de Moderno y Surrealismo: cada
+     tema las viste con sus propias clases. -->
+<ng-template #splitForms let-skin="skin" let-view="view">
+  <!-- Banner de mensajes informativos, de éxito o error -->
+  @if (showBanner) {
+    <div [class]="'cy-banner banner-' + bannerType">
+      <div class="cy-banner-text">{{ bannerMessage }}</div>
+    </div>
+  }
+
+  <!-- VISTA DE LOGIN ESTÁNDAR -->
+  @if (currentView === 'login') {
+    <div [class]="view + '-form-view'">
+      <h1 [class]="view + '-title'">Iniciar Sesión</h1>
+      <p [class]="view + '-subtitle'">Introduce tus credenciales para acceder a la bitácora</p>
+
+      <form [formGroup]="loginForm" (ngSubmit)="onLoginSubmit()" [class]="view + '-form'">
+        <!-- Campo de Usuario -->
+        <div class="form-group">
+          <label for="username-split" class="form-label">Usuario o correo</label>
+          <div class="input-wrapper">
+            @if (skin === 'modern') { <span class="input-icon">👤</span> }
+            <input
+              type="text"
+              id="username-split"
+              formControlName="username"
+              [class]="skin + '-input'"
+              placeholder="Ingresa tu usuario o correo"
+              autocomplete="username"
+            />
+          </div>
+          <div class="error-messages">
+            @if (showsError(loginForm, 'username', 'required')) {
+              <span class="error-text"> El usuario es requerido </span>
+            }
+          </div>
+        </div>
+
+        <!-- Campo de Contraseña -->
+        <div class="form-group">
+          <label for="password-split" class="form-label">Contraseña</label>
+          <div class="input-wrapper">
+            @if (skin === 'modern') { <span class="input-icon">🔒</span> }
+            <input
+              [type]="hidePassword ? 'password' : 'text'"
+              id="password-split"
+              formControlName="password"
+              [class]="skin + '-input'"
+              placeholder="Ingresa tu contraseña"
+              autocomplete="current-password"
+            />
+            <button
+              type="button"
+              class="visibility-toggle"
+              (click)="hidePassword = !hidePassword"
+            >
+              <span>{{ hidePassword ? 'VER' : 'OCULTAR' }}</span>
+            </button>
+          </div>
+          <div class="error-messages">
+            @if (showsError(loginForm, 'password', 'required')) {
+              <span class="error-text"> La contraseña es requerida </span>
+            }
+          </div>
+        </div>
+
+        <!-- Enlace de Recuperación rápida -->
+        <div class="forgot-password-link-container">
+          <button type="button" class="forgot-link" (click)="switchToRecovery()">¿Olvidaste tu contraseña?</button>
+        </div>
+
+        <!-- Consentimiento de Aviso de Privacidad (Compliance GDPR/Local) -->
+        @if (showPrivacyConsent) {
+          <div class="form-group privacy-consent">
+            <label class="checkbox-label">
+              <input
+                type="checkbox"
+                formControlName="privacyConsent"
+                [class]="skin + '-checkbox'"
+              />
+              Acepto el
+              <a
+                href="/legal/aviso-privacidad.html"
+                rel="noopener"
+                target="_blank"
+                class="privacy-link"
+                >Aviso de Privacidad</a
+              >
+            </label>
+            @if (showsError(loginForm, 'privacyConsent', 'required')) {
+              <div class="error-messages">
+                <span class="error-text">Debe aceptar el aviso de privacidad</span>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Botón de Envío -->
+        <button
+          type="submit"
+          class="submit-button"
+          [disabled]="loginForm.invalid || loading"
+        >
+          @if (!loading) {
+            <span>Ingresar</span>
+          }
+          @if (loading) {
+            <span>Accediendo...</span>
+          }
+        </button>
+      </form>
+
+      <!-- Información de Expiración Operacional de Sesión -->
+      <div class="session-info-text">⏰ La sesión dura 8 horas</div>
+    </div>
+  }
+
+  <!-- VISTA DE VERIFICACIÓN MULTIFACTOR (MFA) -->
+  @if (currentView === 'mfa') {
+    <div [class]="view + '-form-view'">
+      <h1 [class]="view + '-title'">Verificación MFA</h1>
+
+      <p class="mfa-prompt-text">
+        Introduce el código temporal de 6 dígitos generado por tu aplicación para
+        continuar.
+      </p>
+
+      <form [formGroup]="mfaForm" (ngSubmit)="onMfaSubmit()" [class]="view + '-form'">
+        <div class="form-group">
+          <label for="code-split" class="form-label">Código de verificación</label>
+          <div class="input-wrapper">
+            @if (skin === 'modern') { <span class="input-icon">🔑</span> }
+            <input
+              type="text"
+              id="code-split"
+              formControlName="code"
+              [class]="skin + '-input'"
+              placeholder="123456"
+              maxlength="6"
+              autocomplete="one-time-code"
+            />
+          </div>
+          <div class="error-messages">
+            @if (mfaForm.touched && mfaForm.invalid) {
+              <span class="error-text"> El código debe tener 6 dígitos numéricos </span>
+            }
+          </div>
+        </div>
+
+        <button type="submit" class="submit-button" [disabled]="mfaForm.invalid || loading">
+          @if (!loading) {
+            <span>Verificar y Acceder</span>
+          }
+          @if (loading) {
+            <span>Verificando...</span>
+          }
+        </button>
+
+        <button
+          type="button"
+          class="cancel-button"
+          (click)="cancelMfa()"
+          [disabled]="loading"
+        >
+          Cancelar
+        </button>
+      </form>
+    </div>
+  }
+
+  <!-- VISTA DE RECUPERACIÓN DE CONTRASEÑA -->
+  @if (currentView === 'recovery') {
+    <div [class]="view + '-form-view'">
+      <h1 [class]="view + '-title'">Recuperar Acceso</h1>
+      <p [class]="view + '-subtitle'">
+        Ingresa tu email registrado para enviarte un enlace de recuperación.
+      </p>
+
+      <div class="info-alert-box">
+        <span
+          >Por motivos de seguridad y anti-enumeración de cuentas, el sistema no informará
+          si la dirección ingresada existe en el sistema.</span
+        >
+      </div>
+      @if (domainAccounts) {
+        <div class="info-alert-box">
+          <span>Si entras con tu cuenta del dominio, cambia la contraseña en el directorio de tu organización.</span>
+        </div>
+      }
+
+      <form [formGroup]="recoveryForm" (ngSubmit)="onRecoverySubmit()" [class]="view + '-form'">
+        <div class="form-group">
+          <label for="email-split" class="form-label">Correo electrónico</label>
+          <div class="input-wrapper">
+            @if (skin === 'modern') { <span class="input-icon">📧</span> }
+            <input
+              type="email"
+              id="email-split"
+              formControlName="email"
+              [class]="skin + '-input'"
+              placeholder="ejemplo@correo.com"
+            />
+          </div>
+          <div class="error-messages">
+            @if (showsError(recoveryForm, 'email', 'required')) {
+              <span class="error-text"> El email es requerido </span>
+            }
+            @if (showsError(recoveryForm, 'email', 'email')) {
+              <span class="error-text"> Formato de email inválido </span>
+            }
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          class="submit-button"
+          [disabled]="recoveryForm.invalid || loading"
+        >
+          @if (!loading) {
+            <span>Enviar enlace</span>
+          }
+          @if (loading) {
+            <span>Enviando...</span>
+          }
+        </button>
+
+        <button type="button" class="cancel-button" [disabled]="loading" (click)="switchToLogin()">
+          Volver al Login
+        </button>
+      </form>
+    </div>
+  }
+
+  <!-- Pie de página del Formulario -->
+  <footer [class]="view + '-footer'">
+    {{ appTitle }}
+    @if (appTitle) {
+      <span> v{{ appVersion }}</span>
+    }
+  </footer>
+</ng-template>
+
+<!-- ══════════════════════════════════════════════════════════
+     TEMA MODERNO (Layout Split Screen Profesional)
+     Se añade de forma independiente para no alterar el tema infoflow
+     ══════════════════════════════════════════════════════════ -->
+@if (activeTheme === 'modern' && themeLoaded) {
+  <div class="theme-modern">
+    <div class="login-split-container">
+      <!-- Panel Izquierdo: Formulario de Autenticación y Controles -->
+      <div class="login-left-pane">
+        <div class="login-left-content">
+          <!-- Contenedor del Logotipo Corporativo del SOC -->
+          <div class="login-logo-container">
+            <div class="login-logo-placeholder">
+              <img src="brand/logo-dark.svg" alt="" width="36" height="36" />
+            </div>
+          </div>
+
+          <ng-container [ngTemplateOutlet]="splitForms" [ngTemplateOutletContext]="{ skin: 'modern', view: 'login' }" />
+        </div>
+      </div>
+
+      <!-- Panel Derecho: Imagen y Reloj de Trazabilidad del Servidor con Lluvia de Matrix Integrada -->
+      <div class="login-right-pane">
+        <!-- Imagen de fondo arquitectónica premium -->
+        <div class="login-right-bg"></div>
+
+        <!-- Canvas dinámico de lluvia de Matrix sutil de fondo -->
+        <canvas id="matrix-canvas"></canvas>
+
+        <!-- Overlay oscuro degradado para mejorar legibilidad de texto superpuesto -->
+        <div class="login-right-overlay"></div>
+
+        <!-- Contenido Informativo y Reloj de Turno del SOC -->
+        <div class="login-right-content">
+          <h2 class="banner-title">{{ appTitle || 'Bitácora Ops' }}</h2>
+          <p class="banner-text">
+            Plataforma centralizada de bitácoras operativas y continuidad de turnos. Monitoreo
+            unificado, control de checklists de relevo de guardia y escalamientos técnicos en tiempo
+            real.
+          </p>
+          <div class="banner-clock">
+            <span class="clock-label">Hora Oficial del Servidor (NTP):</span>
+            <span class="clock-time">{{ currentTime }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ══════════════════════════════════════════════════════════
+     TEMA SURREALISMO DIGITAL (Glassmorphism con monitor)
+     ══════════════════════════════════════════════════════════ -->
+@if (activeTheme === 'surrealism' && themeLoaded) {
+  <div class="theme-surrealism">
+    <div class="surreal-card-container">
+      <!-- Panel Izquierdo: Formulario de Autenticación y Controles -->
+      <div class="surreal-left-pane">
+        <div class="surreal-left-content">
+          <!-- Logotipo -->
+          <div class="surreal-logo-container">
+            <div class="surreal-logo-placeholder">
+              <span>{{ appTitle || 'SOC' }}</span>
+            </div>
+          </div>
+
+          <ng-container [ngTemplateOutlet]="splitForms" [ngTemplateOutletContext]="{ skin: 'surreal', view: 'surreal' }" />
+        </div>
+      </div>
+
+      <!-- Panel Derecho: Glassmorphism translúcido -->
+      <div class="surreal-right-pane">
+        <div class="surreal-right-content">
+          <h2 class="surreal-right-title">{{ appTitle || 'Bitácora Ops' }}</h2>
+          <p class="surreal-right-desc">
+            Plataforma centralizada del Centro de Operaciones de Ciberseguridad (SOC). Monitoreo
+            continuo y registro de bitácoras tácticas.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ══════════════════════════════════════════════════════════
+     TEMA WINDOWS 3.11 (Retro Desktop)
+     ══════════════════════════════════════════════════════════ -->
+@if (activeTheme === 'win311' && themeLoaded) {
+  <div class="theme-win311">
+    <!-- Escritorio de Windows 3.11 (Fondo Teal #008080) -->
+    <div class="win-desktop">
+      <!-- Ventana de fondo simulada: Program Manager -->
+      <div class="win-window program-manager-bg">
+        <div class="win-title-bar">
+          <div class="win-title-icon-box">
+            <div class="win-title-icon-bars"></div>
+          </div>
+          <div class="win-title-text">Program Manager</div>
+          <div class="win-title-buttons">
+            <button type="button" class="win-btn-minimize" disabled>▲</button>
+            <button type="button" class="win-btn-maximize" disabled>▼</button>
+          </div>
+        </div>
+
+        <!-- Menú de la ventana Program Manager -->
+        <div class="win-menu-bar">
+          <span class="win-menu-item"><u>F</u>ile</span>
+          <span class="win-menu-item"><u>O</u>ptions</span>
+          <span class="win-menu-item"><u>W</u>indow</span>
+          <span class="win-menu-item"><u>H</u>elp</span>
+        </div>
+
+        <!-- Contenido del Program Manager: Iconos de grupo -->
+        <div class="win-window-body pm-icons-grid">
+          <div class="pm-icon-wrapper">
+            <div class="pm-icon icon-group"></div>
+            <div class="pm-icon-label">Main</div>
+          </div>
+          <div class="pm-icon-wrapper">
+            <div class="pm-icon icon-group"></div>
+            <div class="pm-icon-label">Accessories</div>
+          </div>
+          <div class="pm-icon-wrapper">
+            <div class="pm-icon icon-group"></div>
+            <div class="pm-icon-label">Network</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DIÁLOGO ACTIVO: Welcome to Windows 3.11 -->
+      @if (currentView === 'login') {
+        <div class="win-window win-dialog login-dialog">
+          <div class="win-title-bar active-title">
+            <button type="button" class="win-title-icon-box" aria-label="Cambiar el tema" (click)="toggleThemeMenu()">
+              <span class="win-title-icon-bars"></span>
+            </button>
+            <div class="win-title-text">Welcome to Windows 3.11</div>
+            <div class="win-title-buttons">
+              <button type="button" class="win-btn-close" (click)="switchToRecovery()">?</button>
+            </div>
+          </div>
+
+          <div class="win-window-body dialog-body">
+            <div class="dialog-header-section">
+              <!-- Logo clásico de Windows 3.11 -->
+              <div class="win311-logo-container">
+                <div class="win311-logo-image">
+                  <span class="win-flag-square flag-red"></span>
+                  <span class="win-flag-square flag-green"></span>
+                  <span class="win-flag-square flag-blue"></span>
+                  <span class="win-flag-square flag-yellow"></span>
+                </div>
+              </div>
+              <div class="dialog-instruction-text">
+                Welcome to {{ appTitle }} for Workgroups v3.11.<br />
+                Please enter your name and password.
+              </div>
+            </div>
+
+            <!-- Banner de alerta / errores -->
+            @if (showBanner) {
+              <div class="win-alert-box">
+                @if (bannerType === 'error') {
+                  <span class="win-alert-icon">🛑</span>
+                }
+                @if (bannerType === 'success') {
+                  <span class="win-alert-icon">🛈</span>
+                }
+                <div class="win-alert-text">{{ bannerMessage }}</div>
+              </div>
+            }
+
+            <form [formGroup]="loginForm" (ngSubmit)="onLoginSubmit()" class="win-form">
+              <div class="form-row-win">
+                <label for="username-win" class="win-label"><u>U</u>ser / e-mail:</label>
+                <input
+                  id="username-win"
+                  type="text"
+                  formControlName="username"
+                  class="win-input"
+                  autocomplete="username"
+                  [disabled]="loading"
+                />
+              </div>
+
+              <div class="form-row-win">
+                <label for="password-win" class="win-label"><u>P</u>assword:</label>
+                <input
+                  id="password-win"
+                  [type]="hidePassword ? 'password' : 'text'"
+                  formControlName="password"
+                  class="win-input"
+                  autocomplete="current-password"
+                  [disabled]="loading"
+                />
+                <button
+                  type="button"
+                  class="win-button-3d win-button-3d--small"
+                  (click)="hidePassword = !hidePassword"
+                  [attr.aria-pressed]="!hidePassword"
+                >
+                  {{ hidePassword ? 'Show' : 'Hide' }}
+                </button>
+              </div>
+
+              <!-- Checkbox de privacidad -->
+              @if (showPrivacyConsent) {
+                <div class="form-row-win checkbox-row">
+                  <div class="win-checkbox-wrapper">
+                    <input
+                      type="checkbox"
+                      id="privacy-win"
+                      formControlName="privacyConsent"
+                      class="win-checkbox-input"
+                    />
+                    <label for="privacy-win" class="win-checkbox-label"
+                      >I accept the
+                      <a
+                        href="/legal/aviso-privacidad.html"
+                        rel="noopener"
+                        target="_blank"
+                        class="win-link"
+                        >Privacy Policy</a
+                      ></label
+                    >
+                  </div>
+                </div>
+              }
+
+              <!-- Botones de Acción -->
+              <div class="win-dialog-buttons">
+                <button
+                  type="submit"
+                  class="win-button-3d default-btn"
+                  [disabled]="loading || loginForm.invalid"
+                >
+                  OK
+                </button>
+                <button
+                  type="button"
+                  class="win-button-3d"
+                  (click)="switchToRecovery()"
+                  [disabled]="loading"
+                >
+                  <u>R</u>ecover
+                </button>
+                <button
+                  type="button"
+                  class="win-button-3d"
+                  (click)="clearLoginForm()"
+                  [disabled]="loading"
+                >
+                  <u>C</u>ancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      }
+
+      <!-- DIÁLOGO: Recuperar Contraseña -->
+      @if (currentView === 'recovery') {
+        <div class="win-window win-dialog recovery-dialog">
+          <div class="win-title-bar active-title">
+            <button type="button" class="win-title-icon-box" aria-label="Volver al ingreso" (click)="switchToLogin()">
+              <span class="win-title-icon-bars"></span>
+            </button>
+            <div class="win-title-text">Password Recovery</div>
+            <div class="win-title-buttons">
+              <button type="button" class="win-btn-close" (click)="switchToLogin()">?</button>
+            </div>
+          </div>
+
+          <div class="win-window-body dialog-body">
+            <div class="dialog-instruction-text" style="margin-bottom: 15px">
+              Enter your registered email address to receive a recovery link.
+            </div>
+            @if (domainAccounts) {
+              <div class="dialog-instruction-text" style="margin-bottom: 15px">
+                Domain accounts: change your password in your organization's directory.
+              </div>
+            }
+
+            <form [formGroup]="recoveryForm" (ngSubmit)="onRecoverySubmit()" class="win-form">
+              <div class="form-row-win">
+                <label for="email-win" class="win-label"><u>E</u>mail:</label>
+                <input
+                  id="email-win"
+                  type="email"
+                  formControlName="email"
+                  class="win-input"
+                  [disabled]="loading"
+                />
+              </div>
+
+              <!-- Banner informativo de ciberseguridad -->
+              <div class="win-info-box" style="margin-top: 15px; margin-bottom: 15px">
+                <span class="win-info-icon">🛈</span>
+                <div class="win-info-text">
+                  For security reasons, the system will not confirm if the account exists.
+                </div>
+              </div>
+
+              <!-- Alerta de éxito -->
+              @if (showBanner && bannerType === 'success') {
+                <div class="win-alert-box">
+                  <span class="win-alert-icon">🛈</span>
+                  <div class="win-alert-text">
+                    Request processed. Check your inbox if the account exists.
+                  </div>
+                </div>
+              }
+
+              <div class="win-dialog-buttons">
+                <button
+                  type="submit"
+                  class="win-button-3d default-btn"
+                  [disabled]="loading || recoveryForm.invalid"
+                >
+                  OK
+                </button>
+                <button
+                  type="button"
+                  class="win-button-3d"
+                  (click)="switchToLogin()"
+                  [disabled]="loading"
+                >
+                  <u>C</u>ancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      }
+
+      <!-- DIÁLOGO: MFA (Verificación) -->
+      @if (currentView === 'mfa') {
+        <div class="win-window win-dialog mfa-dialog">
+          <div class="win-title-bar active-title">
+            <button type="button" class="win-title-icon-box" aria-label="Volver al ingreso" (click)="cancelMfa()">
+              <span class="win-title-icon-bars"></span>
+            </button>
+            <div class="win-title-text">MFA Authentication</div>
+            <div class="win-title-buttons">
+              <button type="button" class="win-btn-close" (click)="cancelMfa()">?</button>
+            </div>
+          </div>
+
+          <div class="win-window-body dialog-body">
+            <div class="dialog-instruction-text" style="margin-bottom: 15px">
+              Please enter the 6-digit verification code from your authenticator:
+            </div>
+
+            <form [formGroup]="mfaForm" (ngSubmit)="onMfaSubmit()" class="win-form">
+              <div class="form-row-win">
+                <label for="code-win" class="win-label"><u>C</u>ode:</label>
+                <input
+                  id="code-win"
+                  type="text"
+                  formControlName="code"
+                  class="win-input"
+                  maxlength="6"
+                  [disabled]="loading"
+                  autocomplete="one-time-code"
+                />
+              </div>
+
+              <div class="win-dialog-buttons" style="margin-top: 20px">
+                <button
+                  type="submit"
+                  class="win-button-3d default-btn"
+                  [disabled]="loading || mfaForm.invalid"
+                >
+                  OK
+                </button>
+                <button
+                  type="button"
+                  class="win-button-3d"
+                  (click)="cancelMfa()"
+                  [disabled]="loading"
+                >
+                  <u>C</u>ancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+<!-- ══════════════════════════════════════════════════════════
+     TEMA UNIX TERMINAL (1989 - Consola Plana Retro)
+     ══════════════════════════════════════════════════════════ -->
+@if (activeTheme === 'unix89' && themeLoaded) {
+  <div class="theme-unix89">
+    <div class="unix-desktop">
+      <!-- Contenido del terminal CLI plano -->
+      <div class="unix-terminal">
+        <!-- Cabecera clásica de carga del sistema -->
+        <header class="unix-header">
+          <p>SYSTEM: Unix V Release 3.1</p>
+          <p>TTY: tty01</p>
+        </header>
+
+        <!-- VISTA DE LOGIN ESTÁNDAR -->
+        @if (currentView === 'login') {
+          <div class="unix-view-panel">
+            <h2 class="unix-section-title">B I T A C O R A &nbsp; O P S &nbsp; L O G I N</h2>
+            <div class="unix-divider">-----------------------------</div>
+
+            <!-- Banner de mensajes de estado o errores -->
+            @if (showBanner) {
+              <div class="unix-banner">
+                <p class="unix-banner-text" [class.error]="bannerType === 'error'">
+                  {{ bannerType === 'error' ? '🛑 ERROR: ' : '🛈 INFO: ' }}{{ bannerMessage }}
+                </p>
+              </div>
+            }
+
+            <form [formGroup]="loginForm" (ngSubmit)="onLoginSubmit()" class="unix-form">
+              <div class="unix-form-group">
+                <label class="unix-label" for="username-unix">login/mail:</label>
+                <span class="unix-bracket">[</span>
+                <div class="unix-input-wrapper">
+                  <span class="unix-render-text">
+                    {{ loginForm.get('username')?.value || ''
+                    }}<span class="unix-blinking-cursor">_</span>
+                  </span>
+                  <input
+                    type="text"
+                    id="username-unix"
+                    formControlName="username"
+                    class="unix-input"
+                    autocomplete="username"
+                    [disabled]="loading"
+                    placeholder=""
+                  />
+                </div>
+                <span class="unix-bracket">]</span>
+              </div>
+
+              <div class="unix-form-group">
+                <label class="unix-label" for="password-unix">password:</label>
+                <span class="unix-bracket">[</span>
+                <div class="unix-input-wrapper">
+                  <span class="unix-render-text">
+                    {{ getMaskedPassword() }}<span class="unix-blinking-cursor">_</span>
+                  </span>
+                  <input
+                    [type]="hidePassword ? 'password' : 'text'"
+                    id="password-unix"
+                    formControlName="password"
+                    class="unix-input"
+                    autocomplete="current-password"
+                    [disabled]="loading"
+                    placeholder=""
+                  />
+                </div>
+                <span class="unix-bracket">]</span>
+                <button
+                  type="button"
+                  class="unix-toggle"
+                  (click)="hidePassword = !hidePassword"
+                  [attr.aria-pressed]="!hidePassword"
+                >
+                  {{ hidePassword ? '[show]' : '[hide]' }}
+                </button>
+              </div>
+
+              <!-- Consentimiento de Aviso de Privacidad -->
+              @if (showPrivacyConsent) {
+                <div class="unix-form-group checkbox-group-win">
+                  <label class="unix-checkbox-label">
+                    <input
+                      type="checkbox"
+                      formControlName="privacyConsent"
+                      class="unix-checkbox-input"
+                    />
+                    I accept the
+                    <a
+                      href="/legal/aviso-privacidad.html"
+                      rel="noopener"
+                      target="_blank"
+                      class="unix-link"
+                      >Privacy Policy</a
+                    >
+                  </label>
+                </div>
+              }
+
+              <!-- Botones de Acción CLI -->
+              <div class="unix-buttons-group">
+                <button
+                  type="submit"
+                  class="unix-btn-cli"
+                  [disabled]="loading || loginForm.invalid"
+                >
+                  [ OK ]
+                </button>
+                <button
+                  type="button"
+                  class="unix-btn-cli"
+                  (click)="switchToRecovery()"
+                  [disabled]="loading"
+                >
+                  [ RECOVER ]
+                </button>
+                <button
+                  type="button"
+                  class="unix-btn-cli"
+                  (click)="clearLoginForm()"
+                  [disabled]="loading"
+                >
+                  [ CANCEL ]
+                </button>
+              </div>
+            </form>
+          </div>
+        }
+
+        <!-- VISTA DE RECUPERACIÓN DE CONTRASEÑA -->
+        @if (currentView === 'recovery') {
+          <div class="unix-view-panel">
+            <h2 class="unix-section-title">P A S S W O R D R E C O V E R Y</h2>
+            <div class="unix-divider">-----------------------------</div>
+
+            <p class="unix-info-text">Enter your email address to receive a recovery link.</p>
+            @if (domainAccounts) {
+              <p class="unix-info-text">Domain accounts: change your password in your organization's directory.</p>
+            }
+
+            <form [formGroup]="recoveryForm" (ngSubmit)="onRecoverySubmit()" class="unix-form">
+              <div class="unix-form-group">
+                <label class="unix-label" for="email-unix">email:</label>
+                <span class="unix-bracket">[</span>
+                <div class="unix-input-wrapper">
+                  <span class="unix-render-text">
+                    {{ recoveryForm.get('email')?.value || ''
+                    }}<span class="unix-blinking-cursor">_</span>
+                  </span>
+                  <input
+                    type="email"
+                    id="email-unix"
+                    formControlName="email"
+                    class="unix-input"
+                    [disabled]="loading"
+                  />
+                </div>
+                <span class="unix-bracket">]</span>
+              </div>
+
+              <!-- Mensaje anti-enumeración obligatorio de seguridad -->
+              <p class="unix-security-notice">
+                🛈 Notice: For security reasons, the system will not confirm account existence.
+              </p>
+
+              @if (showBanner && bannerType === 'success') {
+                <div class="unix-banner">
+                  <p class="unix-banner-text">🛈 SUCCESS: Request processed. Check email.</p>
+                </div>
+              }
+
+              <div class="unix-buttons-group">
+                <button
+                  type="submit"
+                  class="unix-btn-cli"
+                  [disabled]="loading || recoveryForm.invalid"
+                >
+                  [ SEND ]
+                </button>
+                <button
+                  type="button"
+                  class="unix-btn-cli"
+                  (click)="switchToLogin()"
+                  [disabled]="loading"
+                >
+                  [ BACK ]
+                </button>
+              </div>
+            </form>
+          </div>
+        }
+
+        <!-- VISTA DE VERIFICACIÓN MFA -->
+        @if (currentView === 'mfa') {
+          <div class="unix-view-panel">
+            <h2 class="unix-section-title">M F A A U T H E N T I C A T I O N</h2>
+            <div class="unix-divider">-----------------------------</div>
+
+            <p class="unix-info-text">Please enter the 6-digit authenticator code:</p>
+
+            <form [formGroup]="mfaForm" (ngSubmit)="onMfaSubmit()" class="unix-form">
+              <div class="unix-form-group">
+                <label class="unix-label" for="code-unix">code:</label>
+                <span class="unix-bracket">[</span>
+                <div class="unix-input-wrapper">
+                  <span class="unix-render-text">
+                    {{ mfaForm.get('code')?.value || ''
+                    }}<span class="unix-blinking-cursor">_</span>
+                  </span>
+                  <input
+                    type="text"
+                    id="code-unix"
+                    formControlName="code"
+                    class="unix-input"
+                    maxlength="6"
+                    [disabled]="loading"
+                    autocomplete="one-time-code"
+                  />
+                </div>
+                <span class="unix-bracket">]</span>
+              </div>
+
+              <div class="unix-buttons-group" style="margin-top: 15px">
+                <button type="submit" class="unix-btn-cli" [disabled]="loading || mfaForm.invalid">
+                  [ VERIFY ]
+                </button>
+                <button
+                  type="button"
+                  class="unix-btn-cli"
+                  (click)="cancelMfa()"
+                  [disabled]="loading"
+                >
+                  [ CANCEL ]
+                </button>
+              </div>
+            </form>
+          </div>
+        }
+
+        <!-- Pie de página de la terminal -->
+        <footer class="unix-footer">
+          <p>System Status: AVAILABLE</p>
+          <p>Console Time: {{ unix89Time }}</p>
+        </footer>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Selector de tema de login flotante y premium -->
+@if (themeLoaded) {
+  <div class="login-theme-selector-floating">
+    <button
+      class="selector-trigger"
+      (click)="toggleThemeMenu()"
+      type="button"
+      title="Cambiar tema de login"
+    >
+      <span class="theme-icon">🎨</span>
+      <span class="theme-text">Tema de Login</span>
+    </button>
+    @if (showThemeMenu) {
+      <div class="theme-dropdown-menu">
+        @for (theme of themeMenu; track theme.code) {
+          <button type="button" class="theme-menu-item" (click)="selectLoginTheme(theme.code)" [class.active]="activeTheme === theme.code">
+            <span class="item-icon">{{ theme.icon }}</span> {{ theme.label }}
+          </button>
+        }
+      </div>
+    }
+  </div>
+}

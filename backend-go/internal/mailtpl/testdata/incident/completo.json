@@ -1,0 +1,31 @@
+{
+  "reportData": {
+    "codigoTicket": "TKT-2026-00042",
+    "ofensa": "5799",
+    "tipoOperacion": "Ofensa",
+    "nombreEvento": "Offense CRE Rule #110593 \"ALFA - Nueva Ofensa Mg5\"",
+    "fecha": "2026-10-03T10:30:00",
+    "criticidad": "alta",
+    "motivoEvento": "Intentos de autenticación fallidos repetidos.",
+    "observaciones": "La IP de origen corresponde a un nodo TOR.\nSe bloqueó en el borde.",
+    "recomendacion": "Bloquear la IP y forzar cambio de clave.",
+    "informacionAdicional": "312 intentos en 15 minutos.",
+    "origenConexion": "185.220.101[.]4",
+    "destino": "portal.alfa[.]example",
+    "reputacionOrigen": "Maliciosa",
+    "evidenciaTexto": "Captura de la ofensa.",
+    "logSource": "ALFA"
+  },
+  "images": [
+    {
+      "name": "qradar.png"
+    },
+    {
+      "name": "regla.png"
+    }
+  ],
+  "logoCid": "cid:logo@bitacora",
+  "autor": "ana.rojas",
+  "brandName": "Bitácora Demo",
+  "paletteKey": "cdc-verde"
+}

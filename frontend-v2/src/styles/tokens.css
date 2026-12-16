@@ -1,0 +1,151 @@
+/*
+ * Sistema de tokens industriales (WCAG AA: texto ≥ 4,5:1 sobre sus fondos) — spec/06-frontend-arquitectura-y-ui.md
+ * sección 1.1. Fuente única de verdad de color/tipografía/densidad para toda
+ * la app — ningún componente define un color o radio suelto fuera de acá.
+ *
+ * Paletas de los 3 temas tomadas tal cual del diseño aprobado por el dueño
+ * (artifact "BitacoraSOC UI Base", artboard "Shell principal"). Cada tema
+ * redefine la paleta COMPLETA — incluido el semáforo con su fondo suave
+ * (`--status-*-bg`, para etiquetas tipo píldora) y el acento — para que
+ * ningún componente quede con un color del modo oscuro en el tema claro.
+ */
+:root,
+[data-theme="dark"] {
+  /* Fondos y Superficies (Gris Grafito Profundo / OLED) */
+  --bg-app: #0d1117;
+  --bg-surface: #161b22;
+
+  /* Series de gráficos (Gestión → Indicadores): orden fijo, validadas con
+     dataviz/validate_palette.js contra la superficie de cada tema. */
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --bg-surface-hover: #21262d;
+  --border-subtle: #30363d;
+  --border-active: #58a6ff;
+
+  /* Textos y Contrastes */
+  --text-primary: #f0f6fc;
+  --text-secondary: #9aa4ae;
+  --text-muted: #8b949e;
+
+  /* Semáforo Operativo (cero colores pasteles deslavados) */
+  --status-ok: #3fb950;
+  --status-ok-bg: #122117;
+  --status-warning: #d29922;
+  --status-warning-bg: #271f0a;
+  --status-critical: #ff6b64;
+  --status-critical-bg: #2d1213;
+  --status-carrier: #6cb0ff;
+  --status-carrier-bg: #0c2d6b;
+  --status-system: #b18af8;
+  --status-system-bg: #24193d;
+
+  /* Acento: navegación activa, acción primaria, foco */
+  --accent: #58a6ff;
+  --accent-contrast: #0d1117;
+  --accent-soft: #132b47;
+
+  /* Mapa (#24): mar, tierra y fronteras del fondo sin mosaicos */
+  --map-sea: #090d13;
+  --map-land: #151a21;
+  --map-border: #3b4450;
+
+  color-scheme: dark;
+}
+
+:root {
+  /* Tipografías — Geist Sans auto-hospedada (.woff2, SIL OFL), no Inter (ver
+     spec/06-frontend-arquitectura-y-ui.md sección 1); fallbacks de sistema
+     solo para el instante antes de que cargue el woff2. */
+  --font-ui: "Geist Sans", -apple-system, blinkmacsystemfont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", monospace;
+
+  /* Métricas de densidad */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-pill: 999px;
+  --row-height: 36px;
+  --transition-instant: 80ms ease-out;
+}
+
+/* Fuente de accesibilidad para dislexia (OpenDyslexic, no Lexend — decisión
+   del dueño). Solo cambia la familia de UI: los datos monoespaciados (IPs,
+   horas, IDs) siguen en JetBrains Mono para no perder alineación. */
+[data-font="dyslexic"] {
+  --font-ui: "OpenDyslexic", "Geist Sans", -apple-system, sans-serif;
+}
+
+[data-theme="light"] {
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --bg-app: #f6f8fa;
+  --bg-surface: #fff;
+  --bg-surface-hover: #eaeef2;
+  --border-subtle: #d0d7de;
+  --border-active: #0969da;
+  --text-primary: #1f2328;
+  --text-secondary: #59636e;
+  --text-muted: #636b74;
+  --status-ok: #1a7f37;
+  --status-ok-bg: #dafbe1;
+  --status-warning: #9a6700;
+  --status-warning-bg: #fff8c5;
+  --status-critical: #cf222e;
+  --status-critical-bg: #ffebe9;
+  --status-carrier: #0969da;
+  --status-carrier-bg: #ddf4ff;
+  --status-system: #8250df;
+  --status-system-bg: #fbefff;
+  --accent: #0969da;
+  --accent-contrast: #fff;
+  --accent-soft: #ddf4ff;
+  --map-sea: #d6e2ec;
+  --map-land: #eef2f5;
+  --map-border: #aab7c3;
+
+  color-scheme: light;
+}
+
+/* Rosa (2026-10-19, diseño aprobado por el dueño): paleta pastel 8-bit —
+   crema, lila, frambuesa, menta, celeste y mantequilla, texto ciruela.
+   Contraste ≈ 7:1 en texto secundario, estados y acento. El efecto pixel
+   (bordes, fuente, barras de título) vive en styles/theme-pixel.css. */
+[data-theme="pink"] {
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --bg-app: #fcf1f7;
+  --bg-surface: #fffafd;
+  --bg-surface-hover: #f5e6f7;
+  --border-subtle: #e2cdea;
+  --border-active: #9c1b5e;
+  --text-primary: #3a1f52;
+  --text-secondary: #5e3f7d;
+  --text-muted: #765b92;
+  --status-ok: #0f5a37;
+  --status-ok-bg: #d5f2e6;
+  --status-warning: #6b4300;
+  --status-warning-bg: #fff0c2;
+  --status-critical: #9a1028;
+  --status-critical-bg: #ffe1e7;
+  --status-carrier: #1a4c9e;
+  --status-carrier-bg: #dcebff;
+  --status-system: #5c2ca6;
+  --status-system-bg: #ece2ff;
+  --accent: #9c1b5e;
+  --accent-contrast: #fff;
+  --accent-soft: #fbdcec;
+  --map-sea: #ece2f6;
+  --map-land: #fffafd;
+  --map-border: #cdb5e3;
+
+  color-scheme: light;
+}

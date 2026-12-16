@@ -1,0 +1,303 @@
+/* Turnos y Checklist: cabecera + pestañas del artboard aprobado; debajo, cada pestaña. */
+:host {
+  display: block;
+  margin: -16px; /* ocupa todo el área de trabajo del shell, como el mockup */
+}
+
+.shifts__head {
+  padding: 14px 20px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.shifts__title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.shifts__tabs {
+  display: flex;
+  gap: 2px;
+  margin-top: 8px;
+}
+
+.shifts__tab {
+  padding: 8px 10px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.shifts__tab:hover {
+  color: var(--text-primary);
+}
+
+.shifts__tab--active {
+  border-bottom-color: var(--accent);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.shifts__body {
+  padding: 16px 20px;
+}
+
+.shifts__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.shifts__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.shifts__week-label {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+
+.shifts__calendar-summary {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-top: 2px solid var(--border-active);
+  border-radius: var(--radius-sm);
+  background: var(--bg-app);
+}
+
+.shifts__calendar-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.shifts__calendar-heading h2 {
+  margin: 0 0 3px;
+  font-size: 16px;
+}
+
+.shifts__calendar-heading p { margin: 0; }
+
+.shifts__today-badge {
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--status-critical);
+  color: var(--bg-app);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.shifts__calendar-grid {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.shifts__calendar-label {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  font-size: 12px;
+}
+
+.shifts__calendar-label small {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.shifts__calendar-days {
+  display: grid;
+  min-width: 780px;
+}
+
+.shifts__calendar-day--today {
+  color: var(--status-critical);
+  background: color-mix(in srgb, var(--status-critical) 8%, var(--bg-surface));
+}
+
+.shifts__calendar-days > span {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  min-height: 48px;
+  border-left: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.shifts__calendar-days small {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.shifts__calendar-bar--today {
+  outline: 2px solid var(--status-critical);
+  outline-offset: -2px;
+}
+
+.shifts__calendar-days--bars > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  margin: 5px 2px;
+  border: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--c) 78%, var(--bg-surface));
+  color: var(--text-primary);
+  font-size: 11px;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+}
+.shifts__calendar-bar b { font-size: 13px; }
+
+.shifts__calendar-bar em {
+  overflow: hidden;
+  max-width: 100%;
+  padding: 0 3px;
+  font-style: normal;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shifts__calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.shifts__calendar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.shifts__legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+}
+.shifts__legend-dot--ok { background: var(--status-ok); }
+.shifts__legend-dot--warning { background: var(--status-warning); }
+.shifts__legend-dot--critical { background: var(--status-critical); }
+
+.shifts__muted {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.shifts__edit-until {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.shifts__edit select,
+.shifts__edit input {
+  min-height: var(--row-height);
+  background: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.shifts__calendar-bar--clickable { cursor: pointer; }
+
+.shifts__calendar-bar--clickable:hover { filter: brightness(1.15); }
+
+.shifts__calendar-bar--clickable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.shifts__calendar-bar--editing {
+  outline: 2px solid var(--border-active);
+  outline-offset: 1px;
+}
+
+/* Edición de un día: franja bajo la fila de la persona, a todo el ancho. */
+.shifts__edit {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  font-size: 12px;
+}
+
+.shifts__edit > strong { align-self: center; }
+
+.shifts__edit-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.shifts__empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 24px;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.shifts__calendar-days--bars > span:first-child { margin-left: 5px; }
+.shifts__calendar-days--bars > span:last-child { margin-right: 5px; }
+
+.shifts__eyebrow {
+  margin: 0 0 4px;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Temas claros (blanco, rosado): la barra casi sólida del oscuro queda
+   apagada y con poco contraste; aquí va un tinte suave con el texto y el
+   borde del color de la condición. */
+:host-context([data-theme="light"]) .shifts__calendar-days--bars > span,
+:host-context([data-theme="pink"]) .shifts__calendar-days--bars > span {
+  background: color-mix(in srgb, var(--c) 14%, var(--bg-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 35%, transparent), inset 4px 0 0 var(--c);
+  color: color-mix(in srgb, var(--c) 80%, var(--text-primary));
+  text-shadow: none;
+}
+
+.shifts__areas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

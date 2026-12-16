@@ -1,0 +1,67 @@
+name: backend-go CI
+
+on:
+  push:
+    paths:
+      - "backend-go/**"
+      - ".github/workflows/backend-go-ci.yml"
+  pull_request:
+    paths:
+      - "backend-go/**"
+      - ".github/workflows/backend-go-ci.yml"
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: bitacora
+          POSTGRES_PASSWORD: prueba
+          POSTGRES_DB: bitacora
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U bitacora" --health-interval 5s --health-timeout 5s --health-retries 12
+      mailpit:
+        image: axllent/mailpit
+        ports: ["11025:1025", "18025:8025"]
+    env:
+      BITACORA_TEST_DSN: postgres://bitacora:prueba@127.0.0.1:5432/bitacora?sslmode=disable
+    defaults:
+      run:
+        working-directory: backend-go
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: backend-go/go.sum
+
+      - name: go build
+        run: go build ./...
+
+      - name: go vet
+        run: go vet -tags=integration ./...
+
+      - name: gofmt (falla si algo no está formateado)
+        run: |
+          fmt_out="$(gofmt -l .)"
+          if [ -n "$fmt_out" ]; then
+            echo "Archivos sin formatear:"
+            echo "$fmt_out"
+            exit 1
+          fi
+
+      - name: go test
+        run: go test ./... -race -count=1
+
+      - name: Base de prueba (todas las migraciones en orden)
+        run: DSN="$BITACORA_TEST_DSN" sh sql/aplicar_migraciones.sh
+
+      # -p 1: comparten la base. Si alguna se salta, la base o Mailpit no están.
+      # TestAnalyzeLegacyExtras lee la carpeta del legacy, que no está en el repo.
+      - name: Pruebas de integración
+        run: |
+          go test -tags=integration ./... -p 1 -count=1 -v -skip TestAnalyzeLegacyExtras > integracion.txt 2>&1 || { grep -E "^(FAIL|panic|\s*--- FAIL)|_test.go:" integracion.txt; exit 1; }
+          if grep -E "^\s*--- SKIP" -A2 integracion.txt; then echo "Hay pruebas que no corrieron"; exit 1; fi

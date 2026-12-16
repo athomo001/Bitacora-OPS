@@ -1,0 +1,27 @@
+{
+  "extends": "stylelint-config-standard",
+  "rules": {
+    "color-no-hex": true,
+    "declaration-no-important": true,
+    "selector-pseudo-element-no-unknown": [
+      true,
+      {
+        "message": "::ng-deep está prohibido (spec/02-alcance-y-roadmap.md sección 4: 'reglas aplicadas mecánicamente en CI') — usar encapsulación de componente real o :host/::part."
+      }
+    ],
+    "custom-property-pattern": null,
+    "selector-class-pattern": null,
+    "alpha-value-notation": null,
+    "color-function-notation": null
+  },
+  "overrides": [
+    {
+      "files": [
+        "**/tokens.css"
+      ],
+      "rules": {
+        "color-no-hex": null
+      }
+    }
+  ]
+}

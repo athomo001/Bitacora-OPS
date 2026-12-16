@@ -1,0 +1,127 @@
+# El repo es público. Regla simple: lo de tu empresa va en /privado/ (o fuera de
+# la carpeta del proyecto) y nunca se sube. Lo de abajo es la segunda red.
+
+# --- Datos y pruebas de la empresa ---
+/privado/
+/respaldos/
+/respaldos-app/
+/backups/
+/spec/
+.data/
+uploads/
+
+# --- Claves y configuración real ---
+.env
+.env.*
+*.env
+!.env.example
+secrets/
+*keyring*.json
+*.pem
+*.key
+*.crt
+*.cer
+*.csr
+*.p12
+*.pfx
+*.jks
+*.ppk
+*.kdbx
+*.ovpn
+id_rsa*
+id_ed25519*
+credentials*.json
+service-account*.json
+docker-compose.override.yml
+*.local.*
+
+# --- Bases de datos y respaldos ---
+*.dump
+*.bson
+*.wt
+*.db
+*.sqlite
+*.sqlite3
+*.bak
+*.sql.gz
+*.ldif
+pgdata/
+backup-*.json
+backup_*.json
+_tmp_auto_backup_*.json
+*.etl-report.json
+
+# --- Documentos, correos y capturas de red ---
+*.eml
+*.msg
+*.pst
+*.mbox
+*.doc
+*.docx
+*.xls
+*.xlsx
+*.ppt
+*.pptx
+*.pdf
+*.csv
+*.pcap
+*.pcapng
+*.evtx
+*.har
+
+# --- Comprimidos (salvo el complemento de ejemplo) ---
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+!/docs/complementos/informe-incidentes.zip
+
+# Imágenes y JSON sueltos en la raíz: suelen ser capturas o exportaciones
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+/*.json
+!/.markdownlint.json
+
+# --- Compilados y dependencias ---
+node_modules/
+dist/
+build/
+coverage/
+.angular/
+*.exe
+*.test
+*.out
+.venv/
+__pycache__/
+
+# //go:embed necesita que exista dist/browser: solo se sube el index de relleno,
+# nunca la app compilada (la copia scripts/sync-frontend).
+!/backend-go/internal/web/dist/
+/backend-go/internal/web/dist/*
+!/backend-go/internal/web/dist/browser/
+/backend-go/internal/web/dist/browser/*
+!/backend-go/internal/web/dist/browser/index.html
+
+# --- Registros y temporales ---
+*.log
+logs/
+*.tmp
+.tmp/
+.tmp.*/
+*.swp
+*.swo
+*~
+
+# --- Editor, sistema y asistentes ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.claude/
+.agents/
+.continue/
+skills/

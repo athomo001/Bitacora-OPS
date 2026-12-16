@@ -1,0 +1,21 @@
+// Fuentes de los 6 skins de login, portadas del legacy (frontend/src/styles.scss
+// y login.component.scss). El legacy traía VT323 y Orbitron desde Google
+// Fonts; acá se autohospedan (mandato "cero CDN externo") desde public/fonts
+// (SIL OFL 1.1, licencias al lado). Donde el legacy usaba Gotham, que es
+// comercial, va Geist (styles/fonts.css). Viven en el SCSS del login, no en los estilos
+// globales: solo se descargan cuando se muestra esta pantalla.
+@font-face {
+  font-family: 'VT323';
+  src: url('/fonts/VT323-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+
+@each $weight in (400, 600, 700, 800) {
+  @font-face {
+    font-family: 'Orbitron';
+    src: url('/fonts/Orbitron-#{$weight}.woff2') format('woff2');
+    font-weight: $weight;
+    font-display: swap;
+  }
+}

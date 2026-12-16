@@ -1,0 +1,24 @@
+# Producción: HTTPS, puertos abiertos a la red y copias en una carpeta del
+# servidor. Se suma a docker-compose.yml con esta línea en .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.produccion.yml
+# Necesita en .env PUBLIC_BASE_URL y COMPLEMENTS_PUBLIC_URL con https://
+# (docs/instalacion.md, sección 5). Pide Docker Compose 2.24 o más nuevo.
+services:
+  bitacora-app:
+    volumes: !override
+      - ./respaldos-app:/backups # copias en el servidor; la carpeta debe ser del usuario 65532
+
+  caddy:
+    environment:
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?pon en .env la dirección con https://}
+      COMPLEMENTS_PUBLIC_URL: ${COMPLEMENTS_PUBLIC_URL:?pon en .env la dirección con https://}
+    ports: !override
+      - "80:80"
+      - "443:443"
+      - "8443:8443"
+    volumes: !override
+      - ./Caddyfile.produccion:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # certificados: no borrar
+
+volumes:
+  caddy-data:

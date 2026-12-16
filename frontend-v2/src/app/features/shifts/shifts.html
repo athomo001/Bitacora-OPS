@@ -1,0 +1,107 @@
+<div class="shifts">
+  <header class="shifts__head">
+    <h1 class="shifts__title">{{ i18n.t('nav.shifts') }}</h1>
+    <div class="shifts__tabs" role="tablist">
+      @if (areaView()) {
+        <button type="button" role="tab" class="shifts__tab" [class.shifts__tab--active]="tab() === 'guards'" [attr.aria-selected]="tab() === 'guards'" (click)="tab.set('guards')">{{ i18n.t('shift.tab.guards') }}</button>
+      } @else {
+        <button type="button" role="tab" class="shifts__tab" [class.shifts__tab--active]="tab() === 'mine'" [attr.aria-selected]="tab() === 'mine'" (click)="tab.set('mine')">{{ i18n.t('shift.tab.mine') }}</button>
+        <button type="button" role="tab" class="shifts__tab" [class.shifts__tab--active]="tab() === 'history'" [attr.aria-selected]="tab() === 'history'" (click)="tab.set('history')">{{ i18n.t('shift.tab.history') }}</button>
+      }
+      @for (p of pages(); track pageTab(p)) {
+        <button type="button" role="tab" class="shifts__tab" [class.shifts__tab--active]="tab() === pageTab(p)" [attr.aria-selected]="tab() === pageTab(p)" (click)="tab.set(pageTab(p))">{{ p.title }}</button>
+      }
+      <button type="button" role="tab" class="shifts__tab" [class.shifts__tab--active]="tab() === 'dotacion'" [attr.aria-selected]="tab() === 'dotacion'" (click)="tab.set('dotacion')">{{ i18n.t('shift.tab.staffing') }}</button>
+    </div>
+    @if (areaView() && perms.ownAreas().length > 1) {
+      <div class="shifts__areas" role="group" [attr.aria-label]="i18n.t('shift.area')">
+        @for (a of perms.ownAreas(); track a) {
+          <button type="button" class="seg" [attr.aria-pressed]="area() === a" (click)="pickArea(a)">{{ a }}</button>
+        }
+      </div>
+    }
+  </header>
+
+  <div class="shifts__body">
+  @switch (tab()) {
+    @case ('dotacion') {
+      <section class="panel shifts__panel">
+        <div class="shifts__toolbar">
+          <app-button variant="secondary" (pressed)="shiftWeek(-1)">{{ i18n.t('staff.prevWeek') }}</app-button>
+          <span class="shifts__week-label">{{ weekLabel() }}</span>
+          <app-button variant="secondary" (pressed)="shiftWeek(1)">{{ i18n.t('staff.nextWeek') }}</app-button>
+          <app-button variant="text" (pressed)="goToCurrentWeek()">{{ i18n.t('staff.thisWeek') }}</app-button>
+        </div>
+
+        @if (loading()) {
+          <p class="shifts__muted">{{ i18n.t('staff.loading') }}</p>
+        }
+        @if (error()) {
+          <p class="msg msg--error">{{ error() }}</p>
+        }
+
+        @if (matrix(); as m) {
+          <section class="shifts__calendar-summary">
+            <div class="shifts__calendar-heading"><div><p class="shifts__eyebrow">{{ i18n.t('staff.eyebrow') }}</p><h2>{{ i18n.t('staff.summary') }}</h2><p class="shifts__muted">{{ weekLabel() }}</p></div><span class="shifts__today-badge">{{ i18n.tf('staff.today', todayLabel(m)) }}</span></div>
+            <div class="shifts__calendar-grid">
+              <div class="shifts__calendar-label">{{ i18n.t('staff.person') }}</div>
+              <div class="shifts__calendar-days" [style.grid-template-columns]="'repeat(' + m.columns.length + ', minmax(0, 1fr))'">@for (col of m.columns; track col.date) { <span [class.shifts__calendar-day--today]="col.isToday">{{ col.dayShort }}<small>{{ col.date.slice(5) }}</small></span> }</div>
+              @for (row of m.rows; track row.userId) {
+                <div class="shifts__calendar-label"><strong>{{ row.name }}</strong><small>{{ row.role }}</small></div>
+                <div class="shifts__calendar-days shifts__calendar-days--bars" [style.grid-template-columns]="'repeat(' + m.columns.length + ', minmax(0, 1fr))'">
+                  @for (day of row.days; track day.date) {
+                    <span class="shifts__calendar-bar" [class.shifts__calendar-bar--today]="m.columns[$index].isToday"
+                      [class.shifts__calendar-bar--clickable]="perms.isAdmin()" [class.shifts__calendar-bar--editing]="isEditing(row.userId, day.date)"
+                      [style.--c]="conditionColorVar[day.condition]" [title]="day.label"
+                      [attr.role]="perms.isAdmin() ? 'button' : null" [attr.tabindex]="perms.isAdmin() ? 0 : null"
+                      (click)="startEdit(row.userId, day.date, day.condition)" (keydown.enter)="startEdit(row.userId, day.date, day.condition)" (keydown.space)="$event.preventDefault(); startEdit(row.userId, day.date, day.condition)"><b>{{ day.marker }}</b><em>{{ day.label }}</em></span>
+                  }
+                </div>
+                @if (editing(); as e) {
+                  @if (e.userId === row.userId) {
+                    <div class="shifts__edit">
+                      <strong>{{ row.name }} · {{ e.date }}</strong>
+                      <select [ngModel]="editCondition()" (ngModelChange)="editCondition.set($event)" [attr.aria-label]="row.name">
+                        @for (c of conditions; track c) {
+                          <option [value]="c">{{ i18n.t(conditionKey(c)) }}</option>
+                        }
+                      </select>
+                      <label class="shifts__edit-until">{{ i18n.t('staff.until') }}
+                        <input type="date" [min]="e.date" [ngModel]="editUntil()" (ngModelChange)="editUntil.set($event)" />
+                      </label>
+                      <span class="shifts__edit-actions">
+                        <app-button variant="primary" [disabled]="savingEdit()" (pressed)="saveEdit()">{{ i18n.t('staff.save') }}</app-button>
+                        <app-button variant="text" [disabled]="savingEdit()" (pressed)="cancelEdit()">{{ i18n.t('staff.cancel') }}</app-button>
+                      </span>
+                    </div>
+                  }
+                }
+              }
+              @if (m.rows.length === 0) {
+                <p class="shifts__empty">{{ i18n.t('staff.empty') }}</p>
+              }
+            </div>
+            <div class="shifts__calendar-legend"><span><i class="shifts__legend-dot shifts__legend-dot--ok"></i>{{ i18n.t('staff.legend.telework') }}</span><span><i class="shifts__legend-dot shifts__legend-dot--warning"></i>{{ i18n.t('staff.legend.training') }}</span><span><i class="shifts__legend-dot shifts__legend-dot--critical"></i>{{ i18n.t('staff.legend.absence') }}</span><span><i class="shifts__legend-dot shifts__legend-dot--neutral"></i>{{ i18n.t('staff.legend.office') }}</span></div>
+          </section>
+        }
+      </section>
+    }
+    @case ('mine') {
+      <app-my-shift (viewHistory)="tab.set('history')" />
+    }
+    @case ('guards') {
+      @if (area(); as a) {
+        @for (x of [a]; track x) { <app-admin-guards [area]="x" [readonly]="true" /> }
+      }
+    }
+    @case ('history') {
+      <app-shift-history />
+    }
+    @default {
+      @if (currentPage(); as p) {
+        <app-complement-frame style="height: 100%; min-height: 480px" [slug]="p.slug" [slot]="p.key" [label]="p.title" />
+      }
+    }
+  }
+  </div>
+</div>

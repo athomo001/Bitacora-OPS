@@ -1,0 +1,6 @@
+{
+  "resetUrl": "https://ops.ejemplo.cl/reset-password?token=abc123",
+  "appTitle": "Bitácora Demo",
+  "subject": "Recuperación de Contraseña - Bitácora Demo",
+  "text": "Hola,\n\nHemos recibido una solicitud para resetear tu contraseña en Bitácora Demo.\n\nHaz click en el siguiente enlace para crear una nueva contraseña:\nhttps://ops.ejemplo.cl/reset-password?token=abc123\n\nEste enlace expirará en 5 minutos.\n\nSi no solicitaste este cambio, ignora este email.\n\nSaludos,\nEquipo Bitácora Demo"
+}

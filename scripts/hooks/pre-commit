@@ -1,0 +1,18 @@
+#!/bin/sh
+# Frena el commit si trae nombres de tu empresa o de tus clientes: el repo es público.
+# La lista vive en privado/palabras-prohibidas.txt (no se sube): una expresión por línea.
+# Se activa una vez por copia: git config core.hooksPath scripts/hooks
+lista=privado/palabras-prohibidas.txt
+[ -f "$lista" ] || { echo "Aviso: falta $lista; no se revisan nombres de la empresa."; exit 0; }
+patron=$(tr -d '\r' < "$lista" | grep -vE '^[[:space:]]*(#|$)' | paste -sd '|' -)
+[ -n "$patron" ] || exit 0
+
+archivos=$(git diff --cached --name-only --diff-filter=d | grep -iE "$patron")
+lineas=$(git diff --cached -U0 --no-color --diff-filter=d | grep -E '^\+' | grep -iE "$patron" | cut -c1-160)
+[ -z "$archivos$lineas" ] && exit 0
+
+echo "Commit detenido: hay nombres de la empresa o de clientes."
+[ -n "$archivos" ] && printf 'En nombres de archivo:\n%s\n' "$archivos"
+[ -n "$lineas" ] && printf 'En el contenido:\n%s\n' "$lineas"
+echo "Cámbialos por ejemplos inventados (Alfa, Orion, empresa.cl) y vuelve a intentar."
+exit 1

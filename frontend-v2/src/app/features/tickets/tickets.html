@@ -1,0 +1,97 @@
+<div class="tk">
+  <header class="tk__head">
+    <div>
+      <h1 class="tk__title">{{ i18n.t('tickets.title') }}</h1>
+      <p class="tk__subtitle">{{ i18n.t('tickets.subtitle') }}</p>
+    </div>
+    <div class="tk__summary" role="status">
+      <span class="pill tone-neutral"><span class="mono">{{ summary().open }}</span> {{ i18n.t('tickets.summary.open') }}</span>
+      <span class="pill" [class.tone-bad]="summary().breached > 0"><span class="mono">{{ summary().breached }}</span> {{ i18n.t('tickets.summary.breached') }}</span>
+      <span class="pill" [class.tone-warn]="summary().paused > 0"><span class="mono">{{ summary().paused }}</span> {{ i18n.t('tickets.summary.paused') }}</span>
+      <span class="pill tone-ok"><span class="mono">{{ summary().resolvedToday }}</span> {{ i18n.t('tickets.summary.resolvedToday') }}</span>
+    </div>
+    <app-complement-page-links module="tickets" />
+    @if (perms.canWrite()) {
+      <button type="button" class="tk__new" (click)="openNew()"><mat-icon>add</mat-icon>{{ i18n.t('tickets.new') }}</button>
+    }
+  </header>
+
+  @if (queues().length > 1) {
+    <div class="tk__filters" role="tablist" [attr.aria-label]="i18n.t('tickets.col.area')">
+      @for (qu of queues(); track qu.key) {
+        <button type="button" role="tab" class="seg" [attr.aria-pressed]="queue() === qu.key" [attr.aria-selected]="queue() === qu.key" (click)="setQueue(qu.key)"><mat-icon class="tk__queue-icon">{{ qu.icon }}</mat-icon>{{ qu.label }}</button>
+      }
+    </div>
+  }
+  <div class="tk__filters">
+    <button type="button" class="seg" [attr.aria-pressed]="typeFilter() === null" (click)="setType(null)">{{ i18n.t('tickets.filter.all') }}</button>
+    <button type="button" class="seg" [attr.aria-pressed]="typeFilter() === 'incident'" (click)="setType('incident')">{{ i18n.t('tickets.filter.incidents') }}</button>
+    <button type="button" class="seg" [attr.aria-pressed]="typeFilter() === 'service_request'" (click)="setType('service_request')">{{ i18n.t('tickets.filter.requests') }}</button>
+    <span class="tk__divider" aria-hidden="true"></span>
+    <button type="button" class="seg" [attr.aria-pressed]="openOnly()" (click)="toggleOpenOnly()">{{ i18n.t('tickets.filter.openOnly') }}</button>
+    @if (glpiOn()) {
+      <span class="tk__divider" aria-hidden="true"></span>
+      <span class="tk__label">{{ i18n.t('tickets.source') }}</span>
+      <button type="button" class="seg" [attr.aria-pressed]="sourceFilter() === null" (click)="setSource(null)">{{ i18n.t('tickets.source.all') }}</button>
+      <button type="button" class="seg" [attr.aria-pressed]="sourceFilter() === 'app'" (click)="setSource('app')">{{ i18n.t('tickets.source.app') }}</button>
+      <button type="button" class="seg" [attr.aria-pressed]="sourceFilter() === 'glpi'" (click)="setSource('glpi')">GLPI</button>
+    }
+    <form class="tk__search" (submit)="$event.preventDefault(); load()">
+      <mat-icon>search</mat-icon>
+      <input class="mono" name="q" [(ngModel)]="query" [placeholder]="i18n.t('tickets.search')" [attr.aria-label]="i18n.t('tickets.search')" />
+    </form>
+  </div>
+
+  @if (error()) {
+    <p class="msg msg--error tk__error" role="alert">{{ error() }}</p>
+  }
+
+  <div class="tk__body">
+    <div class="tk__list" role="table" [attr.aria-label]="i18n.t('tickets.title')">
+      <div class="tk__row tk__row--head" role="row">
+        <span role="columnheader">{{ i18n.t('tickets.col.number') }}</span>
+        <span role="columnheader">{{ i18n.t('tickets.col.priority') }}</span>
+        <span role="columnheader">{{ i18n.t('tickets.col.title') }}</span>
+        <span role="columnheader">{{ i18n.t('tickets.col.status') }}</span>
+        <span role="columnheader">{{ i18n.t('tickets.col.sla') }}</span>
+      </div>
+      @if (loading()) {
+        <p class="tk__empty">{{ i18n.t('tickets.loading') }}</p>
+      } @else {
+        @for (t of rows(); track t.id) {
+          @let clock = t.sla.resolution;
+          <!-- appRowAction pone el foco y Enter -->
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+          <div class="tk__row" role="row" appRowAction [class.tk__row--selected]="t.id === selectedId()" [class.tk__row--child]="t.parentId" [class.tk__row--merged]="t.mergedIntoId" [attr.aria-current]="t.id === selectedId()" (click)="selectedId.set(t.id)">
+            <span role="cell"><button type="button" class="mono tk__number tk__copy" [title]="i18n.t('tickets.copyNumber')" (click)="copyNumber(t.ticketNumber, $event)">@if (t.parentId) { <span aria-hidden="true">↳ </span> }@if (copiedNumber() === t.ticketNumber) {<span class="tk__copied" role="status">{{ i18n.t('tickets.copied') }}</span>} @else {<span>{{ t.ticketNumber }}</span>}@if (t.source === 'glpi') {<span class="tk__glpi" [title]="i18n.t('tickets.glpi.badgeHint')">GLPI</span>}</button></span>
+            <span role="cell" class="pill mono tk__prio" [class]="'tone-' + priorityTone[t.priority]">{{ priorityShort[t.priority] }}</span>
+            <span role="cell" class="tk__cell-title">
+              <span class="tk__ticket-title">{{ t.title }}</span>
+              <span class="tk__ticket-sub">{{ i18n.t(typeKey(t)) }} · {{ t.clientName }} · {{ t.teamName ?? '—' }}@if (t.place) { · {{ t.place.name }} }
+                @if (queue() !== 'mine' && t.areaName) { · <strong>{{ t.areaName }}</strong> }
+                @if (t.requestedAreaCode && t.requestedAreaCode !== t.areaCode) { · {{ i18n.tf('tickets.askedBy', t.requestedAreaName) }} }
+                @if (t.childCount) { · <strong class="tk__rel">{{ i18n.tf('tkrel.childCount', t.childCount) }}</strong> }
+                @if (t.mergedIntoNumber) { · <strong class="tk__rel">{{ i18n.tf('tkrel.mergedShort', t.mergedIntoNumber) }}</strong> }
+              </span>
+            </span>
+            <span role="cell" class="pill tk__status" [class]="'tone-' + statusTone[t.status]">{{ i18n.t(statusKey(t)) }}</span>
+            <span role="cell" class="tk__sla" [class]="'text-' + slaTone(clock)">
+              <span class="mono tk__sla-text">{{ slaLabel(clock) }}</span>
+              <span class="meter"><span [style.width.%]="clock?.state === 'met' ? 100 : (clock?.percent ?? 0)"></span></span>
+            </span>
+          </div>
+        } @empty {
+          <p class="tk__empty">{{ i18n.t('tickets.empty') }}</p>
+        }
+      }
+    </div>
+
+    <aside class="tk__detail">
+      @if (selectedId(); as id) {
+        <app-ticket-detail [ticketId]="id" (changed)="onChanged($event)" (deleted)="onDeleted($event)" (navigate)="selectedId.set($event)" />
+      } @else {
+        <p class="tk__empty">{{ i18n.t('tickets.selectHint') }}</p>
+      }
+    </aside>
+  </div>
+</div>

@@ -1,0 +1,376 @@
+@if (detail(); as d) {
+  @let t = d.ticket;
+  <header class="td__head">
+    <div class="td__ids">
+      <button type="button" class="mono td__number td__copy" [title]="i18n.t('tickets.copyNumber')" (click)="copyNumber(t.ticketNumber, $event)">@if (copiedNumber() === t.ticketNumber) {<span class="td__copied" role="status">{{ i18n.t('tickets.copied') }}</span>} @else {<span>{{ t.ticketNumber }}</span>}</button>
+      <span class="pill mono" [class]="'tone-' + priorityTone[t.priority]">{{ priorityShort[t.priority] }}</span>
+      <span class="pill">{{ i18n.t(typeKey(t)) }} · {{ t.scope.toUpperCase() }}</span>
+      @if (t.glpi; as g) {
+        <span class="td__glpi">GLPI</span>
+        @if (g.url) { <a class="adm-btn td__glpi-open" [href]="g.url" target="_blank" rel="noopener"><mat-icon>open_in_new</mat-icon>{{ i18n.t('tickets.glpi.open') }}</a> }
+      }
+      @if (d.glpiCopy; as cp) {
+        <span class="td__glpi" [title]="i18n.t('gw.copyHint')">{{ i18n.tf('gw.copy', cp.id) }}</span>
+        @if (cp.url) { <a class="adm-btn td__glpi-open" [href]="cp.url" target="_blank" rel="noopener"><mat-icon>open_in_new</mat-icon>{{ i18n.t('tickets.glpi.open') }}</a> }
+      }
+      @if (t.apiKeyName) { <span class="pill tone-neutral">API · {{ t.apiKeyName }}</span> }
+    </div>
+    <h2 class="td__title">{{ t.title }}</h2>
+    @if (t.glpi; as g) {
+      <p class="td__glpi-banner" role="note">
+        <mat-icon>lock</mat-icon>
+        <span>
+          <b>{{ i18n.t(g.deleted ? 'tickets.glpi.deleted' : 'tickets.glpi.lives') }}</b>
+          @if (g.syncedAt) { {{ i18n.t('tickets.glpi.synced') }} <span class="mono">{{ g.syncedAt | date: 'dd/MM HH:mm' }}</span>. }
+          @if (g.linkedOnly) { {{ i18n.t('tickets.glpi.linkedOnly') }} }
+        </span>
+      </p>
+      @if (t.description) { <p class="td__desc">{{ t.description }}</p> }
+    }
+    <dl class="td__facts">
+      <dt>{{ i18n.t('tickets.detail.client') }}</dt><dd>{{ t.clientName }}</dd>
+      <!-- Tickets por área (9.1): la cola, quién lo pidió y derivar. -->
+      <dt>{{ i18n.t('tickets.area') }}</dt>
+      <dd class="td__people">
+        <span class="pill tone-neutral">{{ t.areaName }}</span>
+        @if (t.glpi?.group; as group) { <span class="td__muted">{{ i18n.tf('tickets.glpi.group', group) }}</span> }
+        @if (t.canWork && !t.mergedIntoId && isOpen(t)) {
+          <button type="button" class="adm-btn" [disabled]="busy()" (click)="openDerive()"><mat-icon>alt_route</mat-icon>{{ i18n.t('tickets.derive') }}</button>
+        }
+      </dd>
+      @if (deriving()) {
+        <dt></dt>
+        <dd style="display: flex; flex-direction: column; gap: 6px;">
+          <span class="adm-label">{{ i18n.t('tickets.derive.to') }}</span>
+          <span class="td__people">
+            @for (a of deriveAreas(); track a.code) {
+              <button type="button" class="seg" [attr.aria-pressed]="deriveTo() === a.code" (click)="deriveTo.set(a.code)">{{ a.name }}</button>
+            }
+          </span>
+          <label class="adm-label" for="deriveReason">{{ i18n.t('tickets.derive.reason') }}</label>
+          <textarea id="deriveReason" class="td__input" name="deriveReason" rows="2" maxlength="500" [value]="deriveReason()" (input)="deriveReason.set($any($event.target).value)"></textarea>
+          <span class="td__muted">{{ i18n.t('tickets.derive.hint') }}</span>
+          <span class="td__people">
+            <button type="button" class="adm-btn" (click)="deriving.set(false)">{{ i18n.t('tickets.derive.cancel') }}</button>
+            <button type="button" class="adm-btn adm-btn--primary" [disabled]="busy() || !deriveTo() || !deriveReason().trim()" (click)="derive()"><mat-icon>alt_route</mat-icon>{{ i18n.t('tickets.derive.do') }}</button>
+          </span>
+        </dd>
+      }
+      @if (t.glpi; as g) {
+      <dt>{{ i18n.t('tickets.glpi.technician') }}</dt>
+      <dd>{{ t.assigneeUsername ?? g.technician ?? i18n.t('tickets.detail.unassigned') }}</dd>
+      } @else {
+      <dt>{{ i18n.t('tickets.requestedBy') }}</dt>
+      <dd>{{ t.requestedAreaName }}@if (t.createdByName) { · {{ t.createdByName }} }</dd>
+      <dt>{{ i18n.t('tickets.detail.team') }}</dt>
+      <dd>
+        @if (!t.canWork) { {{ t.teamName ?? '—' }} } @else {
+        <select class="td__inline-select" name="ticketTeam" [attr.aria-label]="i18n.t('tickets.detail.team')" [disabled]="busy()" [ngModel]="t.assignedTeamId ?? ''" (ngModelChange)="setTeam($event)">
+          <option value="" disabled>{{ i18n.t('tickets.detail.noTeam') }}</option>
+          @for (tm of areaTeams(); track tm.id) { <option [value]="tm.id">{{ tm.name }}</option> }
+          @if (t.assignedTeamId && !hasTeam(t.assignedTeamId)) { <option [value]="t.assignedTeamId">{{ t.teamName }}</option> }
+        </select>
+        }
+      </dd>
+      @if (modules.escNoc()) {
+        <dt>{{ i18n.t('tickets.place') }}</dt>
+        <dd class="td__people">
+          @if (t.place; as p) {
+            <span>{{ placeLabel(p) }}</span>
+            @if (!t.mergedIntoId && t.canWork) {
+              <button type="button" class="adm-icon-btn" [disabled]="busy()" [attr.aria-label]="i18n.t('tickets.place.change')" (click)="editingPlace.set(!editingPlace())"><mat-icon>edit</mat-icon></button>
+            }
+            @if (modules.noc() && p.territorialUnitId) {
+              <a class="adm-btn" routerLink="/map" [queryParams]="{ unitId: p.territorialUnitId }"><mat-icon>map</mat-icon>{{ i18n.t('tickets.place.onMap') }}</a>
+            }
+          } @else {
+            <span class="td__muted">{{ i18n.t('tickets.place.empty') }}</span>
+            @if (!t.mergedIntoId && t.canWork) {
+              <button type="button" class="adm-btn" [disabled]="busy()" (click)="editingPlace.set(!editingPlace())"><mat-icon>add</mat-icon>{{ i18n.t('tickets.place.choose') }}</button>
+            }
+          }
+        </dd>
+        @if (editingPlace()) {
+          <dt></dt>
+          <dd class="td__people">
+            <app-place-picker (picked)="setPlace($event)" />
+            <button type="button" class="adm-btn" (click)="editingPlace.set(false)">{{ i18n.t('tickets.place.cancel') }}</button>
+            @if (t.place) {
+              <button type="button" class="adm-btn" [disabled]="busy()" (click)="setPlace(null)">{{ i18n.t('tickets.place.remove') }}</button>
+            }
+          </dd>
+        }
+      }
+      <dt>{{ i18n.t('tickets.detail.resolvers') }}</dt>
+      <dd class="td__people">
+        @for (p of d.resolvers; track p.userId) {
+          <span class="td__person">{{ personName(p) }}
+            @if (t.canWork) {
+            <button type="button" class="td__person-x" [disabled]="busy()" [attr.aria-label]="i18n.tf('tickets.detail.removeResolver', personName(p))" (click)="removeResolver(p.userId)"><mat-icon>close</mat-icon></button>
+            }
+          </span>
+        } @empty {
+          <span class="td__muted">{{ i18n.t('tickets.detail.unassigned') }}</span>
+        }
+        @if (t.canWork && addable().length) {
+          <select class="td__inline-select" name="addResolver" [attr.aria-label]="i18n.t('tickets.detail.addResolver')" [disabled]="busy()" [ngModel]="''" (ngModelChange)="addResolver($event)">
+            <option value="" disabled>+ {{ i18n.t('tickets.detail.addResolver') }}</option>
+            @for (p of addable(); track p.userId) { <option [value]="p.userId">{{ personName(p) }}</option> }
+          </select>
+        }
+      </dd>
+      }
+      <dt>{{ i18n.t('tickets.detail.impactUrgency') }}</dt><dd>{{ i18n.t(levelKey(t.impact)) }} · {{ i18n.t(urgencyKey(t.urgency)) }}</dd>
+    </dl>
+  </header>
+
+  @if (t.canWork || !perms.canWrite()) {
+    <app-ticket-relations [detail]="d" (reload)="reloadAll()" (open)="navigate.emit($event)" />
+  }
+
+  @if (management() && !t.mergedIntoId) {
+    <app-ticket-followups [ticket]="t" />
+  }
+
+  <section class="td__block td__sla" [attr.aria-label]="i18n.t('tickets.detail.sla')">
+    <div class="td__row">
+      <span class="td__label">{{ i18n.t('tickets.detail.sla') }}</span>
+      @if (t.status === 'pending_vendor') {
+        <span class="pill tone-warn"><mat-icon>pause_circle</mat-icon>{{ i18n.t('tickets.detail.pausedBadge') }}</span>
+      }
+      @if (t.glpi) { <span class="td__muted">{{ i18n.t('tickets.glpi.sla') }}</span> }
+    </div>
+    @if (t.sla.response; as c) {
+      <div class="td__clock" [class]="'td__clock text-' + clockTone(c)">
+        <div class="td__clock-row"><span class="td__clock-name">{{ i18n.t('tickets.detail.response') }}</span><span class="mono">{{ clockLabel(c) }}</span></div>
+        <span class="meter"><span [style.width.%]="meterPercent(c)"></span></span>
+      </div>
+    }
+    @if (t.sla.resolution; as c) {
+      <div class="td__clock" [class]="'td__clock text-' + clockTone(c)">
+        <div class="td__clock-row"><span class="td__clock-name">{{ i18n.t('tickets.detail.resolution') }}</span><span class="mono">{{ clockLabel(c) }}</span></div>
+        <span class="meter"><span [style.width.%]="meterPercent(c)"></span></span>
+        <span class="mono td__muted">{{ i18n.t('tickets.detail.due') }} {{ c.dueAt | date: 'dd/MM HH:mm' }} · {{ i18n.t('tickets.detail.pausedTotal') }} {{ duration(t.slaPausedSeconds + (c.pausedForSeconds ?? 0)) }}</span>
+      </div>
+    }
+  </section>
+
+  <section class="td__block">
+    <div class="td__row">
+      <span class="td__label">{{ i18n.t('tickets.detail.state') }}</span>
+      <span class="pill" [class]="'tone-' + statusTone[t.status]">{{ i18n.t(statusKey(t.status)) }}</span>
+      @if (t.reopenedCount > 0) {
+        <span class="pill tone-system">{{ i18n.t('tickets.detail.reopened') }} ×<span class="mono">{{ t.reopenedCount }}</span></span>
+      }
+    </div>
+    <div class="td__actions">
+      @if (!t.canWork && !t.glpi && perms.canWrite()) {
+        <span class="td__muted"><mat-icon>visibility</mat-icon> {{ i18n.tf('tickets.viewOnly', t.areaName) }}</span>
+      }
+      @for (a of t.canWork ? actions() : []; track a.to) {
+        <button type="button" class="td__btn" [class.td__btn--primary]="a.primary" [disabled]="busy()" (click)="transition(a.to)">
+          <mat-icon>{{ a.icon }}</mat-icon>{{ i18n.t(a.key) }}
+        </button>
+      } @empty {
+        @if (t.canWork) { <span class="td__muted">{{ i18n.t('tickets.detail.noActions') }}</span> }
+      }
+      @if (d.glpiWrite && !t.glpi && !d.glpiCopy && t.canWork) {
+        <button type="button" class="td__btn" [disabled]="busy()" (click)="createInGlpi()"><mat-icon>add_task</mat-icon>{{ i18n.t('gw.create') }}</button>
+      }
+      <app-complement-actions target="ticket" [objectId]="t.id" buttonClass="td__btn" (changed)="reloadAll()" />
+      @if (canDelete() && !t.glpi) {
+        @if (confirmDelete()) {
+          <span class="td__confirm" role="group">
+            {{ i18n.tf('tickets.delete.confirm', t.ticketNumber) }}
+            <button type="button" class="td__btn" (click)="confirmDelete.set(false)">{{ i18n.t('tickets.delete.keep') }}</button>
+            <button type="button" class="td__btn td__btn--danger" [disabled]="busy()" (click)="remove()"><mat-icon>delete_forever</mat-icon>{{ i18n.t('tickets.delete.do') }}</button>
+          </span>
+        } @else {
+          <button type="button" class="td__btn td__btn--danger-ghost" [disabled]="busy()" (click)="confirmDelete.set(true)"><mat-icon>delete</mat-icon>{{ i18n.t('tickets.delete.action') }}</button>
+        }
+      }
+    </div>
+  </section>
+
+  <div class="td__tabs" role="tablist">
+    <button type="button" role="tab" class="td__tab" [attr.aria-selected]="tab() === 'activity'" (click)="tab.set('activity')">{{ i18n.t('tickets.tab.activity') }} <span class="mono">{{ d.comments.length }}</span></button>
+    <button type="button" role="tab" class="td__tab" [attr.aria-selected]="tab() === 'images'" (click)="tab.set('images')">{{ i18n.t('tickets.tab.images') }} <span class="mono">{{ gallery().length }}</span></button>
+    <button type="button" role="tab" class="td__tab" [attr.aria-selected]="tab() === 'tasks'" (click)="tab.set('tasks')">{{ i18n.t('tickets.tab.tasks') }} <span class="mono">{{ duration(d.totalTimeSpentSeconds) }}</span></button>
+    <button type="button" role="tab" class="td__tab" [attr.aria-selected]="tab() === 'entries'" (click)="tab.set('entries')">{{ i18n.t('tickets.tab.entries') }} <span class="mono">{{ d.entries.length }}</span></button>
+    @for (p of panels(); track panelTab(p)) {
+      <button type="button" role="tab" class="td__tab" [attr.aria-selected]="tab() === panelTab(p)" (click)="tab.set(panelTab(p))"><mat-icon>{{ p.icon }}</mat-icon> {{ p.title }}</button>
+    }
+  </div>
+
+  <div class="td__feed" role="tabpanel">
+    @switch (tab()) {
+      @case ('activity') {
+        @for (c of d.comments; track c.id) {
+          @if (c.glpiKind && !c.glpiPush) {
+            <article class="td__comment" [class.td__comment--glpi-private]="!c.isPublic" [class.td__comment--solution]="c.glpiKind === 'solution'">
+              <div class="td__comment-meta">
+                <span class="mono">{{ c.createdAt | date: 'dd/MM HH:mm' }}</span><span>·</span><span>{{ c.authorName }}</span>
+                @if (c.origin === 'glpi') { <span class="td__glpi">{{ i18n.t('gw.fromGlpi') }}</span> }
+                @if (c.glpiKind === 'task') { <span class="pill tone-neutral"><mat-icon>build</mat-icon>{{ i18n.t('tickets.glpi.task') }}@if (c.glpiTimeSeconds) { · <span class="mono">{{ duration(c.glpiTimeSeconds) }}</span> }</span> }
+                @if (c.glpiKind === 'solution') { <span class="pill tone-ok"><mat-icon>task_alt</mat-icon>{{ i18n.t('tickets.glpi.solution') }}</span> }
+                @if (!c.isPublic) { <span class="pill tone-warn td__vis"><mat-icon>lock</mat-icon>{{ i18n.t('tickets.glpi.private') }}</span> }
+              </div>
+              <p class="td__plain">{{ c.content }}</p>
+            </article>
+          } @else {
+          <article class="td__comment" [class.td__comment--public]="c.isPublic">
+            <div class="td__comment-meta">
+              <span class="mono">{{ c.createdAt | date: 'dd/MM HH:mm' }}</span><span>·</span><span>{{ c.authorName }}</span>
+              @if (c.origin) { <span class="pill" [class]="c.origin.startsWith('parent') ? 'tone-system' : c.origin.startsWith('child') ? 'tone-info' : 'tone-neutral'">{{ originLabel(c.origin) }}</span> }
+              <span class="pill td__vis" [class.tone-info]="c.isPublic">
+                <mat-icon>{{ c.isPublic ? 'visibility' : 'lock' }}</mat-icon>{{ i18n.t(c.isPublic ? 'tickets.activity.public' : 'tickets.activity.internal') }}
+              </span>
+              @if (c.glpiPush; as push) { <span [class]="pushTone(push)" [title]="c.glpiPushError ?? ''"><mat-icon>{{ pushIcon(push) }}</mat-icon>{{ i18n.t(pushKey(push)) }}</span> }
+            </div>
+            @if (entryRef(c.content); as ref) {
+              <p class="td__entry-ref">{{ i18n.t(ref.linked ? 'tickets.entryLinked' : 'tickets.entryUnlinked') }} <button type="button" class="td__linkbtn" (click)="openEntry(ref.id)">{{ i18n.t('tickets.openEntry') }}</button></p>
+            } @else if (c.content) { <app-markdown [content]="c.content" /> }
+            @if (c.images.length) {
+              <div class="td__thumbs">
+                @for (img of c.images; track img.id) {
+                  <button type="button" class="td__thumb" [title]="img.fileName" (click)="openImage(img)">
+                    <img [appAuthSrc]="imageSrc(img.id)" [alt]="img.fileName" loading="lazy" />
+                  </button>
+                }
+              </div>
+            }
+          </article>
+          }
+        } @empty {
+          <p class="td__muted">{{ i18n.t('tickets.activity.empty') }}</p>
+        }
+      }
+      @case ('images') {
+        <p class="td__muted">{{ i18n.t('tickets.images.galleryHint') }}</p>
+        <div class="td__gallery">
+          @for (img of gallery(); track img.id) {
+            <button type="button" class="td__gallery-item" (click)="viewing.set(img)">
+              <img [appAuthSrc]="imageSrc(img.id)" [alt]="img.fileName" loading="lazy" />
+              <span class="mono td__gallery-name">{{ img.fileName }}</span>
+              <span class="td__muted">{{ img.authorName }} · {{ img.createdAt | date: 'dd/MM HH:mm' }} · {{ i18n.t(img.isPublic ? 'tickets.activity.public' : 'tickets.activity.internal') }}</span>
+            </button>
+          } @empty {
+            <p class="td__muted">{{ i18n.t('tickets.images.none') }}</p>
+          }
+        </div>
+      }
+      @case ('tasks') {
+        @if (t.canWork) {
+        <div class="td__task-form">
+          <input class="td__input" [(ngModel)]="taskContent" [placeholder]="i18n.t('tickets.tasks.placeholder')" [attr.aria-label]="i18n.t('tickets.tasks.placeholder')" />
+          <div class="td__task-row">
+            @for (m of taskPresets; track m) {
+              <button type="button" class="seg" [attr.aria-pressed]="taskMinutes() === m" (click)="taskMinutes.set(m)">{{ duration(m * 60) }}</button>
+            }
+            <button type="button" class="td__btn td__btn--primary td__push" [disabled]="busy() || !taskContent.trim()" (click)="addTask()"><mat-icon>timer</mat-icon>{{ i18n.t('tickets.tasks.add') }}</button>
+          </div>
+        </div>
+        }
+        @for (k of d.tasks; track k.id) {
+          <div class="td__task">
+            <span class="mono td__task-time">{{ duration(k.timeSpentSeconds) }}</span>
+            <span>{{ k.content }}<span class="td__muted td__task-who">{{ k.username }} · <span class="mono">{{ k.performedAt | date: 'dd/MM HH:mm' }}</span></span></span>
+          </div>
+        } @empty {
+          <p class="td__muted">{{ i18n.t('tickets.tasks.empty') }}</p>
+        }
+      }
+      @case ('entries') {
+        @for (e of d.entries; track e.id) {
+          <button type="button" class="td__entry" [title]="i18n.t('tickets.openEntry')" (click)="openEntry(e.id)">
+            <span class="mono td__muted">{{ e.createdAt | date: 'dd/MM HH:mm' }}</span>
+            <span class="td__entry-text">{{ e.content }}</span>
+            <span class="td__muted">{{ e.authorUsername }}</span>
+          </button>
+        } @empty {
+          <p class="td__muted">{{ i18n.t('tickets.entries.empty') }}</p>
+        }
+      }
+      @default {
+        @if (currentPanel(); as p) {
+          <app-complement-frame style="flex: 1; min-height: 360px" [slug]="p.slug" [slot]="p.key" objectType="ticket" [objectId]="t.id" [label]="p.title" (changed)="reloadAll()" />
+        }
+      }
+    }
+  </div>
+
+  @if (!t.glpi) {
+  @if (perms.canWrite()) {
+    <form class="td__composer" [class.td__composer--drop]="dragging()" (submit)="$event.preventDefault(); addComment()"
+      (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+      <textarea class="td__input td__textarea" name="comment" [(ngModel)]="comment" [placeholder]="i18n.t('tickets.comment.placeholder')" [attr.aria-label]="i18n.t('tickets.comment.placeholder')" (keydown.control.enter)="addComment()" (paste)="onPaste($event)"></textarea>
+      <div class="td__attach">
+        @for (p of pending(); track p.id) {
+          <span class="td__pending">
+            <img [src]="p.previewUrl" [alt]="p.fileName" />
+            <button type="button" class="td__pending-x" [attr.aria-label]="i18n.tf('tickets.images.remove', p.fileName)" (click)="removePending(p)"><mat-icon>close</mat-icon></button>
+            <span class="mono td__pending-size">{{ sizeLabel(p.sizeBytes) }}</span>
+          </span>
+        }
+        @if (uploading()) { <span class="td__muted">{{ i18n.t('tickets.images.uploading') }}</span> }
+        <label class="td__btn td__add-img">
+          <mat-icon>add_photo_alternate</mat-icon>{{ i18n.t('tickets.images.add') }}
+          <input type="file" accept="image/png,image/jpeg,image/webp" multiple class="td__file" (change)="onPickImages($event)" />
+        </label>
+        <span class="td__muted">{{ i18n.t('tickets.images.hint') }}</span>
+        @if (imageError(); as e) { <span class="td__img-error" role="alert">{{ e }}</span> }
+      </div>
+      <div class="td__row">
+        <button type="button" class="td__visibility" [class.td__visibility--public]="commentPublic()" [attr.aria-pressed]="commentPublic()" (click)="commentPublic.set(!commentPublic())">
+          <mat-icon>{{ commentPublic() ? 'visibility' : 'lock' }}</mat-icon>{{ i18n.t(commentPublic() ? 'tickets.comment.public' : 'tickets.comment.internal') }}
+        </button>
+        @if (openChildren() > 0) {
+          <button type="button" class="td__visibility" [class.td__visibility--public]="alsoChildren()" [attr.aria-pressed]="alsoChildren()" (click)="alsoChildren.set(!alsoChildren())">
+            <mat-icon>{{ alsoChildren() ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>{{ i18n.tf('tkrel.alsoChildren', openChildren()) }}
+          </button>
+        }
+        <button type="button" class="td__btn" [title]="i18n.t('mdHelp.openHint')" (click)="openFormat()"><mat-icon>text_format</mat-icon>{{ i18n.t('mdHelp.open') }}</button>
+        <button type="submit" class="td__btn td__btn--primary td__push" [disabled]="busy() || uploading() > 0 || (!comment.trim() && !pending().length)">{{ i18n.t('tickets.comment.submit') }} <span class="mono td__kbd">Ctrl+↵</span></button>
+      </div>
+    </form>
+  }
+
+  <app-ticket-mail [detail]="d" />
+
+  <footer class="td__public">
+    <mat-icon>public</mat-icon>
+    <span class="td__public-text">
+      <strong>{{ i18n.t('tickets.public.title') }}</strong>
+      <span class="mono td__muted td__ellipsis">{{ publicUrl() ?? '—' }} · PIN {{ d.publicTrackingPin ?? i18n.t('tickets.public.noPin') }}</span>
+    </span>
+    <button type="button" class="td__btn td__btn--small" [disabled]="!publicUrl()" (click)="copyLink()"><mat-icon>content_copy</mat-icon>{{ i18n.t(copied() ? 'tickets.public.copied' : 'tickets.public.copy') }}</button>
+    @if (perms.canWrite()) {
+      <button type="button" class="td__btn td__btn--small" [disabled]="busy()" (click)="regeneratePin()">{{ i18n.t('tickets.public.newPin') }}</button>
+    }
+  </footer>
+  } @else if (d.glpiWrite && perms.canWrite()) {
+  <app-ticket-glpi-comment [ticketId]="t.id" (sent)="reloadAll()" />
+  }
+
+  @if (error()) {
+    <p class="msg msg--error td__error" role="alert">{{ error() }}</p>
+  }
+} @else if (error()) {
+  <p class="msg msg--error td__error" role="alert">{{ error() }}</p>
+} @else {
+  <p class="td__muted td__loading">{{ i18n.t('tickets.loading') }}</p>
+}
+
+@if (viewing(); as v) {
+  <div class="td__viewer" cdkTrapFocus role="dialog" aria-modal="true" [attr.aria-label]="v.fileName" tabindex="-1" #viewer (keydown.escape)="viewing.set(null)" (keydown.arrowleft)="stepImage(-1)" (keydown.arrowright)="stepImage(1)" (click)="$event.target === $event.currentTarget && viewing.set(null)">
+    <img [appAuthSrc]="imageSrc(v.id)" [alt]="v.fileName" />
+    <div class="td__viewer-bar">
+      <button type="button" class="td__viewer-btn" [attr.aria-label]="i18n.t('tickets.images.prev')" (click)="stepImage(-1)"><mat-icon>chevron_left</mat-icon></button>
+      <span class="mono">{{ v.fileName }}</span>
+      <span class="td__viewer-meta">{{ v.authorName }} · {{ v.createdAt | date: 'dd/MM HH:mm' }}</span>
+      <button type="button" class="td__viewer-btn" [attr.aria-label]="i18n.t('tickets.images.next')" (click)="stepImage(1)"><mat-icon>chevron_right</mat-icon></button>
+      <button type="button" class="td__viewer-btn" (click)="downloadImage(v)"><mat-icon>download</mat-icon>{{ i18n.t('tickets.images.download') }}</button>
+      <button type="button" class="td__viewer-btn" (click)="viewing.set(null)"><mat-icon>close</mat-icon>{{ i18n.t('tickets.images.close') }}</button>
+    </div>
+  </div>
+}
