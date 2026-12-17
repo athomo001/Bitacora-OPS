@@ -13,8 +13,11 @@ DELETE FROM audit_log WHERE id IN (
   SELECT a.id FROM audit_log a WHERE a."timestamp" < now() - make_interval(years => sqlc.arg('years')::int) LIMIT 5000);
 
 -- name: PurgeOldEntries :execrows
+-- Salta las entradas citadas por un intento de escalamiento: ese registro es
+-- inmutable y su trigger rechaza el SET NULL, lo que trababa el lote entero (E-41).
 DELETE FROM entries WHERE id IN (
-  SELECT e.id FROM entries e WHERE e.created_at < now() - make_interval(years => sqlc.arg('years')::int) LIMIT 5000);
+  SELECT e.id FROM entries e WHERE e.created_at < now() - make_interval(years => sqlc.arg('years')::int)
+    AND NOT EXISTS (SELECT 1 FROM escalation_action_logs l WHERE l.entry_id = e.id) LIMIT 5000);
 
 -- name: PurgeOldTickets :execrows
 -- Solo los terminados: uno abierto no se borra por viejo que sea.

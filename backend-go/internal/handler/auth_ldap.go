@@ -274,7 +274,11 @@ func (h *AuthHandler) matchDirectoryAccount(ctx context.Context, e ldapauth.Entr
 		if key == "" {
 			continue
 		}
-		if u, err := h.Queries.GetUserForLogin(ctx, key); err == nil {
+		u, err := h.Queries.GetUserForLogin(ctx, key)
+		// Una cuenta admin solo se toma por su mismo usuario, nunca por el
+		// correo: el atributo mail del directorio lo pueden editar más personas
+		// que la contraseña (S-40).
+		if err == nil && (string(u.Role) != "admin" || strings.EqualFold(u.Username, e.Username)) {
 			return u, true
 		}
 	}

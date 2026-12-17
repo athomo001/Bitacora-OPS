@@ -319,8 +319,17 @@ func TestLdap_ElDirectorioValidaYLasAreasNoSeTocan(t *testing.T) {
 	}
 	// Coincidir solo en el correo no alcanza para entrar como el admin.
 	dir.people["CN=Falso,DC=empresa,DC=local"] = fakePerson{"falso" + n, "Falso", "adm" + n + "@test.local", "Dominio-del-falso"}
-	if c := login("falso"+n, "Dominio-del-falso"); c != http.StatusUnauthorized {
+	// S-40: por correo nunca se toma una cuenta admin; crear una nueva choca
+	// con ese correo (409) y no entra nadie. El alta fallida aborta la
+	// transacción de la prueba: se vuelve al savepoint.
+	if _, err := tx.Exec(ctx, `SAVEPOINT falso`); err != nil {
+		t.Fatal(err)
+	}
+	if c := login("falso"+n, "Dominio-del-falso"); c != http.StatusConflict {
 		t.Fatalf("mismo correo que el admin, otro usuario: %d", c)
+	}
+	if _, err := tx.Exec(ctx, `ROLLBACK TO SAVEPOINT falso`); err != nil {
+		t.Fatal(err)
 	}
 
 	// Carla no está en el directorio: entra con la suya.

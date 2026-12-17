@@ -165,6 +165,19 @@ func TestAreaOps_GuardiasYEscalamientoPorArea(t *testing.T) {
 	if w := call(as(lead), eh.DeletePolicy, nil, map[string]string{"id": socPolicy.String()}, ""); w.Code != http.StatusForbidden {
 		t.Fatalf("no borra políticas de SOC: %d %s", w.Code, w.Body)
 	}
+	// S-36: alguien de otra área propia (usa el escalamiento, no ve esta área)
+	// no avisa ni registra intentos sobre esa política (antes registrar
+	// respondía 400 por el paso y avisar mandaba el correo).
+	otraArea := id(`INSERT INTO areas (code, name) VALUES ($1, $1) RETURNING id`, "otra_"+nonce)
+	otroGrupo := id(`INSERT INTO permission_groups (code, name, capabilities, profile) VALUES ($1, $1, '{}', 'resolutor') RETURNING id`, "go"+nonce)
+	id(`INSERT INTO permission_group_areas (permission_group_id, area_id) VALUES ($1, $2) RETURNING area_id`, otroGrupo, otraArea)
+	deOtra := person(otroGrupo)
+	for name, fn := range map[string]http.HandlerFunc{"avisar": eh.Notify, "registrar": eh.RecordAction} {
+		body := map[string]any{"serviceId": service, "message": "x", "stepOrder": 1, "channelType": "call", "result": "answered"}
+		if w := call(as(deOtra), fn, body, nil, ""); w.Code != http.StatusNotFound {
+			t.Fatalf("%s sobre la política de un área que no ve: %d %s", name, w.Code, w.Body)
+		}
+	}
 
 	// El área es gente, el módulo son funciones: apagar el área SOC no apaga el módulo.
 	ah := &AreasHandler{Queries: q, AuditLog: logger}

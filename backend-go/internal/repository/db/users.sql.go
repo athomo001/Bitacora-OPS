@@ -124,7 +124,7 @@ func (q *Queries) EnableMFA(ctx context.Context, id uuid.UUID) error {
 }
 
 const forceResetAllActivePasswords = `-- name: ForceResetAllActivePasswords :many
-UPDATE users SET must_change_password = true, updated_at = now()
+UPDATE users SET must_change_password = true, sessions_valid_from = now(), updated_at = now()
 WHERE active = true AND is_guest = false AND auth_source <> 'ldap'
 RETURNING id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending
 `
@@ -496,28 +496,27 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 	return items, nil
 }
 
-const lockUser = `-- name: LockUser :exec
-UPDATE users SET locked_until = $2, updated_at = now() WHERE id = $1
-`
-
-type LockUserParams struct {
-	ID          uuid.UUID          `json:"id"`
-	LockedUntil pgtype.Timestamptz `json:"locked_until"`
-}
-
-func (q *Queries) LockUser(ctx context.Context, arg LockUserParams) error {
-	_, err := q.db.Exec(ctx, lockUser, arg.ID, arg.LockedUntil)
-	return err
-}
-
-const registerFailedLogin = `-- name: RegisterFailedLogin :one
-UPDATE users SET failed_login_attempts = failed_login_attempts + 1, updated_at = now()
-WHERE id = $1
+const reserveMfaAttempt = `-- name: ReserveMfaAttempt :one
+UPDATE users SET failed_login_attempts = failed_login_attempts + 1,
+  locked_until = CASE WHEN failed_login_attempts + 1 >= $1::int
+    THEN $2::timestamptz ELSE locked_until END,
+  updated_at = now()
+WHERE id = $3 AND (locked_until IS NULL OR locked_until <= now())
 RETURNING failed_login_attempts
 `
 
-func (q *Queries) RegisterFailedLogin(ctx context.Context, id uuid.UUID) (int32, error) {
-	row := q.db.QueryRow(ctx, registerFailedLogin, id)
+type ReserveMfaAttemptParams struct {
+	Threshold int32              `json:"threshold"`
+	LockUntil pgtype.Timestamptz `json:"lock_until"`
+	ID        uuid.UUID          `json:"id"`
+}
+
+// Cuenta el intento de código ANTES de revisarlo y bloquea al llegar al tope,
+// en una sola sentencia: pedidos en paralelo esperan el candado de la fila y
+// ven el bloqueo, en vez de pasar todos antes de que se escriba (S-39). Sin
+// fila = cuenta bloqueada. Un código bueno lo deja en cero con ResetFailedLoginAttempts.
+func (q *Queries) ReserveMfaAttempt(ctx context.Context, arg ReserveMfaAttemptParams) (int32, error) {
+	row := q.db.QueryRow(ctx, reserveMfaAttempt, arg.Threshold, arg.LockUntil, arg.ID)
 	var failed_login_attempts int32
 	err := row.Scan(&failed_login_attempts)
 	return failed_login_attempts, err

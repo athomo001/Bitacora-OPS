@@ -399,7 +399,7 @@ func (h *DotacionHandler) PublicTeleworkPage(w http.ResponseWriter, r *http.Requ
 	hash := hex.EncodeToString(sum[:])
 	ctx := r.Context()
 	link, err := h.Queries.GetActivePublicShareByTokenHash(ctx, hash)
-	if err != nil {
+	if err != nil || link.Slug != teleworkShareSlug { // un enlace de otro tipo no abre la dotación
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = w.Write([]byte(renderUnavailablePage()))
 		return

@@ -584,12 +584,18 @@ func optDate(s *string) (pgtype.Date, error) {
 // UpdateClient es PUT /api/management/clients/{id}: CSM a cargo, inicio del
 // servicio, renovación y objetivo de SLA propio (vacío = el global).
 func (h *ManagementHandler) UpdateClient(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.managementUser(w, r); !ok {
+	u, ok := h.managementUser(w, r)
+	if !ok {
 		return
 	}
 	ctx := r.Context()
 	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "cliente no encontrado")
+		return
+	}
+	// Un CSM limitado no puede ponerse a cargo de un cliente que no ve.
+	if visible, err := h.clientVisible(ctx, u, id); err != nil || !visible {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "cliente no encontrado")
 		return
 	}

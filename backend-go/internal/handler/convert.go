@@ -129,6 +129,13 @@ func isForeignKeyViolation(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23503"
 }
 
+// isImmutableLogRef: el borrado chocó con un registro inmutable que la cita
+// (el trigger de escalation_action_logs responde insufficient_privilege).
+func isImmutableLogRef(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "42501"
+}
+
 // slugify genera un slug estable (minúsculas ASCII y guiones) cuando el
 // cliente no manda uno: "Cuadrilla Calama Norte" → "cuadrilla-calama-norte".
 func slugify(s string) string {

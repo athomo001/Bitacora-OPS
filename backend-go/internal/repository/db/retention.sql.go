@@ -46,9 +46,12 @@ func (q *Queries) PurgeOldAuditLog(ctx context.Context, years int32) (int64, err
 
 const purgeOldEntries = `-- name: PurgeOldEntries :execrows
 DELETE FROM entries WHERE id IN (
-  SELECT e.id FROM entries e WHERE e.created_at < now() - make_interval(years => $1::int) LIMIT 5000)
+  SELECT e.id FROM entries e WHERE e.created_at < now() - make_interval(years => $1::int)
+    AND NOT EXISTS (SELECT 1 FROM escalation_action_logs l WHERE l.entry_id = e.id) LIMIT 5000)
 `
 
+// Salta las entradas citadas por un intento de escalamiento: ese registro es
+// inmutable y su trigger rechaza el SET NULL, lo que trababa el lote entero (E-41).
 func (q *Queries) PurgeOldEntries(ctx context.Context, years int32) (int64, error) {
 	result, err := q.db.Exec(ctx, purgeOldEntries, years)
 	if err != nil {

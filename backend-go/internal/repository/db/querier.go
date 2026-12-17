@@ -1190,7 +1190,6 @@ type Querier interface {
 	// La numeración del área (o la general) bloqueada hasta el fin de la
 	// transacción: dos altas a la vez nunca toman el mismo número.
 	LockTicketSeriesForArea(ctx context.Context, areaID pgtype.UUID) (TicketNumberSeries, error)
-	LockUser(ctx context.Context, arg LockUserParams) error
 	// Dos checklists del mismo turno a la vez: el segundo espera y ve al primero.
 	LockWorkShift(ctx context.Context, id uuid.UUID) error
 	MakeDefaultTicketSeries(ctx context.Context, id uuid.UUID) error
@@ -1277,6 +1276,8 @@ type Querier interface {
 	PurgeForwardStats(ctx context.Context) error
 	PurgeIdempotency(ctx context.Context) (int64, error)
 	PurgeOldAuditLog(ctx context.Context, years int32) (int64, error)
+	// Salta las entradas citadas por un intento de escalamiento: ese registro es
+	// inmutable y su trigger rechaza el SET NULL, lo que trababa el lote entero (E-41).
 	PurgeOldEntries(ctx context.Context, years int32) (int64, error)
 	PurgeOldLoginRateLimits(ctx context.Context) error
 	PurgeOldNotifications(ctx context.Context, days int32) (int64, error)
@@ -1301,7 +1302,6 @@ type Querier interface {
 	RefreshLdapRule(ctx context.Context, arg RefreshLdapRuleParams) error
 	// Un ingreso correcto no gasta cupo: devuelve el intento.
 	RefundLoginAttempt(ctx context.Context, ipAddress string) error
-	RegisterFailedLogin(ctx context.Context, id uuid.UUID) (int32, error)
 	// Contraseña mala de una persona desde una red: window_started_at guarda el
 	// último fallo, desde ahí corre la pausa.
 	RegisterLoginFailure(ctx context.Context, ipAddress string) error
@@ -1340,6 +1340,11 @@ type Querier interface {
 	// (p. ej. antes de las entradas de la Bitácora, 10f).
 	ReplaceMonthlySummary(ctx context.Context, arg ReplaceMonthlySummaryParams) error
 	ReplaceUserPermissionGroups(ctx context.Context, userID uuid.UUID) error
+	// Cuenta el intento de código ANTES de revisarlo y bloquea al llegar al tope,
+	// en una sola sentencia: pedidos en paralelo esperan el candado de la fila y
+	// ven el bloqueo, en vez de pasar todos antes de que se escriba (S-39). Sin
+	// fila = cuenta bloqueada. Un código bueno lo deja en cero con ResetFailedLoginAttempts.
+	ReserveMfaAttempt(ctx context.Context, arg ReserveMfaAttemptParams) (int32, error)
 	ResetAllLoginRateLimits(ctx context.Context) error
 	ResetFailedLoginAttempts(ctx context.Context, id uuid.UUID) error
 	// Nueva ventana de 15min, o la válvula de emergencia

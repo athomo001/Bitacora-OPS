@@ -175,7 +175,7 @@ func (a *app) operationRoutes(mux *http.ServeMux) {
 
 	// Página pública sin login para la TV de sala (HU-4b) — primer endpoint
 	// HTML del backend, fuera del envoltorio {data} y sin auth a propósito.
-	mux.HandleFunc("GET /p/telework/{token}", a.dotacionHandler.PublicTeleworkPage)
+	mux.Handle("GET /p/telework/{token}", a.public(a.dotacionHandler.PublicTeleworkPage))
 	mux.Handle("GET /api/users/me/calendar", a.authed(a.calendarFeedHandler.Mine))
 	mux.Handle("POST /api/users/me/calendar", a.selfService(a.calendarFeedHandler.Create))
 	mux.Handle("PUT /api/users/me/calendar", a.selfService(a.calendarFeedHandler.Update))

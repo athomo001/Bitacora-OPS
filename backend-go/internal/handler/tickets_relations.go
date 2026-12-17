@@ -352,6 +352,10 @@ func (h *TicketsHandler) SetParent(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, 500, "internal-error", "no se pudo buscar el ticket")
 		return
 	}
+	// Un padre de un área que no ves responde igual que uno que no existe.
+	if !h.allowTicket(w, r, h.Queries, parent, false) {
+		return
+	}
 	if slug, msg := h.validParent(ctx, child, parent); slug != "" {
 		problemdetails.Write(w, r, 409, slug, msg)
 		return

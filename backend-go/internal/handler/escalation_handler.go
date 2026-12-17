@@ -545,6 +545,29 @@ func (h *EscalationHandler) writeResolveError(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// resolveVisible resuelve el escalamiento y oculta la política de un área que
+// el usuario no ve (9e), como si no hubiera. Si devuelve false ya respondió.
+// Resolver, avisar y registrar intentos pasan todos por aquí.
+func (h *EscalationHandler) resolveVisible(w http.ResponseWriter, r *http.Request, s scope) (*resolutionDTO, bool) {
+	res, err := h.resolve(r.Context(), s)
+	if err == nil && res.PolicyID != nil {
+		if p, perr := h.Queries.GetPolicy(r.Context(), *res.PolicyID); perr == nil {
+			acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+			if !ok {
+				return nil, false
+			}
+			if !acc.canView(acc.codeOf[p.AreaID]) {
+				err = errNoPolicy
+			}
+		}
+	}
+	if err != nil {
+		h.writeResolveError(w, r, err)
+		return nil, false
+	}
+	return res, true
+}
+
 // Resolve es GET /api/escalation/resolve?serviceId=|assetId=|territorialUnitId=.
 func (h *EscalationHandler) Resolve(w http.ResponseWriter, r *http.Request) {
 	s, err := scopeFromQuery(r)
@@ -555,21 +578,8 @@ func (h *EscalationHandler) Resolve(w http.ResponseWriter, r *http.Request) {
 	if !h.checkModule(w, r, s) {
 		return
 	}
-	res, err := h.resolve(r.Context(), s)
-	if err == nil && res.PolicyID != nil {
-		// 9e: la política es de un área que el usuario no ve → como si no hubiera.
-		if p, perr := h.Queries.GetPolicy(r.Context(), *res.PolicyID); perr == nil {
-			acc, ok := mustLoadAreaAccess(w, r, h.Queries)
-			if !ok {
-				return
-			}
-			if !acc.canView(acc.codeOf[p.AreaID]) {
-				err = errNoPolicy
-			}
-		}
-	}
-	if err != nil {
-		h.writeResolveError(w, r, err)
+	res, ok := h.resolveVisible(w, r, s)
+	if !ok {
 		return
 	}
 	// Ver a quién llamar (nombres y teléfonos) es lectura de PII: auditada
@@ -643,9 +653,8 @@ func (h *EscalationHandler) RecordAction(w http.ResponseWriter, r *http.Request)
 	if !h.checkModule(w, r, req.scope) {
 		return
 	}
-	res, err := h.resolve(ctx, req.scope)
-	if err != nil {
-		h.writeResolveError(w, r, err)
+	res, ok := h.resolveVisible(w, r, req.scope)
+	if !ok {
 		return
 	}
 	if req.PolicyID != nil && (res.PolicyID == nil || *res.PolicyID != *req.PolicyID) {
@@ -877,9 +886,8 @@ func (h *EscalationHandler) Notify(w http.ResponseWriter, r *http.Request) {
 	if !h.checkModule(w, r, req.scope) {
 		return
 	}
-	res, err := h.resolve(ctx, req.scope)
-	if err != nil {
-		h.writeResolveError(w, r, err)
+	res, ok := h.resolveVisible(w, r, req.scope)
+	if !ok {
 		return
 	}
 	if len(res.Steps) == 0 {

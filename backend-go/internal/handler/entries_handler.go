@@ -450,6 +450,10 @@ func (h *EntriesHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	deleted, err := h.Queries.DeleteEntry(ctx, id)
+	if isImmutableLogRef(err) {
+		problemdetails.Write(w, r, http.StatusConflict, "entry-in-escalation-log", "esta entrada es parte del registro de un escalamiento y no se puede borrar")
+		return
+	}
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo borrar la entrada")
 		return

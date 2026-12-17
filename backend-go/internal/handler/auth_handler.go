@@ -22,7 +22,6 @@ import (
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/problemdetails"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/ratelimit"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository/db"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -239,19 +238,6 @@ func (h *AuthHandler) rejectInactive(w http.ResponseWriter, r *http.Request, use
 	return true
 }
 
-// registerBadCode suma un código malo y bloquea los códigos de esa cuenta al
-// quinto, desde cualquier red: llegar acá ya exige saber la contraseña.
-func (h *AuthHandler) registerBadCode(ctx context.Context, id uuid.UUID) int32 {
-	attempts, err := h.Queries.RegisterFailedLogin(ctx, id)
-	if err == nil && attempts >= accountLockThreshold {
-		logged("LockUser", h.Queries.LockUser(ctx, db.LockUserParams{
-			ID:          id,
-			LockedUntil: pgtype.Timestamptz{Time: time.Now().Add(accountLockDuration), Valid: true},
-		}))
-	}
-	return attempts
-}
-
 type mfaAuthenticateRequest struct {
 	TempToken string `json:"tempToken"`
 	Code      string `json:"code"`
@@ -280,9 +266,21 @@ func (h *AuthHandler) MFAAuthenticate(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusUnauthorized, "invalid-token", "código inválido o expirado")
 		return
 	}
-	if user.LockedUntil.Valid && user.LockedUntil.Time.After(time.Now()) {
+	// 6 dígitos se adivinan: el intento se cuenta antes de revisar el código y
+	// al quinto se bloquea la cuenta desde cualquier red (llegar acá ya exige la
+	// contraseña). Sin fila = bloqueada.
+	attempts, err := h.Queries.ReserveMfaAttempt(ctx, db.ReserveMfaAttemptParams{
+		ID:        user.ID,
+		Threshold: accountLockThreshold,
+		LockUntil: pgtype.Timestamptz{Time: time.Now().Add(accountLockDuration), Valid: true},
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
 		h.AuditLog.Log(ctx, "auth.mfa.fail", audit.LevelWarn, audit.Failure("códigos bloqueados"), map[string]any{"username": user.Username})
 		problemdetails.Write(w, r, http.StatusLocked, "account-locked", "demasiados códigos malos, prueba en 15 minutos")
+		return
+	}
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo revisar el código")
 		return
 	}
 	secret, err := h.Crypto.Decrypt(user.MfaSecretEncrypted.String)
@@ -293,8 +291,6 @@ func (h *AuthHandler) MFAAuthenticate(w http.ResponseWriter, r *http.Request) {
 		valid = claimErr == nil && n == 1
 	}
 	if err != nil || !valid {
-		// 6 dígitos se adivinan: por eso el bloqueo.
-		attempts := h.registerBadCode(ctx, user.ID)
 		h.AuditLog.Log(ctx, "auth.mfa.fail", audit.LevelWarn, audit.Failure("código TOTP inválido o ya usado"), map[string]any{"username": user.Username, "failedAttempts": attempts})
 		problemdetails.Write(w, r, http.StatusUnauthorized, "invalid-code", "código inválido o expirado")
 		return
