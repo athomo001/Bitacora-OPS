@@ -212,7 +212,7 @@ export class ShiftReportDialogComponent implements OnInit {
 
   private draftKey(mode: ShiftReportMode): string {
     // Un borrador por turno y día: el de ayer no aparece hoy.
-    const day = new Date().toISOString().slice(0, 10);
+    const day = new Date().toLocaleDateString('sv-SE'); // local: en UTC el día cambiaba a las 21:00 de Chile
     return `bitacora.shiftReport.${this.data.shift.id}.${mode}.${day}`;
   }
 

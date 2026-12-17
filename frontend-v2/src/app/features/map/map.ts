@@ -140,16 +140,7 @@ export class MapComponent implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
-    this.api.tiles().then((t) => this.tiles.set(t), () => this.tiles.set({ mode: 'osm', url: '' }));
-    await this.refresh();
-    // Desde un ticket («Ver en el mapa»): abre esa localidad.
-    const fromLink = this.route.snapshot.queryParamMap.get('unitId');
-    const linked = fromLink ? this.points().find((p) => p.id === fromLink) : undefined;
-    if (linked) this.select(linked, true);
-    // Desde el Inventario («Ver en el mapa»): el punto de ese equipo.
-    const assetLink = this.route.snapshot.queryParamMap.get('assetId');
-    const spot = assetLink ? this.spots().find((s) => s.assets.some((a) => a.id === assetLink)) : undefined;
-    if (spot) this.selectSpot(spot, true);
+    // Antes del primer await: si se sale mientras carga, onDestroy ya no se puede registrar.
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') void this.refresh();
     }, REFRESH_MS);
@@ -161,6 +152,16 @@ export class MapComponent implements OnInit {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     });
+    this.api.tiles().then((t) => this.tiles.set(t), () => this.tiles.set({ mode: 'osm', url: '' }));
+    await this.refresh();
+    // Desde un ticket («Ver en el mapa»): abre esa localidad.
+    const fromLink = this.route.snapshot.queryParamMap.get('unitId');
+    const linked = fromLink ? this.points().find((p) => p.id === fromLink) : undefined;
+    if (linked) this.select(linked, true);
+    // Desde el Inventario («Ver en el mapa»): el punto de ese equipo.
+    const assetLink = this.route.snapshot.queryParamMap.get('assetId');
+    const spot = assetLink ? this.spots().find((s) => s.assets.some((a) => a.id === assetLink)) : undefined;
+    if (spot) this.selectSpot(spot, true);
   }
 
   protected async refresh(): Promise<void> {

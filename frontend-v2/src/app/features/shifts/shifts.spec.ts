@@ -76,7 +76,7 @@ describe('ShiftsComponent (Dotación)', () => {
     const monday = new Date();
     monday.setHours(0, 0, 0, 0);
     monday.setDate(monday.getDate() + (monday.getDay() === 0 ? -6 : 1 - monday.getDay()) + 7);
-    expect(req.request.params.get('from')).toBe(monday.toISOString().slice(0, 10));
+    expect(req.request.params.get('from')).toBe(monday.toLocaleDateString('sv-SE'));
     req.flush({ data: MATRIX });
   });
 

@@ -94,6 +94,14 @@ export class ManagementComponent implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
+    // Antes del primer await: si se sale mientras carga, onDestroy ya no se puede registrar.
+    const stop = this.sse.connect((type) => {
+      if (type === 'management.changed' || type === 'agenda.changed' || type.startsWith('ticket.')) {
+        void this.loadClients();
+        this.tick.update((n) => n + 1);
+      }
+    });
+    this.destroyRef.onDestroy(stop);
     const q = this.route?.snapshot.queryParamMap;
     const tab = q?.get('tab') as MgmtTab | null;
     if (tab && TABS.some((t) => t.id === tab)) this.tab.set(tab);
@@ -107,13 +115,6 @@ export class ManagementComponent implements OnInit {
       this.error.set(problemDetail(e, this.i18n.t('mg.loadError')));
       return;
     }
-    const stop = this.sse.connect((type) => {
-      if (type === 'management.changed' || type === 'agenda.changed' || type.startsWith('ticket.')) {
-        void this.loadClients();
-        this.tick.update((n) => n + 1);
-      }
-    });
-    this.destroyRef.onDestroy(stop);
   }
 
   protected async loadClients(): Promise<void> {

@@ -160,6 +160,11 @@ export class AgendaComponent implements OnInit {
     // ?tab=goals: el enlace de los avisos de una meta abre «Mis metas».
     const tab = this.route?.snapshot.queryParamMap.get('tab');
     if (tab === 'goals' || tab === 'calendar') this.tab.set(tab);
+    // Antes del primer await: si se sale mientras carga, onDestroy ya no se puede registrar.
+    const stop = this.sse.connect((type) => {
+      if (type === 'agenda.changed' || (type === 'management.changed' && this.tab() === 'goals')) void this.reload(true);
+    });
+    this.destroyRef.onDestroy(stop);
     try {
       const m = await this.api.meta();
       this.meta.set(m);
@@ -171,10 +176,6 @@ export class AgendaComponent implements OnInit {
       return;
     }
     await this.reload();
-    const stop = this.sse.connect((type) => {
-      if (type === 'agenda.changed' || (type === 'management.changed' && this.tab() === 'goals')) void this.reload(true);
-    });
-    this.destroyRef.onDestroy(stop);
     void this.orgs.list({ clients: true, active: true }).then((c) => this.clients.set(c), () => this.clients.set([]));
   }
 

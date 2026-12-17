@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/audit"
+	"github.com/athomo001/Bitacora-OPS/backend-go/internal/directory"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/problemdetails"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository/db"
 )
@@ -136,6 +137,7 @@ func parseEventsFile(text string) ([]eventRow, string) {
 		return out, ""
 	}
 	rd := csv.NewReader(strings.NewReader(text))
+	rd.Comma = directory.Comma(text)
 	rd.FieldsPerRecord = -1
 	rd.TrimLeadingSpace = true
 	header, err := rd.Read()

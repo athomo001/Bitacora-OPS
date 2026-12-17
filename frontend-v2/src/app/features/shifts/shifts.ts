@@ -23,8 +23,9 @@ type ShiftsTab = 'mine' | 'history' | 'dotacion' | 'guards' | `c:${string}`;
 
 const ALL_CONDITIONS: TeleworkCondition[] = ['office', 'telework', 'guardia', 'training', 'medical_appointment', 'vacation', 'medical_leave'];
 
+/** AAAA-MM-DD en hora local: con toISOString el lunes 00:00 local caía en domingo al este de UTC. */
 function isoDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  return d.toLocaleDateString('sv-SE');
 }
 
 /** Lunes 00:00 de la semana que contiene d (misma regla que mondayOf en el backend). */

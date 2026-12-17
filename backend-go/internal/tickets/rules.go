@@ -49,10 +49,6 @@ func IsReopen(from, to Status) bool {
 	return to == InProgress && (from == Resolved || from == Closed)
 }
 
-func IsOpen(s Status) bool {
-	return s != Resolved && s != Closed && s != Cancelled
-}
-
 // Priority aplica la matriz impacto × urgencia de ITIL.
 func Priority(impact, urgency string) string {
 	switch {

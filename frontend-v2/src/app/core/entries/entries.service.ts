@@ -8,18 +8,6 @@ import { downloadFile } from '../download';
 export type EntryType = 'operativa' | 'incidente' | 'ofensa';
 export type EntryScope = 'soc' | 'noc' | 'general';
 
-export const ENTRY_TYPE_LABELS: Record<EntryType, string> = {
-  operativa: 'Operativa',
-  incidente: 'Incidente',
-  ofensa: 'Ofensa',
-};
-
-export const ENTRY_SCOPE_LABELS: Record<EntryScope, string> = {
-  soc: 'SOC',
-  noc: 'NOC',
-  general: 'General',
-};
-
 export interface Entry {
   id: string;
   authorUsername: string;

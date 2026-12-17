@@ -151,3 +151,38 @@ func TestAuditoria_BorradoSaltaEntradasDeEscalamiento(t *testing.T) {
 		t.Fatalf("borrar a mano una entrada citada: %d", code)
 	}
 }
+
+// E-46: si no sale ningún saludo (correo caído) el día no se marca y se
+// reintenta; cuando sale, sí.
+func TestAuditoria_CumpleanosSinCorreoNoSeMarca(t *testing.T) {
+	tx, log := securityTx(t)
+	ctx := context.Background()
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := tx.Exec(ctx, sql, args...); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	exec(`INSERT INTO smtp_config (id, host, port, username, password_encrypted, from_address, require_tls)
+		VALUES (true, '127.0.0.1', 1, NULL, NULL, 'bitacora@test.local', false)
+		ON CONFLICT (id) DO UPDATE SET host = EXCLUDED.host, port = 1, username = NULL, password_encrypted = NULL,
+		from_address = EXCLUDED.from_address, require_tls = false`)
+	exec(`UPDATE app_config SET birthday_emails_enabled = true, birthday_emails_time = '00:00', birthday_emails_cc = '', birthday_emails_last_date = NULL`)
+	h := &BirthdaysHandler{Queries: db.New(tx), AuditLog: log}
+	today := h.now()
+	insertID(t, tx, `INSERT INTO users (username, email, password_hash, birthday) VALUES ($1, $1 || '@test.local', 'x', $2) RETURNING id`, "cumple"+uuid.NewString()[:8], today.AddDate(-30, 0, 0))
+	marked := func() bool {
+		var ok bool
+		if err := tx.QueryRow(ctx, `SELECT birthday_emails_last_date IS NOT NULL FROM app_config`).Scan(&ok); err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	if err := h.DispatchDue(ctx); err != nil || marked() {
+		t.Fatalf("con el correo caído no se marca el día: %v", err)
+	}
+	exec(`UPDATE smtp_config SET port = 11025`)
+	if err := h.DispatchDue(ctx); err != nil || !marked() {
+		t.Fatalf("con el correo de vuelta se envía y se marca: %v", err)
+	}
+}

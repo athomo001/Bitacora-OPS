@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/audit"
+	"github.com/athomo001/Bitacora-OPS/backend-go/internal/directory"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/problemdetails"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository/db"
 	"github.com/google/uuid"
@@ -73,15 +74,8 @@ func readCSV(raw []byte) ([][]string, error) {
 	if !utf8.Valid(raw) {
 		return nil, errors.New("el archivo no está en UTF-8: en Excel, guárdalo como «CSV UTF-8»")
 	}
-	first := string(raw)
-	if i := strings.IndexByte(first, '\n'); i >= 0 {
-		first = first[:i]
-	}
 	r := csv.NewReader(bytes.NewReader(raw))
-	r.Comma = ','
-	if strings.Count(first, ";") > strings.Count(first, ",") {
-		r.Comma = ';'
-	}
+	r.Comma = directory.Comma(string(raw))
 	r.FieldsPerRecord = -1
 	r.TrimLeadingSpace = true
 	return r.ReadAll()

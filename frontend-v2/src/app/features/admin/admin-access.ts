@@ -366,7 +366,7 @@ export class AdminAccessComponent implements OnInit {
   }
 
   /** Hoy, para que el selector no deje elegir una fecha futura. */
-  protected readonly today = new Date().toISOString().slice(0, 10);
+  protected readonly today = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD local
 
   protected setActive(user: AdminUser, active: boolean): Promise<void> {
     this.notice.set(null);

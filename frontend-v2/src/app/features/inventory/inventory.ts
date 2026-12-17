@@ -117,6 +117,14 @@ export class InventoryComponent implements OnInit {
   protected readonly eventIcon = EVENT_ICON;
 
   async ngOnInit(): Promise<void> {
+    // Antes del primer await: si se sale mientras carga, onDestroy ya no se puede registrar.
+    const stop = this.sse.connect((type) => {
+      if (type === 'inventory.request') {
+        void this.api.refreshPending();
+        if (this.panel() === 'requests') void this.openRequests();
+      }
+    });
+    this.destroyRef.onDestroy(stop);
     try {
       this.meta.set(await this.api.meta());
       this.api.pending.set(this.meta()!.pendingRequests);
@@ -128,13 +136,6 @@ export class InventoryComponent implements OnInit {
     if (linked) this.selectedId.set(linked);
     await this.load();
     if (linked && this.asset()?.id !== linked) await this.select(linked);
-    const stop = this.sse.connect((type) => {
-      if (type === 'inventory.request') {
-        void this.api.refreshPending();
-        if (this.panel() === 'requests') void this.openRequests();
-      }
-    });
-    this.destroyRef.onDestroy(stop);
   }
 
   protected async load(): Promise<void> {

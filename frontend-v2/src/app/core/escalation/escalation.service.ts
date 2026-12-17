@@ -16,27 +16,6 @@ export type StepMode = 'unique' | 'pool' | 'sequential';
 export type ContactResult = 'answered' | 'no_answer' | 'busy' | 'unreachable' | 'escalated_next_tier';
 export type ChannelType = 'call' | 'sms' | 'whatsapp' | 'email' | 'other';
 
-export const RESULT_LABELS: Record<ContactResult, string> = {
-  answered: 'Contestó',
-  no_answer: 'No contesta',
-  busy: 'Ocupado',
-  unreachable: 'Inalcanzable',
-  escalated_next_tier: 'Escaló',
-};
-
-export const MODE_LABELS: Record<StepMode, string> = {
-  unique: 'Único',
-  pool: 'Todos a la vez',
-  sequential: 'Uno tras otro',
-};
-
-export const VIA_LABELS: Record<ResolvedVia, string> = {
-  service: 'política del servicio',
-  asset: 'política propia del activo',
-  territorial_unit: 'política de la zona',
-  team_coverage: 'cobertura territorial de equipos',
-};
-
 export interface ResolvedChannel {
   channelType: ChannelType;
   value: string;

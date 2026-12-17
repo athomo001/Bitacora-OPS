@@ -116,3 +116,11 @@ func TestGroupDuplicates(t *testing.T) {
 		t.Fatalf("grupo = %s, want a,b,c (d NO: solo coincide el nombre, puede ser otra persona)", got)
 	}
 }
+
+// E-47: Excel en español guarda el CSV con «;».
+func TestParseCSV_PuntoYComa(t *testing.T) {
+	rows, errs := ParseCSV("Nombre;Correo;Empresa\n\"Pérez, Ana\";ana@empresa.cl;Globex\n")
+	if len(errs) != 0 || len(rows) != 1 || rows[0].Name != "Pérez, Ana" || rows[0].Email != "ana@empresa.cl" || rows[0].Organization != "Globex" {
+		t.Fatalf("rows=%+v errs=%+v", rows, errs)
+	}
+}

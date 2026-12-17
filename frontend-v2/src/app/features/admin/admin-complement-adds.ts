@@ -10,11 +10,6 @@ import { problemDetail } from '../../core/http-error';
 
 import '../../core/i18n/packs/complement-features';
 
-/** Lo aprobado que vale hoy: si pide «de la casa», solo si el complemento lo es. */
-export function isEffective(c: Complement, it: ComplementItem): boolean {
-  return c.approved.includes(it.key) && (!it.house || c.isHouse);
-}
-
 /** Lo que espera revisión: lo declarado sin aprobar que podría aprobarse. */
 export function pendingOf(c: Complement): number {
   return c.items.filter((it) => !c.approved.includes(it.key) && (!it.house || c.isHouse)).length;

@@ -194,6 +194,7 @@ func (h *BirthdaysHandler) DispatchDue(ctx context.Context) error {
 		if c.BirthdayEmailsCc != "" {
 			cc = []string{c.BirthdayEmailsCc}
 		}
+		sent := 0
 		for _, u := range users {
 			m, inline := h.birthdayMail(ctx, u.DisplayName)
 			meta := map[string]any{"recipientId": u.ID.String(), "recipientUsername": u.Username}
@@ -201,7 +202,13 @@ func (h *BirthdaysHandler) DispatchDue(ctx context.Context) error {
 				h.AuditLog.Log(ctx, "birthday.email.sent", audit.LevelWarn, audit.Failure(err.Error()), meta)
 				continue
 			}
+			sent++
 			h.AuditLog.Log(ctx, "birthday.email.sent", audit.LevelInfo, audit.Success(), meta)
+		}
+		// Si no salió ninguno (servidor de correo caído) no se marca: se
+		// reintenta en la próxima vuelta. Con uno enviado sí, para no repetirlo.
+		if sent == 0 {
+			return nil
 		}
 	}
 	return mail.MarkSent(ctx, func(ctx context.Context) error {

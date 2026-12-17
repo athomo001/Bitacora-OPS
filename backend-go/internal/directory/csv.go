@@ -42,8 +42,20 @@ var headerAliases = map[string][]string{
 	"favorite":     {"favorito", "favorite", "isfavorite"},
 }
 
+// Comma elige el separador por el encabezado: «;» si tiene más que «,», como
+// guarda Excel en español; si no, «,».
+func Comma(text string) rune {
+	if i := strings.IndexByte(text, '\n'); i >= 0 {
+		text = text[:i]
+	}
+	if strings.Count(text, ";") > strings.Count(text, ",") {
+		return ';'
+	}
+	return ','
+}
+
 // ParseCSV lee el CSV de la plantilla (BOM de Excel, campos entre comillas,
-// separador coma). Una fila con errores se reporta y se omite; nunca aborta
+// separador coma o punto y coma). Una fila con errores se reporta y se omite; nunca aborta
 // el resto del archivo — mismo comportamiento que el import del legacy.
 func ParseCSV(text string) ([]Row, []RowError) {
 	text = strings.TrimPrefix(text, "\xef\xbb\xbf")
@@ -52,6 +64,7 @@ func ParseCSV(text string) ([]Row, []RowError) {
 	}
 
 	r := csv.NewReader(strings.NewReader(text))
+	r.Comma = Comma(text)
 	r.FieldsPerRecord = -1 // filas con menos columnas no son un error de formato
 	r.TrimLeadingSpace = true
 
