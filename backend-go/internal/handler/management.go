@@ -759,12 +759,24 @@ type mgmtTicketActionDTO struct {
 // TicketActions es GET /api/management/tickets/{id}/actions: lo que el CSM
 // dejó en marcha para ese ticket (panel del ticket en la Ticketera).
 func (h *ManagementHandler) TicketActions(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.managementUser(w, r); !ok {
+	u, ok := h.managementUser(w, r)
+	if !ok {
 		return
 	}
 	ctx := r.Context()
 	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "ticket no encontrado")
+		return
+	}
+	// Mismo alcance que la Ticketera y que Gestión: un ticket que no ves no cuenta nada.
+	t, err := h.Queries.GetTicketAreas(ctx, id)
+	scope, err2 := loadTicketScope(ctx, h.Queries)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) || err2 != nil {
+		mgmtFail(w, r)
+		return
+	}
+	if err != nil || !scope.canView(t.AreaID, t.RequestedAreaID) || (u.limited() && !u.seesArea(t.AreaID)) {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "ticket no encontrado")
 		return
 	}

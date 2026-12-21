@@ -72,7 +72,9 @@ export class ShellComponent implements OnInit {
       const app = this.branding.brand().appTitle;
       const path = this.router.url.split(/[/?#]/)[1];
       const item = SHELL_NAV_ITEMS.find((i) => i.path === path);
-      this.title.setTitle(item ? `${this.i18n.t(item.labelKey)} · ${app}` : app);
+      // Avisos no está en el menú (se abre desde la campana): título propio.
+      const key = item?.labelKey ?? (path === 'notices' ? 'notices.title' : null);
+      this.title.setTitle(key ? `${this.i18n.t(key)} · ${app}` : app);
     });
     // Encender o apagar "Complementos" (aquí o desde otro admin) recarga la
     // lista de los que ve este usuario; apagado, el ítem desaparece.

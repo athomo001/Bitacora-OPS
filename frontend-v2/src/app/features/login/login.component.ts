@@ -75,7 +75,8 @@ function waitText(error: unknown): string {
   standalone: true,
   imports: [CdkTrapFocus, NgTemplateOutlet, ReactiveFormsModule],
   // Mientras llega la hoja del tema no se muestra nada (sin destello sin estilos).
-  host: { '[style.visibility]': "skinPending ? 'hidden' : null" },
+  // role=main: la región principal de la página para los lectores de pantalla (los 6 diseños comparten el host).
+  host: { role: 'main', '[style.visibility]': "skinPending ? 'hidden' : null" },
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })

@@ -270,12 +270,12 @@
           <label class="adm-field">
             <span class="adm-label rp__with-reset">{{ i18n.t('rpt.subject') }}
               <button type="button" class="rp__reset" (click)="resetSubject()">{{ i18n.t('rpt.propose') }}</button></span>
-            <input class="adm-input" name="subject" [ngModel]="subject()" (ngModelChange)="setSubject($event)" />
+            <input class="adm-input" name="subject" [attr.aria-label]="i18n.t('rpt.subject')" [ngModel]="subject()" (ngModelChange)="setSubject($event)" />
           </label>
           <label class="adm-field">
             <span class="adm-label rp__with-reset">{{ i18n.t('rpt.greeting') }}
               <button type="button" class="rp__reset" (click)="resetGreeting()">{{ i18n.t('rpt.propose') }}</button></span>
-            <textarea class="adm-input" rows="4" name="greeting" [ngModel]="greeting()" (ngModelChange)="setGreeting($event)"></textarea>
+            <textarea class="adm-input" rows="4" name="greeting" [attr.aria-label]="i18n.t('rpt.greeting')" [ngModel]="greeting()" (ngModelChange)="setGreeting($event)"></textarea>
           </label>
         </div>
       </div>

@@ -323,6 +323,10 @@ func (h *ManagementHandler) ApplyPlaybook(w http.ResponseWriter, r *http.Request
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "elige el cliente")
 		return
 	}
+	if visible, err := h.clientVisible(ctx, u, req.ClientID); err != nil || !visible {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "cliente no encontrado")
+		return
+	}
 	all, err := h.loadPlaybooks(ctx)
 	if err != nil {
 		mgmtFail(w, r)

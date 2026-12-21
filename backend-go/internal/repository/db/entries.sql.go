@@ -63,8 +63,9 @@ WHERE ($1::entry_scope IS NULL OR e.scope = $1)
   AND ($3::text IS NULL OR $3 = ANY(e.tags))
   AND ($4::timestamptz IS NULL OR e.created_at >= $4)
   AND ($5::timestamptz IS NULL OR e.created_at < $5)
-  AND ($6::text IS NULL OR to_tsvector('spanish', e.content) @@ websearch_to_tsquery('spanish', $6)
-       OR EXISTS (SELECT 1 FROM entry_comments fc WHERE fc.entry_id = e.id AND to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', $6)))
+  AND ($6::text IS NULL OR e.id IN (
+         SELECT x.id FROM entries x WHERE to_tsvector('spanish', x.content) @@ websearch_to_tsquery('spanish', $6)
+         UNION SELECT fc.entry_id FROM entry_comments fc WHERE to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', $6)))
   AND ($7::boolean IS NULL OR e.follow_up_open = $7)
   AND ($8::uuid IS NULL OR e.user_id = $8)
   AND ($9::uuid IS NULL
@@ -368,8 +369,9 @@ WHERE ($1::entry_scope IS NULL OR e.scope = $1)
   AND ($3::text IS NULL OR $3 = ANY(e.tags))
   AND ($4::timestamptz IS NULL OR e.created_at >= $4)
   AND ($5::timestamptz IS NULL OR e.created_at < $5)
-  AND ($6::text IS NULL OR to_tsvector('spanish', e.content) @@ websearch_to_tsquery('spanish', $6)
-       OR EXISTS (SELECT 1 FROM entry_comments fc WHERE fc.entry_id = e.id AND to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', $6)))
+  AND ($6::text IS NULL OR e.id IN (
+         SELECT x.id FROM entries x WHERE to_tsvector('spanish', x.content) @@ websearch_to_tsquery('spanish', $6)
+         UNION SELECT fc.entry_id FROM entry_comments fc WHERE to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', $6)))
   AND ($7::boolean IS NULL OR e.follow_up_open = $7)
   AND ($8::uuid IS NULL OR e.user_id = $8)
   AND ($9::uuid IS NULL
@@ -426,6 +428,7 @@ type ListEntriesRow struct {
 	LastFollowUpAt      pgtype.Timestamptz `json:"last_follow_up_at"`
 }
 
+// Texto: dos búsquedas con índice unidas con UNION; un OR con EXISTS obligaba a recorrer todas las entradas (2,5 s con 200 mil).
 // Filtros (todos opcionales): ámbito, tipo, etiqueta, fechas, texto (también
 // en los seguimientos), autor, cliente y «En seguimiento». El cliente sale del
 // servicio o del activo de la entrada, o de la etiqueta cliente:X que dejó el
@@ -500,8 +503,9 @@ WHERE ($1::entry_scope IS NULL OR e.scope = $1)
   AND ($3::text IS NULL OR $3 = ANY(e.tags))
   AND ($4::timestamptz IS NULL OR e.created_at >= $4)
   AND ($5::timestamptz IS NULL OR e.created_at < $5)
-  AND ($6::text IS NULL OR to_tsvector('spanish', e.content) @@ websearch_to_tsquery('spanish', $6)
-       OR EXISTS (SELECT 1 FROM entry_comments fc WHERE fc.entry_id = e.id AND to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', $6)))
+  AND ($6::text IS NULL OR e.id IN (
+         SELECT x.id FROM entries x WHERE to_tsvector('spanish', x.content) @@ websearch_to_tsquery('spanish', $6)
+         UNION SELECT fc.entry_id FROM entry_comments fc WHERE to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', $6)))
   AND ($7::boolean IS NULL OR e.follow_up_open = $7)
   AND ($8::uuid IS NULL OR e.user_id = $8)
   AND ($9::uuid IS NULL

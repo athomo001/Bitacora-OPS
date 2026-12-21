@@ -34,7 +34,7 @@ type BirthdaysHandler struct {
 
 var hhmm = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 
-// birthdayZone es la zona del servidor legacy (TZ=America/Santiago).
+// birthdayZone es la zona de respaldo: la del servidor legacy (TZ=America/Santiago).
 func birthdayZone() *time.Location {
 	if loc, err := time.LoadLocation("America/Santiago"); err == nil {
 		return loc
@@ -42,11 +42,19 @@ func birthdayZone() *time.Location {
 	return time.Local
 }
 
-func (h *BirthdaysHandler) now() time.Time {
-	if h.Now != nil {
-		return h.Now().In(birthdayZone())
+// now es la hora en la zona de la instalación (la de la Agenda, E-46); sin
+// configuración legible, la del servidor legacy.
+func (h *BirthdaysHandler) now(ctx context.Context) time.Time {
+	loc := birthdayZone()
+	if s, err := h.Queries.GetAgendaSettings(ctx); err == nil {
+		if l, err := time.LoadLocation(s.Timezone); err == nil {
+			loc = l
+		}
 	}
-	return time.Now().In(birthdayZone())
+	if h.Now != nil {
+		return h.Now().In(loc)
+	}
+	return time.Now().In(loc)
 }
 
 type birthdayConfigDTO struct {
@@ -173,7 +181,7 @@ func (h *BirthdaysHandler) DispatchDue(ctx context.Context) error {
 	if err != nil || !c.BirthdayEmailsEnabled {
 		return err
 	}
-	now := h.now()
+	now := h.now(ctx)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	if c.BirthdayEmailsLastDate.Valid && c.BirthdayEmailsLastDate.Time.Equal(today) {
 		return nil

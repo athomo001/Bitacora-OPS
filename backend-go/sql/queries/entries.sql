@@ -22,6 +22,7 @@ LEFT JOIN users fu ON fu.id = e.follow_up_closed_by
 WHERE e.id = $1;
 
 -- name: ListEntries :many
+-- Texto: dos búsquedas con índice unidas con UNION; un OR con EXISTS obligaba a recorrer todas las entradas (2,5 s con 200 mil).
 -- Filtros (todos opcionales): ámbito, tipo, etiqueta, fechas, texto (también
 -- en los seguimientos), autor, cliente y «En seguimiento». El cliente sale del
 -- servicio o del activo de la entrada, o de la etiqueta cliente:X que dejó el
@@ -36,8 +37,9 @@ WHERE (sqlc.narg('scope')::entry_scope IS NULL OR e.scope = sqlc.narg('scope'))
   AND (sqlc.narg('tag')::text IS NULL OR sqlc.narg('tag') = ANY(e.tags))
   AND (sqlc.narg('from_date')::timestamptz IS NULL OR e.created_at >= sqlc.narg('from_date'))
   AND (sqlc.narg('to_date')::timestamptz IS NULL OR e.created_at < sqlc.narg('to_date'))
-  AND (sqlc.narg('q')::text IS NULL OR to_tsvector('spanish', e.content) @@ websearch_to_tsquery('spanish', sqlc.narg('q'))
-       OR EXISTS (SELECT 1 FROM entry_comments fc WHERE fc.entry_id = e.id AND to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', sqlc.narg('q'))))
+  AND (sqlc.narg('q')::text IS NULL OR e.id IN (
+         SELECT x.id FROM entries x WHERE to_tsvector('spanish', x.content) @@ websearch_to_tsquery('spanish', sqlc.narg('q'))
+         UNION SELECT fc.entry_id FROM entry_comments fc WHERE to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', sqlc.narg('q'))))
   AND (sqlc.narg('follow_up_open')::boolean IS NULL OR e.follow_up_open = sqlc.narg('follow_up_open'))
   AND (sqlc.narg('author_id')::uuid IS NULL OR e.user_id = sqlc.narg('author_id'))
   AND (sqlc.narg('client_id')::uuid IS NULL
@@ -55,8 +57,9 @@ WHERE (sqlc.narg('scope')::entry_scope IS NULL OR e.scope = sqlc.narg('scope'))
   AND (sqlc.narg('tag')::text IS NULL OR sqlc.narg('tag') = ANY(e.tags))
   AND (sqlc.narg('from_date')::timestamptz IS NULL OR e.created_at >= sqlc.narg('from_date'))
   AND (sqlc.narg('to_date')::timestamptz IS NULL OR e.created_at < sqlc.narg('to_date'))
-  AND (sqlc.narg('q')::text IS NULL OR to_tsvector('spanish', e.content) @@ websearch_to_tsquery('spanish', sqlc.narg('q'))
-       OR EXISTS (SELECT 1 FROM entry_comments fc WHERE fc.entry_id = e.id AND to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', sqlc.narg('q'))))
+  AND (sqlc.narg('q')::text IS NULL OR e.id IN (
+         SELECT x.id FROM entries x WHERE to_tsvector('spanish', x.content) @@ websearch_to_tsquery('spanish', sqlc.narg('q'))
+         UNION SELECT fc.entry_id FROM entry_comments fc WHERE to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', sqlc.narg('q'))))
   AND (sqlc.narg('follow_up_open')::boolean IS NULL OR e.follow_up_open = sqlc.narg('follow_up_open'))
   AND (sqlc.narg('author_id')::uuid IS NULL OR e.user_id = sqlc.narg('author_id'))
   AND (sqlc.narg('client_id')::uuid IS NULL
@@ -73,8 +76,9 @@ WHERE (sqlc.narg('scope')::entry_scope IS NULL OR e.scope = sqlc.narg('scope'))
   AND (sqlc.narg('tag')::text IS NULL OR sqlc.narg('tag') = ANY(e.tags))
   AND (sqlc.narg('from_date')::timestamptz IS NULL OR e.created_at >= sqlc.narg('from_date'))
   AND (sqlc.narg('to_date')::timestamptz IS NULL OR e.created_at < sqlc.narg('to_date'))
-  AND (sqlc.narg('q')::text IS NULL OR to_tsvector('spanish', e.content) @@ websearch_to_tsquery('spanish', sqlc.narg('q'))
-       OR EXISTS (SELECT 1 FROM entry_comments fc WHERE fc.entry_id = e.id AND to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', sqlc.narg('q'))))
+  AND (sqlc.narg('q')::text IS NULL OR e.id IN (
+         SELECT x.id FROM entries x WHERE to_tsvector('spanish', x.content) @@ websearch_to_tsquery('spanish', sqlc.narg('q'))
+         UNION SELECT fc.entry_id FROM entry_comments fc WHERE to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', sqlc.narg('q'))))
   AND (sqlc.narg('follow_up_open')::boolean IS NULL OR e.follow_up_open = sqlc.narg('follow_up_open'))
   AND (sqlc.narg('author_id')::uuid IS NULL OR e.user_id = sqlc.narg('author_id'))
   AND (sqlc.narg('client_id')::uuid IS NULL

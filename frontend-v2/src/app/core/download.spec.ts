@@ -9,6 +9,8 @@ describe('downloadFile', () => {
     const http = TestBed.inject(HttpClient);
     const httpMock = TestBed.inject(HttpTestingController);
     const clicked: string[] = [];
+    globalThis.URL.createObjectURL = () => 'blob:prueba';
+    globalThis.URL.revokeObjectURL = () => undefined;
     const originalClick = HTMLAnchorElement.prototype.click;
     HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
       clicked.push(this.download);

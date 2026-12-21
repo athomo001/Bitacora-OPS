@@ -211,8 +211,8 @@ describe('TicketsComponent', () => {
   });
 
   it('imágenes: pegar una captura la sube, queda en miniatura y el comentario la incluye (comentario del dueño #14)', async () => {
-    globalThis.URL.createObjectURL ??= () => 'blob:prueba';
-    globalThis.URL.revokeObjectURL ??= () => undefined;
+    globalThis.URL.createObjectURL = () => 'blob:prueba';
+    globalThis.URL.revokeObjectURL = () => undefined;
     const { fixture, el } = await render();
     const textarea = el.querySelector('.td__textarea') as HTMLTextAreaElement;
     const file = new File([new Uint8Array([137, 80, 78, 71])], 'captura.png', { type: 'image/png' });

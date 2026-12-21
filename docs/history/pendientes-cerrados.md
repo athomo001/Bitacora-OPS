@@ -250,6 +250,21 @@ Corregidos y probados. S = seguridad, E = errores y operación, Q = calidad, U =
 | Q-20 | Media | Pruebas de la carga CSV de guardias |
 | Q-21 | Baja | Código muerto borrado |
 
+## Prueba de carga (2026-12-21)
+
+Stack local en Docker con 200.001 entradas de prueba, hasta 100 usuarios a la vez y 188 conexiones en vivo (SSE). La app no pasó de 45 MiB y no perdió memoria. Hallazgo corregido: la búsqueda de texto de la Bitácora recorría todas las entradas (2,5 s por consulta, p50 de 9,2 s con 30 usuarios) porque un `OR EXISTS` sobre los comentarios impedía usar el índice. Ahora usa los dos índices de texto: 4 ms por consulta y p50 de 113 ms con 30 usuarios; el sistema pasó de 19 a 73 pedidos por segundo. Con la base de pruebas y un servidor de correo de pruebas corrieron también todas las pruebas de integración (`-tags=integration`) y pasan.
+
+## Permisos por id, accesibilidad y versiones (2026-12-21)
+
+| Qué | Resultado |
+| --- | --- |
+| Permisos por registro | Revisados agenda, guardias, reportes, mapa, avisos, Gestión, GLPI, LDAP y la ficha pública. Dos brechas en Gestión, corregidas con prueba: las acciones de un ticket de otra área (`TicketActions`) y aplicar una plantilla a un cliente que la CSM no ve (`ApplyPlaybook`) |
+| Recorrido con Chrome | 13 pantallas, 3 temas, escritorio y celular: sin desbordes ni errores de consola |
+| Accesibilidad | La Bitácora tiene `h1`; Avisos tiene título de pestaña; Administración tiene un solo `<main>`; «Asunto» y «Mensaje» de Reportes tienen nombre accesible |
+| E-46 | Los cumpleaños usan la zona horaria de la instalación (la de la Agenda) en vez de una fija a Chile |
+| Login | La pantalla de entrada tiene región principal (`role=main`); solo un `h1` es visible |
+| Q-15 | `jsdom` 30 y `vitest` 5 aplicados (con 4 líneas de ajuste en 2 pruebas). `typescript` 7 sigue fuera: `@angular/build` pide `>=6.0 <6.1` y con 7 fallan el build y eslint |
+
 ## Descartado
 
 | # | Qué | Decisión |

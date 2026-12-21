@@ -169,7 +169,7 @@ func TestAuditoria_CumpleanosSinCorreoNoSeMarca(t *testing.T) {
 		from_address = EXCLUDED.from_address, require_tls = false`)
 	exec(`UPDATE app_config SET birthday_emails_enabled = true, birthday_emails_time = '00:00', birthday_emails_cc = '', birthday_emails_last_date = NULL`)
 	h := &BirthdaysHandler{Queries: db.New(tx), AuditLog: log}
-	today := h.now()
+	today := h.now(ctx)
 	insertID(t, tx, `INSERT INTO users (username, email, password_hash, birthday) VALUES ($1, $1 || '@test.local', 'x', $2) RETURNING id`, "cumple"+uuid.NewString()[:8], today.AddDate(-30, 0, 0))
 	marked := func() bool {
 		var ok bool
@@ -184,5 +184,18 @@ func TestAuditoria_CumpleanosSinCorreoNoSeMarca(t *testing.T) {
 	exec(`UPDATE smtp_config SET port = 11025`)
 	if err := h.DispatchDue(ctx); err != nil || !marked() {
 		t.Fatalf("con el correo de vuelta se envía y se marca: %v", err)
+	}
+}
+
+// E-46: los cumpleaños usan la zona de la instalación (la de la Agenda), no una fija.
+func TestAuditoria_CumpleanosUsaLaZonaDeLaInstalacion(t *testing.T) {
+	tx, log := securityTx(t)
+	ctx := context.Background()
+	if _, err := tx.Exec(ctx, `UPDATE agenda_settings SET timezone = 'Pacific/Auckland'`); err != nil {
+		t.Fatal(err)
+	}
+	h := &BirthdaysHandler{Queries: db.New(tx), AuditLog: log}
+	if got := h.now(ctx).Location().String(); got != "Pacific/Auckland" {
+		t.Fatalf("zona = %q, esperaba Pacific/Auckland", got)
 	}
 }

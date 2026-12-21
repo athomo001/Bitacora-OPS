@@ -174,7 +174,7 @@ function normalize(text: string): string {
           }
         </div>
       </aside>
-      <main class="adm__body">
+      <div class="adm__body">
         @switch (active()) {
           @case ('access') { <app-admin-access (goToAreas)="go('areas')" /> }
           @case ('areas') { <app-admin-areas /> }
@@ -209,7 +209,7 @@ function normalize(text: string): string {
             }
           }
         }
-      </main>
+      </div>
     </div>
   `,
   styles: `

@@ -1,5 +1,6 @@
 <div class="en" [class.en--side]="panel() !== 'none'">
   <div class="en__main">
+    <h1 class="sr-only">{{ i18n.t('nav.entries') }}</h1>
     @if (deploymentBanner(); as banner) {
       <div class="en__banner" role="status">
         <mat-icon>system_update</mat-icon>
