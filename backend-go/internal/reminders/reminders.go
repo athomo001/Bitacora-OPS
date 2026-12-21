@@ -1,7 +1,7 @@
 // Package reminders decide cuándo toca enviar un recordatorio de turno por
 // correo (spec/12-pendientes.md §2.3b), portado de shiftReminderScheduler.js
 // del legacy: cada N horas (un envío por bloque del día) o a horas fijas
-// (tolerancia de 1 minuto), solo mientras el turno está en curso, a la hora
+// (tolerancia de 15 minutos), solo mientras el turno está en curso, a la hora
 // local del turno. No toca la base ni el correo: devuelve la clave del
 // disparo, y quien llama la registra con un UNIQUE para no enviar dos veces.
 package reminders
@@ -18,9 +18,9 @@ const (
 	FrequencyFixed = "fixed"
 )
 
-// fixedTolerance es la holgura para las horas fijas: el planificador corre
-// cada minuto y puede despertar unos segundos tarde.
-const fixedTolerance = 1
+// fixedTolerance es la holgura (minutos) para las horas fijas: cubre un
+// reinicio o un envío lento; la clave única evita repetir el aviso.
+const fixedTolerance = 15
 
 var hhmm = regexp.MustCompile(`^([01]\d|2[0-3]):[0-5]\d$`)
 

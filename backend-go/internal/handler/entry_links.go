@@ -29,7 +29,9 @@ type entryTicketDTO struct {
 // entryLinks completa el detalle con el ticket interno y el de GLPI.
 func (h *EntriesHandler) entryLinks(ctx context.Context, dto *entryDetailDTO, ticketID pgtype.UUID, glpiID pgtype.Text) {
 	if ticketID.Valid {
-		if t, err := h.Queries.GetTicket(ctx, ticketID.Bytes); err == nil {
+		// Solo si quien mira ve ese ticket (su área): no filtra el título de otra (S-46).
+		scope, serr := loadTicketScope(ctx, h.Queries)
+		if t, err := h.Queries.GetTicket(ctx, ticketID.Bytes); err == nil && serr == nil && scope.canView(t.AreaID, t.RequestedAreaID) {
 			dto.Ticket = &entryTicketDTO{ID: t.ID, Number: t.TicketNumber, Title: t.Title}
 		}
 	}

@@ -315,7 +315,7 @@
         @if (uploading()) { <span class="td__muted">{{ i18n.t('tickets.images.uploading') }}</span> }
         <label class="td__btn td__add-img">
           <mat-icon>add_photo_alternate</mat-icon>{{ i18n.t('tickets.images.add') }}
-          <input type="file" accept="image/png,image/jpeg,image/webp" multiple class="td__file" (change)="onPickImages($event)" />
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/jxl" multiple class="td__file" (change)="onPickImages($event)" />
         </label>
         <span class="td__muted">{{ i18n.t('tickets.images.hint') }}</span>
         @if (imageError(); as e) { <span class="td__img-error" role="alert">{{ e }}</span> }

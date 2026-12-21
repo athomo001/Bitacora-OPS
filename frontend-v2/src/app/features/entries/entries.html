@@ -183,7 +183,7 @@
             <span class="en__img"><img [src]="img.previewUrl" [alt]="i18n.t('entries.evidence')" /><button type="button" class="adm-icon-btn" [attr.aria-label]="i18n.t('teams.remove')" (click)="removeImage()"><mat-icon>close</mat-icon></button></span>
           } @else {
             <label class="adm-btn en__file" [class.en__file--busy]="uploadingImage()">
-              <input type="file" accept="image/png,image/jpeg,image/webp" [disabled]="uploadingImage()" (change)="onFileSelected($event)" />
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/jxl" [disabled]="uploadingImage()" (change)="onFileSelected($event)" />
               <mat-icon>attach_file</mat-icon>{{ i18n.t('entries.evidence') }}
             </label>
           }

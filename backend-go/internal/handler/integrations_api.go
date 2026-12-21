@@ -33,15 +33,18 @@ import (
 type IntegrationsAPI struct {
 	Queries *db.Queries
 	// Pool abre las transacciones (en las pruebas, una transacción externa).
-	Pool       txBeginner
-	AuditLog   *audit.Logger
-	Crypto     *crypto.Box
-	Limiter    *ratelimit.APILimiter
-	Tickets    *TicketsHandler
-	Reports    *ReportsHandler
-	Hub        eventPublisher
-	AppVersion string
-	Now        func() time.Time
+	Pool     txBeginner
+	AuditLog *audit.Logger
+	Crypto   *crypto.Box
+	Limiter  *ratelimit.APILimiter
+	// BadKeyLimiter cuenta por IP los intentos sin llave válida: pasado el cupo
+	// responde 429 sin escribir filas (S-41).
+	BadKeyLimiter *ratelimit.APILimiter
+	Tickets       *TicketsHandler
+	Reports       *ReportsHandler
+	Hub           eventPublisher
+	AppVersion    string
+	Now           func() time.Time
 }
 
 func (a *IntegrationsAPI) now() time.Time {
@@ -137,7 +140,27 @@ func (a *IntegrationsAPI) Route(scope string, next func(http.ResponseWriter, *ht
 		rec := &apiRecorder{ResponseWriter: w}
 		var keyID pgtype.UUID
 		var prefix pgtype.Text
+		skipLog := false
+		// badKey: true si esta IP ya agotó sus intentos con llave inválida.
+		badKey := func() bool {
+			if a.BadKeyLimiter == nil {
+				return false
+			}
+			ip := ""
+			if meta, ok := audit.RequestMetaFromContext(r.Context()); ok {
+				ip = meta.IP
+			}
+			if a.BadKeyLimiter.Allow("ip:" + ip) {
+				return false
+			}
+			skipLog = true
+			problemdetails.WriteRateLimited(rec, r, 60, "demasiados intentos con una llave inválida")
+			return true
+		}
 		defer func() {
+			if skipLog {
+				return
+			}
 			status := rec.status
 			if status == 0 {
 				status = http.StatusOK
@@ -156,11 +179,17 @@ func (a *IntegrationsAPI) Route(scope string, next func(http.ResponseWriter, *ht
 		}()
 		raw := apiKeyFromRequest(r)
 		if raw == "" {
+			if badKey() {
+				return
+			}
 			rec.note = "Sin llave"
 			problemdetails.Write(rec, r, http.StatusUnauthorized, "api-key-required", "falta la llave: X-API-Key o Authorization: Bearer")
 			return
 		}
 		if !strings.HasPrefix(raw, apiKeyPrefix) || len(raw) != len(apiKeyPrefix)+apiKeyRandLen {
+			if badKey() {
+				return
+			}
 			rec.note = "Llave con formato inválido"
 			problemdetails.Write(rec, r, http.StatusUnauthorized, "api-key-invalid", "la llave no es válida")
 			return
@@ -169,6 +198,9 @@ func (a *IntegrationsAPI) Route(scope string, next func(http.ResponseWriter, *ht
 		ctx := r.Context()
 		k, err := a.Queries.GetAPIKeyForAuth(ctx, raw[:apiKeyLookupLen])
 		if err != nil || subtle.ConstantTimeCompare([]byte(k.KeyHash), []byte(hashAPIKey(raw))) != 1 {
+			if badKey() {
+				return
+			}
 			rec.note = "Llave inválida"
 			problemdetails.Write(rec, r, http.StatusUnauthorized, "api-key-invalid", "la llave no es válida")
 			return

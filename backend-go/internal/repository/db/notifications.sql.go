@@ -839,7 +839,8 @@ SELECT w.id, w.title, w.starts_at, w.ends_at, w.notified_start, w.notified_end, 
 FROM maintenance_windows w
 LEFT JOIN assets a ON a.id = w.asset_id
 LEFT JOIN teams t ON t.id = w.team_id
-WHERE w.active AND ((NOT w.notified_start AND w.starts_at <= now()) OR (NOT w.notified_end AND w.ends_at <= now()))
+WHERE w.active AND ((NOT w.notified_start AND w.starts_at <= now() AND w.starts_at > now() - interval '1 hour')
+  OR (NOT w.notified_end AND w.ends_at <= now() AND w.ends_at > now() - interval '1 hour'))
 `
 
 type ListWindowsToNotifyRow struct {

@@ -78,8 +78,8 @@ func (h *Hub) Unsubscribe(sub *Subscription) {
 
 // Broadcast difunde un evento ya existente (por ejemplo, repuesto desde la
 // base de datos) a todos los suscriptores activos, sin persistirlo de nuevo.
-// Nunca bloquea: un suscriptor con el buffer lleno se salta ese evento en vez
-// de frenar a los demás (ver subscriberBuffer).
+// Nunca bloquea: un suscriptor con el buffer lleno se desconecta en vez de
+// frenar a los demás (ver subscriberBuffer).
 func (h *Hub) Broadcast(evt Event) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -87,7 +87,10 @@ func (h *Hub) Broadcast(evt Event) {
 		select {
 		case ch <- evt:
 		default:
-			// Suscriptor lento: se descarta este evento para él, no se bloquea.
+			// Suscriptor lento: se le corta para que el navegador reconecte con
+			// Last-Event-ID y reponga lo perdido (E-44); no se bloquea a los demás.
+			delete(h.subs, ch)
+			close(ch)
 		}
 	}
 }

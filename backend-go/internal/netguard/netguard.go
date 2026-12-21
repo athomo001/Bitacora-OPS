@@ -58,5 +58,7 @@ func Dialer(timeout time.Duration) *net.Dialer {
 func Transport() *http.Transport {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.DialContext = Dialer(30 * time.Second).DialContext
+	// Con proxy, Control solo vería la IP del proxy y no la del destino (S-45).
+	tr.Proxy = nil
 	return tr
 }

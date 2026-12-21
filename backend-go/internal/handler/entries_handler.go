@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/csv"
 	"encoding/hex"
@@ -643,7 +644,15 @@ func (h *EntriesHandler) SetFollowUp(w http.ResponseWriter, r *http.Request) {
 
 // ===== Imagen simple (versión sin WebP/EXIF, ver spec/00-mapa-mental.md) =====
 
-var allowedImageTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/webp": true}
+var allowedImageTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/webp": true, "image/jxl": true}
+
+// sniffImage es DetectContentType más JPEG XL, que Go no conoce: código desnudo (FF 0A) o contenedor ISOBMFF.
+func sniffImage(raw []byte) string {
+	if bytes.HasPrefix(raw, []byte{0xFF, 0x0A}) || bytes.HasPrefix(raw, []byte("\x00\x00\x00\x0cJXL \x0d\x0a\x87\x0a")) {
+		return "image/jxl"
+	}
+	return http.DetectContentType(raw)
+}
 
 type uploadImageResponse struct {
 	ImageURL  string `json:"imageUrl"`
@@ -710,7 +719,7 @@ type uploadedImage struct {
 }
 
 // readImageUpload lee el campo multipart "image" con los límites de la app
-// (5 MB, png/jpg/webp por el contenido, no por la extensión). Si algo falla
+// (5 MB, png/jpg/webp/jxl por el contenido, no por la extensión). Si algo falla
 // ya respondió el error y devuelve false. Lo usan la bitácora y los tickets.
 func readImageUpload(w http.ResponseWriter, r *http.Request, limiter *ratelimit.APILimiter) (uploadedImage, bool) {
 	if u, ok := middleware.UserFromContext(r.Context()); ok && limiter != nil && !limiter.Allow(u.ID.String()) {
@@ -733,9 +742,9 @@ func readImageUpload(w http.ResponseWriter, r *http.Request, limiter *ratelimit.
 		problemdetails.Write(w, r, http.StatusRequestEntityTooLarge, "payload-too-large", "la imagen supera el límite permitido (5MB)")
 		return uploadedImage{}, false
 	}
-	mimeType := http.DetectContentType(raw)
+	mimeType := sniffImage(raw)
 	if !allowedImageTypes[mimeType] {
-		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "formato no soportado (solo png/jpg/webp)")
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "formato no soportado (solo png/jpg/webp/jxl)")
 		return uploadedImage{}, false
 	}
 	sum := sha256.Sum256(raw)

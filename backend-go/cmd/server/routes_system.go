@@ -2,8 +2,10 @@ package main
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/middleware"
+	"github.com/athomo001/Bitacora-OPS/backend-go/internal/ratelimit"
 )
 
 // Salud, marca, auditoría, respaldos y configuración general.
@@ -24,7 +26,9 @@ func (a *app) systemRoutes(mux *http.ServeMux) {
 	mux.Handle("DELETE /api/branding/font", a.admin(a.brandingHandler.DeleteFont))
 
 	// Válvula de emergencia — secreto compartido, no JWT (ver handler).
-	mux.HandleFunc("POST /api/system/rate-limit-reset", a.systemHandler.RateLimitReset)
+	// Con limitador propio: el general no sirve, porque es justo el que esta válvula destraba.
+	resetLimiter := ratelimit.NewAPILimiter(10, 15*time.Minute)
+	mux.Handle("POST /api/system/rate-limit-reset", middleware.APIRateLimit(resetLimiter, resetLimiter)(http.HandlerFunc(a.systemHandler.RateLimitReset)))
 
 	// Auditoría
 	mux.Handle("GET /api/audit-logs", a.adminOrAuditor(a.auditLogHandler.List))

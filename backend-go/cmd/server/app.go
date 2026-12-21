@@ -107,6 +107,9 @@ type app struct {
 }
 
 // newApp lee la configuración y arma todo, sin abrir puertos ni arrancar tareas.
+// minSecretLen: largo mínimo de los secretos que firman o autorizan.
+const minSecretLen = 32
+
 func newApp(ctx context.Context, logger *slog.Logger) (*app, error) {
 	a := &app{logger: logger}
 	dsn := os.Getenv("DATABASE_URL")
@@ -118,8 +121,11 @@ func newApp(ctx context.Context, logger *slog.Logger) (*app, error) {
 		a.addr = ":8080"
 	}
 	jwtSigningKey := os.Getenv("JWT_SIGNING_KEY")
-	if jwtSigningKey == "" {
-		return nil, errors.New("JWT_SIGNING_KEY no configurada")
+	if len(jwtSigningKey) < minSecretLen {
+		return nil, errors.New("JWT_SIGNING_KEY no configurada o con menos de 32 caracteres")
+	}
+	if rs := os.Getenv("RATE_LIMIT_RESET_SECRET"); rs != "" && len(rs) < minSecretLen {
+		return nil, errors.New("RATE_LIMIT_RESET_SECRET debe tener al menos 32 caracteres (o dejarse vacío)")
 	}
 	encryptionKeyB64 := os.Getenv("APP_ENCRYPTION_KEY")
 	if encryptionKeyB64 == "" {
@@ -279,7 +285,7 @@ func newApp(ctx context.Context, logger *slog.Logger) (*app, error) {
 	if rateLimitOff {
 		a.complementsHandler.DeleteLimiter = nil
 	}
-	a.runtimeAPI = &handler.RuntimeAPI{Complements: a.complementsHandler, Limiter: ratelimit.NewAPILimiter(200, 15*time.Minute), AppVersion: os.Getenv("APP_VERSION")}
+	a.runtimeAPI = &handler.RuntimeAPI{Complements: a.complementsHandler, Limiter: ratelimit.NewAPILimiter(200, 15*time.Minute), BadTokenLimiter: ratelimit.NewAPILimiter(60, 15*time.Minute), AppVersion: os.Getenv("APP_VERSION")}
 	if rateLimitOff {
 		a.runtimeAPI.Limiter = nil
 	}
@@ -372,7 +378,7 @@ func newApp(ctx context.Context, logger *slog.Logger) (*app, error) {
 	// Administración → Integraciones y API de integraciones (spec/19, 10b).
 	a.integrationsHandler = &handler.IntegrationsHandler{Queries: a.queries, AuditLog: a.auditLog, Crypto: a.cryptoBox, Forward: forwardEmitter, Hostname: a.hostname}
 	a.integrationsAPI = &handler.IntegrationsAPI{Queries: a.queries, Pool: a.pool, AuditLog: a.auditLog, Crypto: a.cryptoBox,
-		Limiter: ratelimit.NewAPILimiter(600, 15*time.Minute), Tickets: a.ticketsHandler, Reports: a.reportsHandler, Hub: hub, AppVersion: os.Getenv("APP_VERSION")}
+		Limiter: ratelimit.NewAPILimiter(600, 15*time.Minute), BadKeyLimiter: ratelimit.NewAPILimiter(60, 15*time.Minute), Tickets: a.ticketsHandler, Reports: a.reportsHandler, Hub: hub, AppVersion: os.Getenv("APP_VERSION")}
 	a.complementsHandler.API = a.integrationsAPI
 
 	// Correos de cumpleaños (comentario del dueño #21): una vez al día, desde la hora configurada.

@@ -387,6 +387,16 @@ type mfaDisableRequest struct {
 	Password string `json:"password"`
 }
 
+// pausedPasswordCheck frena a quien, con una sesión robada, prueba contraseñas
+// sin pausa en las rutas que piden la actual (S-43). Misma pausa que el login.
+func (h *AuthHandler) pausedPasswordCheck(w http.ResponseWriter, r *http.Request, key string) bool {
+	wait := h.LoginLimiter.Pause(r.Context(), key)
+	if wait > 0 {
+		problemdetails.WriteRateLimited(w, r, int(wait.Seconds())+1, "demasiados intentos seguidos, espera un momento antes de probar otra vez")
+	}
+	return wait > 0
+}
+
 func (h *AuthHandler) MFADisable(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	user, ok := middleware.UserFromContext(ctx)
@@ -400,11 +410,17 @@ func (h *AuthHandler) MFADisable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	pwKey := "pwcheck:" + user.ID.String()
+	if h.pausedPasswordCheck(w, r, pwKey) {
+		return
+	}
 	dbUser, err := h.Queries.GetUserByID(ctx, user.ID)
 	if err != nil || !h.passwordMatches(ctx, dbUser, req.Password) {
+		logged("RegisterLoginFailure", h.LoginLimiter.Fail(ctx, pwKey))
 		problemdetails.Write(w, r, http.StatusUnauthorized, "invalid-credentials", "contraseña incorrecta")
 		return
 	}
+	logged("ForgetLoginFailures", h.LoginLimiter.Forget(ctx, pwKey))
 	if err := h.Queries.DisableMFA(ctx, user.ID); err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo desactivar MFA")
 		return
@@ -530,10 +546,16 @@ func (h *AuthHandler) ChangeMyPassword(w http.ResponseWriter, r *http.Request) {
 	// currentPassword no se exige si mustChangePassword=true — spec/04-contratos-api.md:
 	// "el usuario no debería tener que recordar la temporal que le dieron".
 	if !dbUser.MustChangePassword {
+		pwKey := "pwcheck:" + authUser.ID.String()
+		if h.pausedPasswordCheck(w, r, pwKey) {
+			return
+		}
 		if req.CurrentPassword == "" || auth.CheckPassword(dbUser.PasswordHash, req.CurrentPassword) != nil {
+			logged("RegisterLoginFailure", h.LoginLimiter.Fail(ctx, pwKey))
 			problemdetails.Write(w, r, http.StatusBadRequest, "invalid-current-password", "la contraseña actual no es correcta")
 			return
 		}
+		logged("ForgetLoginFailures", h.LoginLimiter.Forget(ctx, pwKey))
 	}
 
 	newHash, err := auth.HashPassword(req.NewPassword)
@@ -576,6 +598,12 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	user, err := h.Queries.GetUserByEmail(ctx, req.Email)
 	// Una cuenta del dominio no tiene contraseña que recuperar acá (spec/20).
 	if err != nil || !user.Active || domainManaged(ctx, h.Queries, user) {
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
+
+	// Sin otro enlace si el vigente salió hace menos de 60 s: evita llenar el buzón y pisar el enlace.
+	if e := user.ResetPasswordExpiresAt; e.Valid && e.Time.After(time.Now().Add(resetTokenTTL-time.Minute)) {
 		w.WriteHeader(http.StatusAccepted)
 		return
 	}

@@ -218,6 +218,38 @@ Corregidos y probados. S = seguridad, E = errores y operación, Q = calidad, U =
 | U-13 | Media | El auditor y el invitado ya no ven botones de crear, comentar ni cerrar |
 | U-15 | Baja | El texto alternativo del QR de verificación está en español |
 
+## Auditoría del 2026-12-17 y lotes del 2026-12-20 y 2026-12-21
+
+| ID | Sev. | Qué quedó |
+| --- | --- | --- |
+| S-34 | Alta | Forzar el cambio de contraseña a todos cierra las sesiones |
+| S-35 | Alta | La página de teletrabajo solo acepta el token de su propio enlace |
+| S-36 | Alta | Escalamiento «Avisar» y «Registrar intento» revisan el área como «Resolver» |
+| S-37 | Alta | Editar un cliente en Gestión revisa que la CSM lo vea |
+| S-38 | Media | Poner ticket padre revisa también el padre |
+| S-39 | Media | El bloqueo del MFA suma el intento antes de validar |
+| S-40 | Alta | LDAP ya no vincula por correo a una cuenta local sin vincular |
+| S-41 | Media | Límite por IP a los intentos con llave o token inválido (429 sin escribir filas) |
+| S-42 | Media | La clave de firma y el secreto de reinicio exigen 32 caracteres; la ruta tiene limitador |
+| S-43 | Baja | Desactivar MFA y cambiar contraseña usan la pausa del login |
+| S-44 | Baja | «Olvidé mi contraseña» no emite otro enlace dentro de 60 s |
+| S-45 | Baja | El transporte de red ignora el proxy del entorno |
+| S-46 | Baja | Las notas CSM y el ticket ligado de una entrada respetan el alcance |
+| S-15 | Media | Aceptado por el dueño (2026-12-21): los complementos comparten origen; queda dicho en `docs/complementos.md` §5 |
+| E-41 | Alta | El borrado por antigüedad ya no se traba con entradas ligadas a un escalamiento |
+| E-42 | Media | Agenda, Inventario, Gestión y Mapa cierran sus eventos en vivo al salir |
+| E-43 | Media | Las fechas del informe de turno, la semana y los cumpleaños usan la hora local |
+| E-44 | Media | Un navegador lento se desconecta y reconecta con Last-Event-ID en vez de perder eventos |
+| E-45 | Media | Recordatorios de hora fija con 15 min de tolerancia |
+| E-46 | Media | Cumpleaños: el día se marca enviado solo si salió algún correo |
+| E-47 | Media | Los CSV del Directorio, eventos e inventario aceptan `;` |
+| E-48 | Media | No es falla: el puente de la vista completa del complemento es el del legacy a propósito |
+| E-49 | Baja | Se borran a los 90 días las corridas de GLPI y los recordatorios de turno ya enviados |
+| E-50 | Baja | Sin avisos de ventanas ya pasadas |
+| E-51 | Baja | Inventario «Decidir»: desactivar el equipo y resolver el pedido van en una transacción |
+| Q-20 | Media | Pruebas de la carga CSV de guardias |
+| Q-21 | Baja | Código muerto borrado |
+
 ## Descartado
 
 | # | Qué | Decisión |

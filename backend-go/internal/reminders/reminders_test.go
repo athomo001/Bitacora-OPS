@@ -62,8 +62,8 @@ func TestDueFixedWithTolerance(t *testing.T) {
 	if k, ok := Due(r, night, at(7, 31)); !ok || k != "fixed-07:30-2026-09-30" {
 		t.Fatalf("07:31 → %q %v", k, ok)
 	}
-	if _, ok := Due(r, night, at(7, 33)); ok {
-		t.Fatal("07:33 está fuera de la tolerancia")
+	if _, ok := Due(r, night, at(7, 50)); ok {
+		t.Fatal("07:50 está fuera de la tolerancia")
 	}
 	// 19:30 no toca: el turno de noche recién empieza a las 20:00.
 	if _, ok := Due(r, night, at(19, 30)); ok {

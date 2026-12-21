@@ -133,8 +133,8 @@ func (h *ManagementHandler) CreateClientNote(w http.ResponseWriter, r *http.Requ
 	writeData(w, http.StatusCreated, toClientNoteDTO(n, u.id))
 }
 
-// noteFor carga la nota (404 si no existe).
-func (h *ManagementHandler) noteFor(w http.ResponseWriter, r *http.Request) (db.ClientNote, bool) {
+// noteFor carga la nota (404 si no existe o si su cliente no está en lo que u ve).
+func (h *ManagementHandler) noteFor(w http.ResponseWriter, r *http.Request, u agendaUser) (db.ClientNote, bool) {
 	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "nota no encontrada")
@@ -147,6 +147,14 @@ func (h *ManagementHandler) noteFor(w http.ResponseWriter, r *http.Request) (db.
 	}
 	if err != nil {
 		mgmtFail(w, r)
+		return n, false
+	}
+	if vis, err := h.clientVisible(r.Context(), u, n.ClientID); err != nil || !vis {
+		if err != nil {
+			mgmtFail(w, r)
+		} else {
+			problemdetails.Write(w, r, http.StatusNotFound, "not-found", "nota no encontrada")
+		}
 		return n, false
 	}
 	return n, true
@@ -162,7 +170,7 @@ func (h *ManagementHandler) UpdateClientNote(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	n, ok := h.noteFor(w, r)
+	n, ok := h.noteFor(w, r, u)
 	if !ok {
 		return
 	}
@@ -190,7 +198,7 @@ func (h *ManagementHandler) PinClientNote(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	n, ok := h.noteFor(w, r)
+	n, ok := h.noteFor(w, r, u)
 	if !ok {
 		return
 	}
@@ -217,7 +225,7 @@ func (h *ManagementHandler) DeleteClientNote(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	n, ok := h.noteFor(w, r)
+	n, ok := h.noteFor(w, r, u)
 	if !ok {
 		return
 	}

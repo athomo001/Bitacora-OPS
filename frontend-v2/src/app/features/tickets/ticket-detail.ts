@@ -40,7 +40,7 @@ type Tab = 'activity' | 'images' | 'tasks' | 'entries' | `c:${string}`;
 /** Tope del diseño aprobado (comentario del dueño #14); el backend también lo exige. */
 const MAX_IMAGES = 10;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/jxl']);
 
 interface PendingImage {
   id: string;

@@ -19,6 +19,13 @@ DELETE FROM entries WHERE id IN (
   SELECT e.id FROM entries e WHERE e.created_at < now() - make_interval(years => sqlc.arg('years')::int)
     AND NOT EXISTS (SELECT 1 FROM escalation_action_logs l WHERE l.entry_id = e.id) LIMIT 5000);
 
+-- name: PurgeOldRunLogs :exec
+-- Cómo salió cada corrida de GLPI y cada recordatorio de turno: a los 90 días
+-- ya no sirven y crecen sin parar (E-49).
+WITH a AS (DELETE FROM glpi_ticket_runs WHERE started_at < now() - interval '90 days'),
+     b AS (DELETE FROM glpi_import_runs WHERE started_at < now() - interval '90 days')
+DELETE FROM shift_reminder_sends WHERE sent_at < now() - interval '90 days';
+
 -- name: PurgeOldTickets :execrows
 -- Solo los terminados: uno abierto no se borra por viejo que sea.
 DELETE FROM tickets WHERE id IN (

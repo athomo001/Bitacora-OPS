@@ -1162,30 +1162,44 @@ func (h *InventoryHandler) SetActive(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *InventoryHandler) setActive(ctx context.Context, id uuid.UUID, active bool, reason string) error {
-	kind, text := "deactivated", "Dado de baja"
-	if active {
-		kind, text = "reactivated", "Reactivado"
-	}
-	if reason != "" {
-		text += ": " + reason
-	}
 	tx, err := h.Pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	q := h.Queries.WithTx(tx)
-	if err = q.SetAssetActive(ctx, db.SetAssetActiveParams{ID: id, Active: active}); err != nil {
-		return err
-	}
-	if err = q.AddAssetEvent(ctx, db.AddAssetEventParams{AssetID: id, Kind: kind, Description: text + ".", HappenedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true}, UserID: userUUID(ctx)}); err != nil {
+	if err = applyActive(ctx, h.Queries.WithTx(tx), id, active, reason); err != nil {
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return err
 	}
-	h.AuditLog.Log(ctx, "inventory.asset."+kind, audit.LevelInfo, audit.Success(), map[string]any{"assetId": id.String(), "reason": reason})
+	h.auditActive(ctx, id, active, reason)
 	return nil
+}
+
+// applyActive cambia el estado del equipo y deja el evento en su historial,
+// dentro de la transacción de q.
+func applyActive(ctx context.Context, q *db.Queries, id uuid.UUID, active bool, reason string) error {
+	kind, text := activeKind(active)
+	if reason != "" {
+		text += ": " + reason
+	}
+	if err := q.SetAssetActive(ctx, db.SetAssetActiveParams{ID: id, Active: active}); err != nil {
+		return err
+	}
+	return q.AddAssetEvent(ctx, db.AddAssetEventParams{AssetID: id, Kind: kind, Description: text + ".", HappenedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true}, UserID: userUUID(ctx)})
+}
+
+func activeKind(active bool) (kind, text string) {
+	if active {
+		return "reactivated", "Reactivado"
+	}
+	return "deactivated", "Dado de baja"
+}
+
+func (h *InventoryHandler) auditActive(ctx context.Context, id uuid.UUID, active bool, reason string) {
+	kind, _ := activeKind(active)
+	h.AuditLog.Log(ctx, "inventory.asset."+kind, audit.LevelInfo, audit.Success(), map[string]any{"assetId": id.String(), "reason": reason})
 }
 
 // errAssetInUse: el equipo tiene registros (bitácora, escalamiento) que no se pueden perder.
@@ -1328,28 +1342,33 @@ func (h *InventoryHandler) Decide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status := "rejected"
+	decision := db.DecideAssetRequestParams{ID: rid, DecidedBy: userUUID(ctx), DecisionNote: optString(body.Note)}
 	if body.Approve {
 		status = "approved"
-		reason := req.Reason
-		var err error
-		if req.Action == "delete" {
-			err = h.deleteAsset(ctx, a.ID, a.Code)
-		} else {
-			err = h.setActive(ctx, a.ID, false, reason)
-		}
-		if errors.Is(err, errAssetInUse) {
+	}
+	decision.Status = status
+	switch {
+	case body.Approve && req.Action == "delete":
+		if err := h.deleteAsset(ctx, a.ID, a.Code); errors.Is(err, errAssetInUse) {
 			problemdetails.Write(w, r, http.StatusConflict, "asset-in-use", "el equipo tiene registros en la bitácora o en escalamiento: no se puede borrar; recházala y desactívalo")
 			return
-		}
-		if err != nil {
+		} else if err != nil {
 			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo aplicar la solicitud")
 			return
 		}
-	}
-	// Si se borró el equipo, la solicitud se fue con él (ON DELETE CASCADE).
-	if err := h.Queries.DecideAssetRequest(ctx, db.DecideAssetRequestParams{ID: rid, Status: status, DecidedBy: userUUID(ctx), DecisionNote: optString(body.Note)}); err != nil {
-		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo guardar la decisión")
-		return
+		// Si se borró el equipo, la solicitud se fue con él (ON DELETE CASCADE).
+		logged("DecideAssetRequest", h.Queries.DecideAssetRequest(ctx, decision))
+	case body.Approve:
+		// Desactivar y resolver el pedido van juntos: si falla uno, no queda ninguno (E-51).
+		if err := h.deactivateAndDecide(ctx, a.ID, req.Reason, decision); err != nil {
+			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo aplicar la solicitud")
+			return
+		}
+	default:
+		if err := h.Queries.DecideAssetRequest(ctx, decision); err != nil {
+			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo guardar la decisión")
+			return
+		}
 	}
 	if !body.Approve {
 		logged("AddAssetEvent", h.Queries.AddAssetEvent(ctx, db.AddAssetEventParams{AssetID: a.ID, Kind: "edited", Description: "Solicitud de baja rechazada" + map[bool]string{true: ": " + strings.TrimSpace(body.Note), false: "."}[strings.TrimSpace(body.Note) != ""], HappenedAt: pgtype.Timestamptz{Time: time.Now(), Valid: true}, UserID: userUUID(ctx)}))
@@ -1357,6 +1376,26 @@ func (h *InventoryHandler) Decide(w http.ResponseWriter, r *http.Request) {
 	h.AuditLog.Log(ctx, "inventory.request.decide", audit.LevelInfo, audit.Success(), map[string]any{"requestId": rid.String(), "assetId": a.ID.String(), "status": status})
 	publishSync(ctx, h.Hub, "inventory.request", map[string]string{"assetId": a.ID.String()})
 	writeData(w, http.StatusOK, map[string]string{"status": status})
+}
+
+func (h *InventoryHandler) deactivateAndDecide(ctx context.Context, id uuid.UUID, reason string, d db.DecideAssetRequestParams) error {
+	tx, err := h.Pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	q := h.Queries.WithTx(tx)
+	if err = applyActive(ctx, q, id, false, reason); err != nil {
+		return err
+	}
+	if err = q.DecideAssetRequest(ctx, d); err != nil {
+		return err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return err
+	}
+	h.auditActive(ctx, id, false, reason)
+	return nil
 }
 
 // ===== Tickets resueltos → historial =====

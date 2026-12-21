@@ -110,3 +110,20 @@ func TestHub_PublishPersisteYLuegoDifunde(t *testing.T) {
 		t.Fatal("Publish() no difundió el evento a los suscriptores")
 	}
 }
+
+// E-44: el suscriptor lleno se corta (canal cerrado) para que reconecte y reponga.
+func TestHub_ClienteLentoSeCortaParaReconectar(t *testing.T) {
+	hub := eventbus.NewHub()
+	slow := hub.Subscribe() // nunca lee
+	for i := 0; i < 100; i++ {
+		hub.Broadcast(eventbus.Event{ID: int64(i), EventType: "tick"})
+	}
+	n := 0
+	for range slow.C { // termina solo si el hub cerró el canal
+		n++
+	}
+	if n != 32 {
+		t.Fatalf("recibió %d eventos del buffer, esperaba 32", n)
+	}
+	hub.Unsubscribe(slow) // idempotente tras el corte
+}

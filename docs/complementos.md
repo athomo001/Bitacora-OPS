@@ -132,3 +132,4 @@ El SDK pone `data-theme` y la clase `dyslexia` en `<html>` para que tu CSS siga 
 - **Datos**: un complemento con servidor recibe una llave propia, que aparece en Administración → Integraciones con el nombre del complemento, y cada llamada queda registrada. Quitar todos sus permisos de datos la revoca.
 - **Eventos**: lo que reciba sale de la Bitácora hacia ese servicio. Aprueba solo los que necesita.
 - Todo lo que apruebas o quitas queda en Auditoría (`complement.approvals`), igual que los cambios de configuración (solo los nombres de los campos, nunca los valores).
+- **Mismo origen**: todos los complementos estáticos se sirven desde el mismo origen (otro puerto, no el de la app), así que uno malicioso podría leer en el navegador lo que guarda otro. Los separa solo la ruta. Instala únicamente complementos propios o revisados.

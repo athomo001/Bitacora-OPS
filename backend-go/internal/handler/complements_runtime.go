@@ -31,8 +31,11 @@ import (
 type RuntimeAPI struct {
 	Complements *ComplementsHandler
 	// Limiter: 200 llamadas cada 15 minutos por complemento (legacy).
-	Limiter    *ratelimit.APILimiter
-	AppVersion string
+	Limiter *ratelimit.APILimiter
+	// BadTokenLimiter cuenta por IP los tokens inválidos: pasado el cupo
+	// responde 429 sin auditar cada intento (S-41).
+	BadTokenLimiter *ratelimit.APILimiter
+	AppVersion      string
 }
 
 type runtimeCtxKey struct{}
@@ -98,6 +101,15 @@ func (a *RuntimeAPI) Auth(scope string, next func(http.ResponseWriter, *http.Req
 }
 
 func (a *RuntimeAPI) deny(ctx context.Context, slug, reason string, status int) {
+	if a.BadTokenLimiter != nil && status == http.StatusUnauthorized {
+		ip := ""
+		if meta, ok := audit.RequestMetaFromContext(ctx); ok {
+			ip = meta.IP
+		}
+		if !a.BadTokenLimiter.Allow("ip:" + ip) {
+			return
+		}
+	}
 	a.Complements.AuditLog.Log(ctx, "complement.api.denied", audit.LevelWarn, audit.Failure(reason), map[string]any{"slug": slug, "status": status})
 }
 

@@ -31,9 +31,9 @@ func (a *app) startTasks(ctx context.Context) {
 	go scheduler.Run(ctx, a.logger, "teamHandler.FreezeMonthly", time.Hour, a.teamHandler.FreezeMonthly)
 	go scheduler.Run(ctx, a.logger, "notificationsHandler.PublishDue", time.Minute, a.tasks.Only("notificationsHandler.PublishDue", a.notificationsHandler.PublishDue))
 	go scheduler.Run(ctx, a.logger, "notifier.Purge", time.Hour, a.notifier.Purge)
-	// Lo que solo crece: sesiones cerradas ya vencidas, IP viejas e imágenes sin entrada.
+	// Lo que solo crece: sesiones cerradas ya vencidas, IP viejas, imágenes sin entrada y corridas de GLPI o recordatorios de más de 90 días.
 	go scheduler.Run(ctx, a.logger, "limpieza diaria", 24*time.Hour, func(ctx context.Context) error {
-		return errors.Join(a.queries.PurgeExpiredDenylistedTokens(ctx), a.queries.PurgeOldLoginRateLimits(ctx), a.queries.DeleteStaleEntryAttachments(ctx))
+		return errors.Join(a.queries.PurgeExpiredDenylistedTokens(ctx), a.queries.PurgeOldLoginRateLimits(ctx), a.queries.DeleteStaleEntryAttachments(ctx), a.queries.PurgeOldRunLogs(ctx))
 	})
 	go scheduler.Run(ctx, a.logger, "retentionHandler.Purge", 24*time.Hour, a.tasks.Only("retentionHandler.Purge", a.retentionHandler.Purge))
 	forwardWorker := &forward.Worker{Queries: a.queries, Crypto: a.cryptoBox, Logger: a.logger, Owner: forward.Owner(a.hostname), Hostname: a.hostname,

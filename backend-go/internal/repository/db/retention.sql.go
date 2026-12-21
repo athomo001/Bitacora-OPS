@@ -60,6 +60,19 @@ func (q *Queries) PurgeOldEntries(ctx context.Context, years int32) (int64, erro
 	return result.RowsAffected(), nil
 }
 
+const purgeOldRunLogs = `-- name: PurgeOldRunLogs :exec
+WITH a AS (DELETE FROM glpi_ticket_runs WHERE started_at < now() - interval '90 days'),
+     b AS (DELETE FROM glpi_import_runs WHERE started_at < now() - interval '90 days')
+DELETE FROM shift_reminder_sends WHERE sent_at < now() - interval '90 days'
+`
+
+// Cómo salió cada corrida de GLPI y cada recordatorio de turno: a los 90 días
+// ya no sirven y crecen sin parar (E-49).
+func (q *Queries) PurgeOldRunLogs(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, purgeOldRunLogs)
+	return err
+}
+
 const purgeOldSystemEvents = `-- name: PurgeOldSystemEvents :execrows
 DELETE FROM system_events WHERE id IN (
   SELECT s.id FROM system_events s WHERE s.created_at < now() - interval '7 days' LIMIT 5000)
