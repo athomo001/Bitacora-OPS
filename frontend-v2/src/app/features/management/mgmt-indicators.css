@@ -297,16 +297,3 @@ mat-icon {
   content: "";
 }
 
-@media (width <= 900px) {
-  .mi__charts {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .mi__hs {
-    display: none;
-  }
-
-  .mi__lrow {
-    grid-template-columns: 76px minmax(0, 1fr) 64px 56px;
-  }
-}

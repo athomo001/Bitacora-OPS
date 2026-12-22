@@ -43,7 +43,6 @@ interface DraftMember {
     .ep__results li { display: flex; align-items: center; gap: 8px; font-size: 12px; }
     .ep__actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
     .ep__confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
-    @media (width <= 900px) { .ep__grid { grid-template-columns: minmax(0, 1fr); } .ep__list { border-right: none; } }
   `,
   template: `
     <section class="adm-card">

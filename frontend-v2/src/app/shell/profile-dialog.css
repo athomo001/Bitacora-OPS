@@ -470,17 +470,3 @@
   margin: 0 auto 0 0;
 }
 
-@media (width <= 640px) {
-  .pf__grid,
-  .pf__grid--3 {
-    grid-template-columns: 1fr;
-  }
-
-  .pf__logins {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .pf__mfa-setup {
-    grid-template-columns: 1fr;
-  }
-}

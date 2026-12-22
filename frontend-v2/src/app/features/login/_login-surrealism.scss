@@ -42,9 +42,6 @@ $surreal-text-muted: #a09895;
     backdrop-filter: none;
     align-items: stretch;
 
-    @media (max-width: 768px) {
-      flex-direction: column;
-    }
   }
 
   /* Lado Izquierdo: Barra Lateral del Formulario */
@@ -63,14 +60,6 @@ $surreal-text-muted: #a09895;
     height: 100vh;
     overflow-y: auto;
 
-    @media (max-width: 768px) {
-      flex: 1 1 100%;
-      width: 100%;
-      height: 100vh;
-      padding: 35px 25px;
-      box-shadow: none;
-      background: rgba(18, 15, 15, 0.98);
-    }
   }
 
   .surreal-left-content {
@@ -86,10 +75,6 @@ $surreal-text-muted: #a09895;
     display: flex;
     justify-content: flex-start;
 
-    @media (max-width: 768px) {
-      justify-content: center;
-      margin-bottom: 20px;
-    }
 
     .surreal-logo-placeholder {
       font-size: 24px;
@@ -107,10 +92,6 @@ $surreal-text-muted: #a09895;
     margin: 0 0 8px 0;
     letter-spacing: -0.02em;
 
-    @media (max-width: 768px) {
-      text-align: center;
-      font-size: 1.6rem;
-    }
   }
 
   .surreal-subtitle {
@@ -119,10 +100,6 @@ $surreal-text-muted: #a09895;
     margin: 0 0 25px 0;
     line-height: 1.4;
 
-    @media (max-width: 768px) {
-      text-align: center;
-      margin-bottom: 20px;
-    }
   }
 
   /* Formularios */

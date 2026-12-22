@@ -138,9 +138,3 @@ tr[aria-current="true"] td {
   margin: 0;
 }
 
-@media (width <= 900px) {
-  .ik__two,
-  .ik__facts {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}

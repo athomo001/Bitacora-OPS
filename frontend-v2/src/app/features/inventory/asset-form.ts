@@ -181,7 +181,6 @@ type WhoKind = 'area' | 'person' | 'org';
     .af__row--extra { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 30px; }
     .af__add { align-self: flex-start; }
     .af__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
-    @media (width <= 700px) { .af__row--ip, .af__row--resp, .af__row--extra { grid-template-columns: minmax(0, 1fr) 30px; } }
   `,
 })
 export class AssetFormComponent implements OnInit {

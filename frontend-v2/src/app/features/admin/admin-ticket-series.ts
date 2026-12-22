@@ -127,7 +127,6 @@ const YEARS: { value: YearFormat; labelKey: MessageKey }[] = [
     .ts__off td { opacity: 0.55; }
     .ts__check { display: flex; align-items: center; gap: 6px; font-size: 13px; }
     .ts__notice { align-self: flex-start; }
-    @media (max-width: 960px) { .ts__grid { grid-template-columns: 1fr; } }
   `,
 })
 export class AdminTicketSeriesComponent implements OnInit {

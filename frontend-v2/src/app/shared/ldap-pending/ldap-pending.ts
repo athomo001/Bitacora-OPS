@@ -52,7 +52,6 @@ type Person = LdapPending['people'][number];
     .lp__row:last-child { border-bottom: none; }
     .lp__chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .lp__foot { padding: 10px 14px; }
-    @media (width <= 900px) { .lp__row { grid-template-columns: minmax(0, 1fr); } .lp__row > .adm-btn { justify-self: start; } }
   `,
 })
 export class LdapPendingComponent implements OnInit {

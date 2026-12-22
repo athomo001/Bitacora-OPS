@@ -151,11 +151,6 @@
   text-align: center;
 }
 
-@media (width <= 600px) {
-  .sh__totals {
-    grid-template-columns: 1fr;
-  }
-}
 
 .sh__act {
   width: 1%;

@@ -180,7 +180,6 @@ interface StepDraft extends AgendaFlowStep {
     .ff__dayshint { align-self: center; }
     .ff__arrow { display: flex; justify-content: center; color: var(--text-muted); }
     .ff__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    @media (max-width: 720px) { .ff__grid { grid-template-columns: minmax(0, 1fr); } }
   `,
 })
 export class AgendaFlowFormComponent implements OnInit {

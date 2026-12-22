@@ -432,16 +432,3 @@ mat-icon {
   border: 1px solid var(--border-subtle);
 }
 
-@media (width <= 900px) {
-  .ag__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ag__day {
-    min-height: 70px;
-  }
-
-  .ag__row {
-    grid-template-columns: 4px minmax(0, 1fr) auto;
-  }
-}

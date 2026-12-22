@@ -234,12 +234,6 @@ function normalize(text: string): string {
     .adm__item-label { flex: 1; }
     .adm__none { margin: 0; padding: 8px 10px; color: var(--text-muted); font-size: 12px; }
     .adm__body { min-width: 0; overflow-y: auto; padding: 16px 20px; }
-    @media (width <= 820px) {
-      .adm { grid-template-columns: minmax(0, 1fr); height: auto; }
-      .adm__nav { border-right: none; border-bottom: 1px solid var(--border-subtle); }
-      .adm__groups { flex-flow: row wrap; }
-      .adm__group { flex: 1 1 180px; }
-    }
   `,
 })
 export class AdminShellComponent {

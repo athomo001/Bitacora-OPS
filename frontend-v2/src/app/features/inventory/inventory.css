@@ -320,12 +320,3 @@ mat-icon {
 
 .iv__date { max-width: 180px; }
 
-@media (width <= 1000px) {
-  :host { height: auto; }
-
-  .iv__grid { grid-template-columns: minmax(0, 1fr); }
-
-  .iv__row { grid-template-columns: minmax(0, 1fr) auto; }
-
-  .iv__row > :nth-child(n + 3) { display: none; }
-}

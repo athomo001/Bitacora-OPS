@@ -220,7 +220,6 @@ type AreaTab = 'people' | 'guards' | 'escalation';
     .ar__tabs mat-icon { width: 14px; height: 14px; font-size: 14px; vertical-align: -2px; margin-right: 4px; }
     .ar__levels { margin: 0; padding: 0; list-style: none; }
     .ar__levels li { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--border-subtle); }
-    @media (width <= 900px) { .ar { grid-template-columns: minmax(0, 1fr); } }
   `,
 })
 export class AdminAreasComponent implements OnInit {

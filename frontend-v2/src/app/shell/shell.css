@@ -273,67 +273,6 @@
 
 /* Pantallas angostas: la barra se reduce a íconos (el atajo y el nombre
    siguen en el tooltip de cada ítem). */
-@media (width <= 900px) {
-  .shell {
-    grid-template-columns: 56px minmax(0, 1fr);
-  }
-
-  .shell__brand {
-    justify-content: center;
-    padding: 0;
-  }
-
-  .shell__brand--logo {
-    min-height: 52px;
-    padding: 0;
-  }
-
-  /* Un logo ancho no se lee en 56 px: va el ícono de la pestaña. */
-  .shell__brand--logo:has(.shell__brand-icon) .shell__brand-logo {
-    display: none;
-  }
-
-  .shell__brand-icon {
-    display: flex;
-  }
-
-  .shell__nav {
-    padding: 8px 6px;
-  }
-
-  .shell__nav-item {
-    justify-content: center;
-    padding: 0;
-  }
-
-  .shell__user,
-  .shell__prefs {
-    flex-direction: column;
-    gap: 6px;
-    padding: 8px 0;
-  }
-
-  .shell__lang {
-    flex-direction: column;
-  }
-
-  .shell__profile {
-    flex: 0 0 auto;
-    justify-content: center;
-    padding: 0;
-  }
-
-  .shell__brand-name,
-  .shell__nav-label,
-  .shell__shortcut,
-  .shell__profile-name {
-    display: none;
-  }
-
-  .shell__theme {
-    margin-left: 0;
-  }
-}
 
 /* Impresión («Descargar PDF»): la barra se oculta (styles.css) y el contenido
    ocupa todo el ancho; sin esto quedaba en la columna de la barra, porque la

@@ -251,7 +251,6 @@ const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
     .mw__occ:last-child { border-bottom: none; }
     .mw__occ--off .mw__when { text-decoration: line-through; color: var(--text-muted); }
     .mw__what { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-width: 0; }
-    @media (max-width: 640px) { .mw__occ { grid-template-columns: minmax(0, 1fr); } }
   `,
 })
 export class MaintenanceWindowsComponent implements OnInit {

@@ -320,7 +320,6 @@ const CONDITION_STYLE: Record<TeamCondition, { icon: string; tone: string }> = {
     .text-bad { color: var(--status-critical); }
     .text-warn { color: var(--status-warning); }
     @media (width <= 1100px) { .tm__grid { grid-template-columns: minmax(0, 1fr); } }
-    @media (width <= 700px) { .tm__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tm__two { grid-template-columns: 1fr; } }
   `,
 })
 export class TeamComponent implements OnInit {

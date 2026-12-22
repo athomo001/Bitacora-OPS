@@ -104,9 +104,6 @@ const KIND_TONE: Record<string, string> = {
     .nb__when { color: var(--text-muted); font-size: 12px; white-space: nowrap; }
     .nb__empty { display: flex; align-items: center; gap: 8px; margin: 0; padding: 18px 16px; color: var(--text-secondary); }
     .nb__foot { display: flex; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--border-subtle); }
-    @media (width <= 900px) {
-      .nb__drawer { left: 56px; max-width: calc(100vw - 56px); }
-    }
   `,
 })
 export class NotificationsBellComponent {

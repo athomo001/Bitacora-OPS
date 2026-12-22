@@ -107,7 +107,6 @@ type StepState = 'done' | 'skipped' | 'now' | 'late' | 'wait';
     .af__facts dd { margin: 0; min-width: 0; }
     .af__note { display: flex; align-items: center; gap: 6px; margin: 0 14px 10px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--status-carrier-bg); font-size: 12px; }
     .af__actions { display: flex; justify-content: flex-end; padding: 0 14px 12px; }
-    @media (max-width: 640px) { .af__facts { grid-template-columns: minmax(0, 1fr); } }
   `,
 })
 export class AgendaFlowsComponent implements OnInit {

@@ -428,15 +428,6 @@ mat-icon {
   cursor: pointer;
 }
 
-@media (width <= 900px) {
-  .gd { flex-direction: column; }
-
-  .gd__panel {
-    width: auto;
-    border-top: 1px solid var(--border-subtle);
-    border-left: none;
-  }
-}
 
 .gd__preview .mono {
   grid-column: 1 / -1;

@@ -216,7 +216,6 @@ const WARN_OPTIONS = [3, 2, 1, 0];
     .tf__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .tf__window { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px dashed var(--border-subtle); border-radius: var(--radius-md); }
     .tf__check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
-    @media (max-width: 720px) { .tf__grid--2 { grid-template-columns: minmax(0, 1fr); } }
   `,
 })
 export class AgendaTaskFormComponent implements OnInit {

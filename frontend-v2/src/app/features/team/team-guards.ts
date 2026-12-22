@@ -77,7 +77,6 @@ export interface GuardCandidate { id: string; username: string; fullName: string
     .tg__x { display: inline-flex; padding: 0; margin-left: 2px; border: none; background: none; color: inherit; cursor: pointer; }
     .tg__x mat-icon { width: 13px; height: 13px; font-size: 13px; }
     .tg__add { padding: 4px 6px; }
-    @media (width <= 700px) { .tg__row { grid-template-columns: minmax(0, 1fr); } }
   `,
 })
 export class TeamGuardsComponent implements OnInit {

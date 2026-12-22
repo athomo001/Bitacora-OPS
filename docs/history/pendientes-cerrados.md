@@ -270,3 +270,11 @@ Stack local en Docker con 200.001 entradas de prueba, hasta 100 usuarios a la ve
 | # | Qué | Decisión |
 | --- | --- | --- |
 | 11 / 22 | **Orquestador**: una barra para saltar entre los sistemas propios sin volver a iniciar sesión | ❌ No va (dueño, 2026-12-15). La ranura de barra superior de los complementos (10i) se queda: sirve para cualquier complemento |
+
+## Diseño solo de escritorio y archivos grandes (2026-12-22)
+
+| Id | Qué se hizo |
+|---|---|
+| U-10 | La app se usa en computador: se quitaron los 62 cortes de pantalla para celular y tablet (≤ 1000 px) en 52 archivos. Quedan 23 cortes, todos a 1100 px, para laptops chicas y zoom del navegador. Recorrido en Chrome a 1366 y 1100 px, 3 temas: sin desbordes, sin errores nuevos. |
+| Q-12 | Los CSS grandes viven en chunks que se cargan al entrar a cada pantalla (no pesan en la carga inicial). Avisos de `angular.json`: componente 6 → 14 kB (el mayor es el login con 6 skins, 12,2 kB) e inicial 500 → 520 kB (hoy 503 kB). Siguen avisando si crecen. |
+| Q-07 | Siete archivos de más de 1.000 líneas partidos por tema, sin cambiar lógica: `agenda`, `inventory`, `escalation`, `directory`, `management_goals`, `complements`, `glpi` (cada uno ≤ 600 líneas). Se verificó por nombre que no se perdió ninguna declaración; `build`, `vet`, `test` y las pruebas de integración del módulo pasan. |

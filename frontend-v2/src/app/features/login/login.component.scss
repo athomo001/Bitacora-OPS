@@ -610,15 +610,6 @@ $crt-glow-strong:0 0 8px rgba(0, 255, 153, 0.95),  0 0 20px rgba(0, 204, 119, 0.
 
 // ─── Responsive ──────────────────────────────────────────────────────────────
 
-@media (max-width: 600px) {
-  .crt-monitor { border-width: 8px; } // Bisel más delgado en móviles
-  .crt-screen { border-width: 2px; }
-  .crt-content { padding: 16px 12px; }
-  .login-panel, .recovery-panel, .mfa-panel { padding: 18px 14px; }
-  .panel-title { font-size: 20px; }
-  .crt-form { gap: 14px; }
-  .crt-input { font-size: 18px; }
-}
 
 // =============================================================================
 // SELECTOR FLOTANTE DE TEMAS DE LOGIN (AESTHETIC & PREMIUM GLASSMORPHISM)
@@ -730,18 +721,5 @@ $crt-glow-strong:0 0 8px rgba(0, 255, 153, 0.95),  0 0 20px rgba(0, 204, 119, 0.
 }
 
 // Comentario: Ajuste responsivo para moviles
-@media (max-width: 600px) {
-  .login-theme-selector-floating {
-    top: 15px;
-    right: 15px;
-
-    .selector-trigger {
-      padding: 8px 12px;
-      .theme-text {
-        display: none;
-      }
-    }
-  }
-}
 
 

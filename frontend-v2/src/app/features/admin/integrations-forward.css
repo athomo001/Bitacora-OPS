@@ -181,12 +181,3 @@ mat-icon {
   background: var(--status-warning-bg);
 }
 
-@media (width <= 900px) {
-  .fw {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .fw__figs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}

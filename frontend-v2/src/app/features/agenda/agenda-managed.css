@@ -143,16 +143,3 @@ button.am__mrow:not(:disabled):hover {
   vertical-align: -1px;
 }
 
-@media (width <= 900px) {
-  .am__kpis {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .am__mrow {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .am__hs {
-    display: none;
-  }
-}

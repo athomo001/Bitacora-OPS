@@ -124,8 +124,3 @@ mat-icon {
   min-width: 180px;
 }
 
-@media (width <= 720px) {
-  .ra__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}

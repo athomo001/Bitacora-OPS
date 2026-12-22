@@ -322,11 +322,6 @@ textarea.adm-input {
   align-items: start;
 }
 
-@media (width <= 1000px) {
-  .adm-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 /* Pestañas subrayadas dentro de una tarjeta (Gestión: Todas / Mis cuentas, Resumen / Línea de tiempo). */
 .adm-tabs {

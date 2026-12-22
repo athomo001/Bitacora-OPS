@@ -326,17 +326,6 @@ p.pt__card {
   font-size: 15px;
 }
 
-@media (width <= 480px) {
-  .pt__update {
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .pt__box {
-    width: 36px;
-    height: 42px;
-  }
-}
 
 .pt__images {
   display: flex;

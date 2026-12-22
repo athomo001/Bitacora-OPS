@@ -135,7 +135,6 @@ const MONTHS_BACK = 12;
     .up { color: var(--status-ok); }
     .down { color: var(--status-critical); }
     tfoot td { border-top: 2px solid var(--border-subtle); font-weight: 700; }
-    @media (width <= 700px) { .mo__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media print { .mo__print-only { display: inline; } }
   `,
 })

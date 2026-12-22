@@ -521,21 +521,3 @@
   background: currentcolor;
 }
 
-@media (width <= 720px) {
-  .pv .gd__area,
-  .pv .gd__row,
-  .pv .cl__row--grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pv .mp {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pv .tk__client-col,
-  .pv .tk__who-col,
-  .pv .tk__table td:nth-child(4),
-  .pv .tk__table td:nth-child(5) {
-    display: none;
-  }
-}

@@ -57,13 +57,3 @@
   padding: 14px 16px;
 }
 
-@media (width <= 960px) {
-  .ms-relay__grid {
-    grid-template-columns: 1fr;
-  }
-
-  .ms-relay__col + .ms-relay__col {
-    border-top: 1px solid var(--border-subtle);
-    border-left: none;
-  }
-}

@@ -117,7 +117,6 @@ export interface ExportDialogData {
     .ex__block { display: block; }
     .ex__send { display: flex; flex-direction: column; gap: 4px; }
     .ex__ic { width: 18px; height: 18px; margin-right: 6px; font-size: 18px; vertical-align: -3px; }
-    @media (width <= 700px) { .ex__kpis { grid-template-columns: minmax(0, 1fr); } }
   `,
 })
 export class ExportDialogComponent implements OnInit, OnDestroy {

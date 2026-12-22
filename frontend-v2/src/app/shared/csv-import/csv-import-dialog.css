@@ -168,16 +168,3 @@
   font-size: 12px;
 }
 
-@media (width <= 640px) {
-  .ci__row {
-    grid-template-columns: 36px minmax(0, 1fr) 90px;
-  }
-
-  .ci__row > :last-child {
-    grid-column: 2 / -1;
-  }
-
-  .ci__row--head > :last-child {
-    display: none;
-  }
-}

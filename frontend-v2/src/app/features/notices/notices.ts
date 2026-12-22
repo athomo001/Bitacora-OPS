@@ -176,11 +176,6 @@ const KINDS: { kind: Kind; key: MessageKey }[] = [
     .nc__foot { display: flex; justify-content: flex-end; gap: 8px; }
     .nc__rec { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border-subtle); font-size: 12.5px; }
     .nc__ok { width: 13px; height: 13px; font-size: 13px; color: var(--status-ok); }
-    @media (width <= 900px) {
-      .nc__grid, .nc__two { grid-template-columns: minmax(0, 1fr); }
-      .nc__row { grid-template-columns: minmax(0, 1fr) auto; }
-      .nc__prog { display: none; }
-    }
   `,
 })
 export class NoticesComponent implements OnInit {

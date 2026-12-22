@@ -155,8 +155,3 @@ mat-icon {
   font-size: 30px;
 }
 
-@media (width <= 700px) {
-  .comp__isolated {
-    display: none;
-  }
-}

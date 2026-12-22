@@ -107,9 +107,6 @@ import '../../core/i18n/packs/agenda';
     .aa__year { display: inline-flex; align-items: center; gap: 4px; }
     .aa__hol { display: grid; grid-template-columns: 130px minmax(0, 1fr) 28px; gap: 10px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--border-subtle); }
     .aa__add { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 10px; align-items: end; }
-    @media (max-width: 900px) {
-      .aa__grid, .aa__add { grid-template-columns: minmax(0, 1fr); }
-    }
   `,
 })
 export class AdminAgendaComponent implements OnInit {

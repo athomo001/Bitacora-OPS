@@ -148,22 +148,4 @@ mat-icon {
   }
 }
 
-@media (width <= 1000px) {
-  .ld__cols {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
-@media (width <= 640px) {
-  .ld__two {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ld__step {
-    grid-template-columns: 16px minmax(0, 1fr);
-  }
-
-  .ld__lines {
-    grid-column: 2;
-  }
-}

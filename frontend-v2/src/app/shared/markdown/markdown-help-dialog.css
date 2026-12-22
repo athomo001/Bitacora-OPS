@@ -184,8 +184,3 @@
   opacity: 0.45;
 }
 
-@media (width <= 760px) {
-  .mh__body {
-    grid-template-columns: 1fr;
-  }
-}

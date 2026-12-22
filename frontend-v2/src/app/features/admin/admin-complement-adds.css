@@ -143,13 +143,3 @@ mat-icon {
   max-width: 120px;
 }
 
-@media (width <= 720px) {
-  .ca__row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .ca__act {
-    grid-column: 1 / -1;
-    text-align: left;
-  }
-}

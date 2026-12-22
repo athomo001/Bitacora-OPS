@@ -433,12 +433,6 @@ $font-mono: 'Courier New', 'Lucida Console', monospace;
   }
 }
 
-@media (max-width: 520px) {
-  .theme-cyber .cy-card {
-    margin: 12px;
-    padding: 22px 18px 18px;
-  }
-}
 
 @keyframes cy-card-in {
   from {

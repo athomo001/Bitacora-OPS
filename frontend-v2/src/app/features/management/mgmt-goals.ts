@@ -129,12 +129,6 @@ type Row = { key: string; goal?: Goal; person?: PersonGroup };
     .mgo__rule label { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 12px; }
     .mgo__row--in { padding-left: 54px; background: var(--bg-app); }
     .mgo__off { color: var(--text-muted); text-decoration: line-through; }
-    @media (width <= 900px) {
-      .mgo { grid-template-columns: minmax(0, 1fr); }
-      .mgo__row { grid-template-columns: minmax(0, 1fr) auto; }
-      .mgo__prog { display: none; }
-      .mgo__row--in, .mgo__rule { padding-left: 14px; }
-    }
   `,
 })
 export class MgmtGoalsComponent {

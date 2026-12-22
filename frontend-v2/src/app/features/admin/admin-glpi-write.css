@@ -66,8 +66,3 @@ mat-icon {
   padding: 2px 8px;
 }
 
-@media (width <= 900px) {
-  .gw__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}

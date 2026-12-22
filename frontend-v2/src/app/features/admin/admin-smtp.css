@@ -225,11 +225,6 @@ mat-icon {
   overflow-wrap: anywhere;
 }
 
-@media (width <= 1000px) {
-  .sm__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 /* Resultado de "Enviar todas las muestras". */
 .sm__samples {

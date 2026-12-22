@@ -316,12 +316,3 @@
   color: var(--status-ok);
 }
 
-@media (width <= 760px) {
-  .sr__body {
-    grid-template-columns: 1fr;
-  }
-
-  .sr__form {
-    border-right: none;
-  }
-}

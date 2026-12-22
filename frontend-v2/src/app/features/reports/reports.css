@@ -418,35 +418,6 @@ mat-icon {
   gap: 8px;
 }
 
-@media (width <= 960px) {
-  :host {
-    height: auto;
-  }
-
-  /* En pantallas angostas va una debajo de la otra (sin divisor). */
-  .rp__split {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .rp__splitter {
-    display: none;
-  }
-
-  .rp__form,
-  .rp__history {
-    border-right: none;
-    padding: 14px 16px;
-  }
-
-  .rp__grid3 {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .rp__picker {
-    margin-left: 0;
-  }
-}
 
 .rp__suggest {
   position: relative;

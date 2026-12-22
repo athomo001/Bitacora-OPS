@@ -281,10 +281,5 @@ mat-icon {
   text-decoration: none;
 }
 
-@media (width <= 900px) {
-  :host { height: auto; }
-
-  .mp__grid { grid-template-columns: minmax(0, 1fr); }
-}
 
 .mp__asset-link:hover .mp__ticket-title { text-decoration: underline; }

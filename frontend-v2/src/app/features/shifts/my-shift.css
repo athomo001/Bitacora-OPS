@@ -404,11 +404,6 @@ mat-icon {
   outline-offset: 1px;
 }
 
-@media (width <= 960px) {
-  .ms-main {
-    grid-template-columns: 1fr;
-  }
-}
 
 .ms-report-bar {
   display: flex;

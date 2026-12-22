@@ -50,13 +50,6 @@ $font-mono: 'Courier New', 'Lucida Console', monospace;
       flex: 0 0 50%;
     }
 
-    @media (max-width: 968px) {
-      flex: 1 1 100%;
-      padding: 30px 24px;
-      border-right: none;
-      box-shadow: none;
-      background: #000000;
-    }
   }
 
   .login-left-content {
@@ -73,10 +66,6 @@ $font-mono: 'Courier New', 'Lucida Console', monospace;
     display: flex;
     justify-content: flex-start;
 
-    @media (max-width: 968px) {
-      justify-content: center;
-      margin-bottom: 24px;
-    }
 
     .login-logo-placeholder {
       width: 48px;
@@ -102,10 +91,6 @@ $font-mono: 'Courier New', 'Lucida Console', monospace;
     text-transform: uppercase;
     text-shadow: 0 0 10px rgba(252, 238, 10, 0.35);
 
-    @media (max-width: 968px) {
-      font-size: 1.85rem;
-      text-align: center;
-    }
   }
 
   .login-subtitle {
@@ -114,10 +99,6 @@ $font-mono: 'Courier New', 'Lucida Console', monospace;
     margin: 0 0 28px;
     line-height: 1.4;
 
-    @media (max-width: 968px) {
-      text-align: center;
-      margin-bottom: 24px;
-    }
   }
 
   /* Formulario reactivo modernizado */
@@ -479,9 +460,6 @@ $font-mono: 'Courier New', 'Lucida Console', monospace;
     position: relative;
     overflow: hidden;
 
-    @media (max-width: 968px) {
-      display: none; /* Se oculta completamente en móviles para optimizar espacio */
-    }
   }
 
   .login-right-bg {
@@ -523,7 +501,7 @@ $font-mono: 'Courier New', 'Lucida Console', monospace;
     padding: 80px 100px;
     max-width: 750px;
 
-    @media (max-width: 1200px) {
+    @media (max-width: 1100px) {
       padding: 60px;
     }
   }

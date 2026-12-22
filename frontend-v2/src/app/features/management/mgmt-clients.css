@@ -472,26 +472,3 @@ button.mc__row:hover {
   height: 8px;
 }
 
-@media (width <= 900px) {
-  .mc,
-  .mc__status,
-  .mc__rncols {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .mc__tr--t {
-    grid-template-columns: minmax(0, 1fr) auto 28px;
-  }
-
-  .mc__tr--t .mc__area,
-  .mc__tr--t b,
-  .mc__tr--a .mc__area,
-  .mc__tr--g .mc__gbar {
-    display: none;
-  }
-
-  .mc__tr--a,
-  .mc__tr--g {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-}
