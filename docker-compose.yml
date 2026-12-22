@@ -84,9 +84,11 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
     # CADDY_BIND_ADDR: 127.0.0.1 en local; 0.0.0.0 en QA (el Jenkinsfile lo
     # pone en el .env) para que la app se alcance desde la red.
+    # APP_PORT y COMPLEMENTS_PORT: los puertos del servidor; deben ser los de
+    # PUBLIC_BASE_URL y COMPLEMENTS_PUBLIC_URL.
     ports:
-      - "${CADDY_BIND_ADDR:-127.0.0.1}:8081:80"
-      - "${CADDY_BIND_ADDR:-127.0.0.1}:8082:8082"
+      - "${CADDY_BIND_ADDR:-127.0.0.1}:${APP_PORT:-8081}:80"
+      - "${CADDY_BIND_ADDR:-127.0.0.1}:${COMPLEMENTS_PORT:-8082}:8082"
     networks:
       - bitacora-ops-net
 
