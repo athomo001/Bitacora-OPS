@@ -256,12 +256,9 @@ func TestPermisosPorArea_Inventario(t *testing.T) {
 	}
 }
 
-// Directorio: no restringe por área a propósito. Contactos y canales los ve
+// Directorio (sin prueba: no hay nada que afirmar entre áreas): no restringe por área a propósito. Contactos y canales los ve
 // cualquier usuario con el módulo, y borrar exige admin o la capacidad
 // directory:delete (directory_write.go, Delete), no pertenecer a un área.
-func TestPermisosPorArea_Directorio(t *testing.T) {
-	t.Skip("el Directorio no tiene ámbito por área (ni contactos ni canales): se gobierna por capacidad, no hay nada que afirmar entre áreas")
-}
 
 // Guardias: ver la línea de tiempo es abierto; cambiar una guardia (turnos,
 // ajustes, integrantes) solo lo hace la jefatura del área dueña o un admin.

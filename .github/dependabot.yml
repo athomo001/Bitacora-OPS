@@ -8,6 +8,10 @@ updates:
     directory: /frontend-v2
     schedule: { interval: weekly }
     groups: { frontend: { patterns: ["*"] } }
+    # Angular 22.3 exige TypeScript <6.1 y con la 7 no compila: se retoma cuando Angular lo soporte.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /backend-go
     schedule: { interval: weekly }
