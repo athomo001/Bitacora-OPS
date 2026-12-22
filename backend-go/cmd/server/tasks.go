@@ -13,6 +13,19 @@ import (
 
 // startTasks arranca lo que corre solo, cada cierto tiempo.
 func (a *app) startTasks(ctx context.Context) {
+	// Una tarea que empieza a fallar avisa en la campana a los admins (el mismo error repetido, no).
+	scheduler.OnFailure(func(name, message string) {
+		go func() {
+			nctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+			defer cancel()
+			admins, err := a.queries.ListAdminUserIDs(nctx)
+			if err != nil || len(admins) == 0 {
+				return
+			}
+			a.notifier.Send(nctx, admins, handler.NotifMsg{Kind: handler.NotifTaskFailed, Title: "Falló una tarea automática: " + name,
+				Body: message, Link: "/admin?section=tasks", GroupKey: "task." + name})
+		}()
+	})
 	go scheduler.Run(ctx, a.logger, "reportDispatcher.DispatchPending", time.Minute, a.dispatchReports(false))
 	// Recordatorios de turno: revisa cada minuto cuáles tocan (un envío por bloque u hora).
 	go scheduler.Run(ctx, a.logger, "shiftRemindersHandler.DispatchDue", time.Minute, a.shiftRemindersHandler.DispatchDue)

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/athomo001/Bitacora-OPS/backend-go/internal/handler"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/middleware"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/ratelimit"
 )
@@ -51,6 +52,7 @@ func (a *app) systemRoutes(mux *http.ServeMux) {
 	// Cuánto se guardan la Auditoría, las entradas y los tickets.
 	mux.Handle("GET /api/config/retention", a.admin(a.retentionHandler.Get))
 	mux.Handle("PUT /api/config/retention", a.admin(a.retentionHandler.Update))
+	mux.Handle("GET /api/config/tasks", a.admin(handler.TasksStatus))
 
 	// Setup modular post-bootstrap y gobernanza de features (Fase 5)
 	mux.Handle("PATCH /api/config/modules", a.admin(a.configHandler.PatchModules))

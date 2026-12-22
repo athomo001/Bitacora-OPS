@@ -17,8 +17,13 @@ func Run(ctx context.Context, logger *slog.Logger, name string, interval time.Du
 		interval = time.Minute
 	}
 	last := "" // el mismo error repetido se anota una vez, no en cada corrida
+	register(name, interval)
 	run := func() {
+		started := time.Now()
 		err := safely(ctx, logger, name, tick)
+		if ctx.Err() == nil && !errors.Is(err, ErrBusy) {
+			record(name, started, time.Since(started), err, err != nil && err.Error() != last)
+		}
 		switch {
 		case ctx.Err() != nil, errors.Is(err, ErrBusy):
 		case err == nil:

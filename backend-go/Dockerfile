@@ -5,9 +5,10 @@
 # porque este Dockerfile necesita copiar frontend-v2/, que vive fuera de
 # backend-go/ — Docker no permite `COPY ../algo` con un contexto más chico.
 
-FROM node:24.22.1-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS frontend-build
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS frontend-build
 WORKDIR /src/frontend-v2
-RUN corepack enable
+# Node 26 ya no trae corepack: pnpm se instala con la versión exacta de `packageManager`.
+RUN npm install -g pnpm@12.4.2
 COPY frontend-v2/package.json frontend-v2/pnpm-lock.yaml frontend-v2/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend-v2/ ./
@@ -16,7 +17,7 @@ COPY frontend-v2/ ./
 COPY seed/ /src/seed/
 RUN pnpm run build
 
-FROM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS build
+FROM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS build
 WORKDIR /src
 COPY backend-go/go.mod backend-go/go.sum ./
 RUN go mod download
@@ -31,7 +32,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/bitacor
 # Carpeta de copias con dueño nonroot: el volumen nuevo hereda ese permiso.
 RUN mkdir -p /out/backups
 
-FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=build /out/bitacora-app /bitacora-app
 COPY --from=build --chown=65532:65532 /out/backups /backups
 USER nonroot:nonroot

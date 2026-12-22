@@ -360,10 +360,11 @@ func (q *Queries) ImportEntry(ctx context.Context, arg ImportEntryParams) error 
 }
 
 const listEntries = `-- name: ListEntries :many
-SELECT e.id, e.user_id, e.entry_type, e.scope, e.content, e.tags, e.service_id, e.asset_id, e.work_shift_id, e.glpi_ticket_id, e.glpi_linked_at, e.ticket_id, e.image_url, e.image_hash, e.image_size_bytes, e.created_at, e.updated_at, e.owner_complement_id, e.owner_complement_name, e.api_key_id, e.api_key_name, e.follow_up_open, e.follow_up_closed_at, e.follow_up_closed_by, e.follow_up_close_note, u.username AS author_username,
-  (SELECT count(*) FROM entry_comments c WHERE c.entry_id = e.id)::int AS follow_up_count,
-  (SELECT max(c.created_at) FROM entry_comments c WHERE c.entry_id = e.id)::timestamptz AS last_follow_up_at
-FROM entries e JOIN users u ON u.id = e.user_id
+SELECT p.id, p.user_id, p.entry_type, p.scope, p.content, p.tags, p.service_id, p.asset_id, p.work_shift_id, p.glpi_ticket_id, p.glpi_linked_at, p.ticket_id, p.image_url, p.image_hash, p.image_size_bytes, p.created_at, p.updated_at, p.owner_complement_id, p.owner_complement_name, p.api_key_id, p.api_key_name, p.follow_up_open, p.follow_up_closed_at, p.follow_up_closed_by, p.follow_up_close_note, u.username AS author_username,
+  (SELECT count(*) FROM entry_comments c WHERE c.entry_id = p.id)::int AS follow_up_count,
+  (SELECT max(c.created_at) FROM entry_comments c WHERE c.entry_id = p.id)::timestamptz AS last_follow_up_at
+FROM (
+  SELECT e.id, e.user_id, e.entry_type, e.scope, e.content, e.tags, e.service_id, e.asset_id, e.work_shift_id, e.glpi_ticket_id, e.glpi_linked_at, e.ticket_id, e.image_url, e.image_hash, e.image_size_bytes, e.created_at, e.updated_at, e.owner_complement_id, e.owner_complement_name, e.api_key_id, e.api_key_name, e.follow_up_open, e.follow_up_closed_at, e.follow_up_closed_by, e.follow_up_close_note FROM entries e
 WHERE ($1::entry_scope IS NULL OR e.scope = $1)
   AND ($2::entry_type IS NULL OR e.entry_type = $2)
   AND ($3::text IS NULL OR $3 = ANY(e.tags))
@@ -381,6 +382,9 @@ WHERE ($1::entry_scope IS NULL OR e.scope = $1)
 ORDER BY CASE WHEN $7::boolean THEN COALESCE((SELECT max(c.created_at) FROM entry_comments c WHERE c.entry_id = e.id), e.created_at) END DESC NULLS LAST,
   e.created_at DESC
 LIMIT $11 OFFSET $10
+) p JOIN users u ON u.id = p.user_id
+ORDER BY CASE WHEN $7::boolean THEN COALESCE((SELECT max(c.created_at) FROM entry_comments c WHERE c.entry_id = p.id), p.created_at) END DESC NULLS LAST,
+  p.created_at DESC
 `
 
 type ListEntriesParams struct {
@@ -428,6 +432,7 @@ type ListEntriesRow struct {
 	LastFollowUpAt      pgtype.Timestamptz `json:"last_follow_up_at"`
 }
 
+// Conteo y último seguimiento se calculan solo para la página ya cortada (antes, para todas las filas saltadas: 0,6 s en la página 2000 de 200 mil).
 // Texto: dos búsquedas con índice unidas con UNION; un OR con EXISTS obligaba a recorrer todas las entradas (2,5 s con 200 mil).
 // Filtros (todos opcionales): ámbito, tipo, etiqueta, fechas, texto (también
 // en los seguimientos), autor, cliente y «En seguimiento». El cliente sale del

@@ -22,16 +22,18 @@ LEFT JOIN users fu ON fu.id = e.follow_up_closed_by
 WHERE e.id = $1;
 
 -- name: ListEntries :many
+-- Conteo y último seguimiento solo para la página ya cortada (antes: para todas las filas saltadas, 0,6 s en la página 2000 de 200 mil).
 -- Texto: dos búsquedas con índice unidas con UNION; un OR con EXISTS obligaba a recorrer todas las entradas (2,5 s con 200 mil).
 -- Filtros (todos opcionales): ámbito, tipo, etiqueta, fechas, texto (también
 -- en los seguimientos), autor, cliente y «En seguimiento». El cliente sale del
 -- servicio o del activo de la entrada, o de la etiqueta cliente:X que dejó el
 -- ETL cuando el cliente tenía varios servicios. Con «En seguimiento», primero
 -- lo que tuvo un seguimiento más reciente.
-SELECT e.*, u.username AS author_username,
-  (SELECT count(*) FROM entry_comments c WHERE c.entry_id = e.id)::int AS follow_up_count,
-  (SELECT max(c.created_at) FROM entry_comments c WHERE c.entry_id = e.id)::timestamptz AS last_follow_up_at
-FROM entries e JOIN users u ON u.id = e.user_id
+SELECT p.*, u.username AS author_username,
+  (SELECT count(*) FROM entry_comments c WHERE c.entry_id = p.id)::int AS follow_up_count,
+  (SELECT max(c.created_at) FROM entry_comments c WHERE c.entry_id = p.id)::timestamptz AS last_follow_up_at
+FROM (
+  SELECT e.* FROM entries e
 WHERE (sqlc.narg('scope')::entry_scope IS NULL OR e.scope = sqlc.narg('scope'))
   AND (sqlc.narg('entry_type')::entry_type IS NULL OR e.entry_type = sqlc.narg('entry_type'))
   AND (sqlc.narg('tag')::text IS NULL OR sqlc.narg('tag') = ANY(e.tags))
@@ -48,7 +50,10 @@ WHERE (sqlc.narg('scope')::entry_scope IS NULL OR e.scope = sqlc.narg('scope'))
        OR EXISTS (SELECT 1 FROM organizations o, unnest(e.tags) t WHERE o.id = sqlc.narg('client_id') AND lower(t) = lower('cliente:' || o.name)))
 ORDER BY CASE WHEN sqlc.narg('follow_up_open')::boolean THEN COALESCE((SELECT max(c.created_at) FROM entry_comments c WHERE c.entry_id = e.id), e.created_at) END DESC NULLS LAST,
   e.created_at DESC
-LIMIT sqlc.arg('page_size') OFFSET sqlc.arg('page_offset');
+LIMIT sqlc.arg('page_size') OFFSET sqlc.arg('page_offset')
+) p JOIN users u ON u.id = p.user_id
+ORDER BY CASE WHEN sqlc.narg('follow_up_open')::boolean THEN COALESCE((SELECT max(c.created_at) FROM entry_comments c WHERE c.entry_id = p.id), p.created_at) END DESC NULLS LAST,
+  p.created_at DESC;
 
 -- name: CountEntries :one
 SELECT count(*) FROM entries e

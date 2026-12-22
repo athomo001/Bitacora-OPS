@@ -19,6 +19,7 @@ import { AdminEscalationComponent } from './admin-escalation';
 import { AdminSmtpComponent } from './admin-smtp';
 import { AdminShiftsComponent } from './admin-shifts';
 import { AdminBackupsComponent } from './admin-backups';
+import { AdminTasksComponent } from './admin-tasks';
 import { AdminAuditComponent } from './admin-audit';
 import { AdminAccessComponent } from './admin-access';
 import { AdminReportsComponent } from './admin-reports';
@@ -42,7 +43,7 @@ import '../../core/i18n/packs/raci';
 export type AdminSection =
   | 'access' | 'areas' | 'shifts' | 'checklist' | 'escalation' | 'raci' | 'tickets' | 'clientAlerts' | 'smtp' | 'reports'
   | 'agenda' | 'notifications' | 'organizations' | 'territory' | 'inventory' | 'teams'
-  | 'modules' | 'brand' | 'features' | 'glpi' | 'ldap' | 'integrations' | 'publicLinks' | 'backups' | 'audit' | 'complements' | 'tags'
+  | 'modules' | 'brand' | 'features' | 'glpi' | 'ldap' | 'integrations' | 'publicLinks' | 'backups' | 'tasks' | 'audit' | 'complements' | 'tags'
   // Página de un complemento «de la casa» (10i): «c:slug|page:id».
   | `c:${string}`;
 
@@ -106,6 +107,7 @@ const NAV: readonly { labelKey: MessageKey; items: readonly NavItem[] }[] = [
       { id: 'integrations', icon: 'cable', labelKey: 'admin.nav.integrations' },
       { id: 'publicLinks', icon: 'link', labelKey: 'admin.nav.publicLinks' },
       { id: 'backups', icon: 'backup', labelKey: 'admin.nav.backups' },
+      { id: 'tasks', icon: 'update', labelKey: 'admin.nav.tasks' },
       { id: 'audit', icon: 'policy', labelKey: 'admin.nav.audit' },
       { id: 'complements', icon: 'extension', labelKey: 'admin.nav.complements', requiresFeature: 'complements' },
     ],
@@ -139,7 +141,7 @@ function normalize(text: string): string {
   standalone: true,
   imports: [
     MatIconModule, AdminModulesComponent, AdminBrandComponent, AdminFeaturesComponent, AdminTerritoryComponent, AdminInventoryComponent, AdminOrganizationsComponent, AdminTeamsComponent,
-    AdminEscalationComponent, AdminShiftsComponent, AdminSmtpComponent, AdminReportsComponent, AdminBackupsComponent, AdminAuditComponent,
+    AdminEscalationComponent, AdminShiftsComponent, AdminSmtpComponent, AdminReportsComponent, AdminBackupsComponent, AdminTasksComponent, AdminAuditComponent,
     AdminAccessComponent, AdminChecklistComponent, AdminComplementsComponent, AdminClientAlertsComponent, AdminTicketsComponent, AdminAreasComponent, AdminAgendaComponent, AdminNotificationsComponent, AdminGlpiComponent, AdminLdapComponent,
     AdminEntryTagsComponent, AdminRaciComponent, AdminIntegrationsComponent, AdminPublicLinksComponent, ComplementFrameComponent,
   ],
@@ -200,6 +202,7 @@ function normalize(text: string): string {
           @case ('integrations') { <app-admin-integrations /> }
           @case ('publicLinks') { <app-admin-public-links /> }
           @case ('backups') { <app-admin-backups (goToFeatures)="go('features')" /> }
+          @case ('tasks') { <app-admin-tasks /> }
           @case ('audit') { <app-admin-audit /> }
           @case ('complements') { <app-admin-complements /> }
           @case ('tags') { <app-admin-entry-tags /> }

@@ -35,6 +35,23 @@ body {
  */
 .cdk-overlay-dark-backdrop {
   background: rgb(0 0 0 / 45%);
+
+  /* Desenfoque leve: el diálogo se despega de la pantalla de atrás. */
+  backdrop-filter: blur(3px);
+}
+
+/* Fundido cruzado entre pantallas (withViewTransitions): breve, sin desplazar nada. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 140ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
 }
 
 /*

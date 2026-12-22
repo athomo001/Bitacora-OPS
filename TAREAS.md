@@ -54,7 +54,6 @@ Lo hecho, lo que está en revisión y lo que falta hasta el corte. Marca con `[x
 - [ ] Ventana de rollback de 14 días — Equipo SOC
 
 ### Al final, con todo lo demás listo
-- [ ] Pantalla «Tareas automáticas» en Administración: cómo salió la última vez cada tarea (respaldos, correos, GLPI, recordatorios) y aviso en la campana si una falla. Diseño hecho, falta la aprobación del dueño — Dueño + Desarrollo
 - [ ] Informe gerencial mensual, semestral o anual: se configura y se genera cuando se pide, con lo más importante del período y las métricas de uso de los analistas, para que la gerencia lo exponga a la dirección. En PDF, de un departamento completo o de las áreas que se elijan; lo generan CSM, jefaturas, admin y super admin, y los N2 y N3 solo para las áreas operativas. Primero el diseño, con aprobación del dueño — Dueño + Desarrollo
 
 ### Deuda menor

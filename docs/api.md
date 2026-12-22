@@ -271,6 +271,7 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `PUT` | `/api/config/password-policy` | Admin |
 | `GET` | `/api/config/retention` | Admin — años que se guardan los datos: `{auditYears, entriesYears, ticketsYears}`; `null` = sin límite |
 | `PUT` | `/api/config/retention` | Admin — Auditoría de 1 a 20; entradas y tickets de 3 a 20; `null` = sin límite. Lo que pasa el plazo se borra una vez al día |
+| `GET` | `/api/config/tasks` | Admin — estado de cada tarea automática: `[{name, intervalSeconds, runs, failures, lastRunAt, lastOkAt, lastDurationMs, lastError}]`. Vive en memoria: tras un reinicio se rellena en unos minutos |
 | `PATCH` | `/api/config/modules` | Admin |
 | `GET` | `/api/config/territorial-labels` | Sesión |
 | `PATCH` | `/api/config/territorial-labels` | Admin |

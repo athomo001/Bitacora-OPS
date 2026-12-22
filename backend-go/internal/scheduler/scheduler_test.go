@@ -65,3 +65,35 @@ func TestRunLogsErrorsOnceAndSurvivesPanic(t *testing.T) {
 		}
 	}
 }
+
+func TestStatus_GuardaElUltimoResultadoYAvisaSoloErroresNuevos(t *testing.T) {
+	var avisos []string
+	OnFailure(func(name, msg string) { avisos = append(avisos, name+": "+msg) })
+	defer OnFailure(nil)
+
+	name := "prueba.estado"
+	register(name, time.Minute)
+	ahora := time.Now()
+	record(name, ahora, 5*time.Millisecond, nil, false)
+	record(name, ahora, 5*time.Millisecond, errors.New("se cayó"), true)
+	record(name, ahora, 5*time.Millisecond, errors.New("se cayó"), false) // el mismo error: sin aviso nuevo
+
+	var got Status
+	for _, s := range Snapshot() {
+		if s.Name == name {
+			got = s
+		}
+	}
+	if got.Runs != 3 || got.Failures != 2 || got.LastError != "se cayó" || got.LastOKAt == nil || got.IntervalSeconds != 60 {
+		t.Fatalf("estado inesperado: %+v", got)
+	}
+	if len(avisos) != 1 || avisos[0] != "prueba.estado: se cayó" {
+		t.Fatalf("debía avisar una sola vez: %v", avisos)
+	}
+	record(name, ahora, time.Millisecond, nil, false)
+	for _, s := range Snapshot() {
+		if s.Name == name && s.LastError != "" {
+			t.Fatalf("al salir bien debe quedar sin error: %+v", s)
+		}
+	}
+}

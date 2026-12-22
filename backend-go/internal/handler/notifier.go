@@ -37,6 +37,7 @@ const (
 	NotifWindow         = "window"
 	NotifNotice         = "notice"
 	NotifLdapUser       = "ldap.user"
+	NotifTaskFailed     = "task.failed"
 )
 
 // notifKind: valores por defecto de cada tipo. Email: si el tipo puede salir
@@ -70,6 +71,8 @@ var notifKinds = []notifKind{
 	// Cuentas del dominio (spec/20): alguien por ubicar (a la jefatura de su departamento o, si no
 	// tiene, a los admins), una cuenta sin regla o una sincronización que se detuvo (a los admins).
 	{NotifLdapUser, true, false, false, true},
+	// Una tarea automática empezó a fallar (solo admin; pantalla «Tareas automáticas»).
+	{NotifTaskFailed, true, false, false, true},
 	{NotifWindow, false, false, false, true},
 	// El aviso con acuse se muestra como ventana: no tiene emergente ni correo propio.
 	{NotifNotice, false, false, false, false},

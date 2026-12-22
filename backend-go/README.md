@@ -54,4 +54,4 @@ Variables de entorno: [configuracion.md](../docs/configuracion.md). Rutas: [api.
 
 1. compila Angular,
 2. compila Go con el frontend embebido (`CGO_ENABLED=0`, binario estático),
-3. lo copia a `gcr.io/distroless/static-debian12:nonroot`, sin shell y con usuario sin privilegios.
+3. lo copia a `gcr.io/distroless/static-debian13:nonroot`, sin shell y con usuario sin privilegios.
