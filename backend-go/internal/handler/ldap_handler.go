@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -98,6 +99,8 @@ type ldapConfigDTO struct {
 	LocalAdmins     int64  `json:"localAdmins"`
 	RequireRule     bool   `json:"requireRule"`
 	SyncEnabled     bool   `json:"syncEnabled"`
+	// PasswordHelpURL: la página de la organización para la contraseña del dominio.
+	PasswordHelpURL string `json:"passwordHelpUrl"`
 	// Defaults: lo que usa cada tipo de directorio en los campos vacíos.
 	Defaults map[string]ldapauth.Defaults `json:"defaults"`
 	// LastTest: la prueba con que se guardó.
@@ -128,7 +131,7 @@ func (h *LdapHandler) GetConfig(w http.ResponseWriter, r *http.Request) {
 		HasBindPassword: c.BindPasswordEncrypted.Valid && c.BindPasswordEncrypted.String != "", BaseDN: c.BaseDn, GroupBaseDN: c.GroupBaseDn,
 		UserFilter: c.UserFilter, UsernameAttr: c.UsernameAttr, NameAttr: c.NameAttr, EmailAttr: c.EmailAttr, IDAttr: c.IDAttr,
 		GroupDN: c.GroupDn, TimeoutSeconds: c.TimeoutSeconds, LocalAdmins: locals, RequireRule: c.RequireRule, SyncEnabled: c.SyncEnabled,
-		Defaults: ldapauth.FlavorDefaults, Enabled: featureEnabled(ctx, h.Queries, ldapFeature)}
+		PasswordHelpURL: c.PasswordHelpUrl, Defaults: ldapauth.FlavorDefaults, Enabled: featureEnabled(ctx, h.Queries, ldapFeature)}
 	if c.LastTestAt.Valid {
 		t := ldapTestDTO{}
 		_ = json.Unmarshal(c.LastTest, &t)
@@ -148,21 +151,22 @@ func (h *LdapHandler) GetConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 type ldapConfigRequest struct {
-	Flavor         string `json:"flavor"`
-	URL            string `json:"url"`
-	VerifyTLS      bool   `json:"verifyTls"`
-	CAPEM          string `json:"caPem"`
-	BindDN         string `json:"bindDn"`
-	BindPassword   string `json:"bindPassword"`
-	BaseDN         string `json:"baseDn"`
-	GroupBaseDN    string `json:"groupBaseDn"`
-	UserFilter     string `json:"userFilter"`
-	UsernameAttr   string `json:"usernameAttr"`
-	NameAttr       string `json:"nameAttr"`
-	EmailAttr      string `json:"emailAttr"`
-	IDAttr         string `json:"idAttr"`
-	GroupDN        string `json:"groupDn"`
-	TimeoutSeconds int32  `json:"timeoutSeconds"`
+	Flavor          string `json:"flavor"`
+	URL             string `json:"url"`
+	VerifyTLS       bool   `json:"verifyTls"`
+	CAPEM           string `json:"caPem"`
+	BindDN          string `json:"bindDn"`
+	BindPassword    string `json:"bindPassword"`
+	BaseDN          string `json:"baseDn"`
+	GroupBaseDN     string `json:"groupBaseDn"`
+	UserFilter      string `json:"userFilter"`
+	UsernameAttr    string `json:"usernameAttr"`
+	NameAttr        string `json:"nameAttr"`
+	EmailAttr       string `json:"emailAttr"`
+	IDAttr          string `json:"idAttr"`
+	GroupDN         string `json:"groupDn"`
+	TimeoutSeconds  int32  `json:"timeoutSeconds"`
+	PasswordHelpURL string `json:"passwordHelpUrl"`
 	// Force: guardar aunque la prueba falle («Guardar igual», como en Kudawiki).
 	Force bool `json:"force"`
 }
@@ -193,10 +197,19 @@ func (h *LdapHandler) draft(w http.ResponseWriter, r *http.Request) (cur db.Ldap
 		return
 	}
 	trim := strings.TrimSpace
+	help := trim(req.PasswordHelpURL)
+	if help != "" {
+		// Se muestra como enlace en el login: solo https y sin credenciales.
+		u, err := url.Parse(help)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || len(help) > 500 {
+			bad("invalid-payload", "la página para la contraseña debe ser una URL https, sin usuario ni contraseña")
+			return
+		}
+	}
 	next = db.UpdateLdapConfigParams{Flavor: req.Flavor, Url: strings.Join(strings.Fields(req.URL), "\n"), VerifyTls: req.VerifyTLS, CaPem: trim(req.CAPEM),
 		BindDn: trim(req.BindDN), BindPasswordEncrypted: cur.BindPasswordEncrypted, BaseDn: trim(req.BaseDN), GroupBaseDn: trim(req.GroupBaseDN),
 		UserFilter: trim(req.UserFilter), UsernameAttr: trim(req.UsernameAttr), NameAttr: trim(req.NameAttr), EmailAttr: trim(req.EmailAttr),
-		IDAttr: trim(req.IDAttr), GroupDn: trim(req.GroupDN), TimeoutSeconds: req.TimeoutSeconds}
+		IDAttr: trim(req.IDAttr), GroupDn: trim(req.GroupDN), TimeoutSeconds: req.TimeoutSeconds, PasswordHelpUrl: help}
 	cfg := ldapConfigOf(db.LdapConfig{Flavor: next.Flavor, Url: next.Url, VerifyTls: next.VerifyTls, CaPem: next.CaPem, BindDn: next.BindDn, BaseDn: next.BaseDn,
 		GroupBaseDn: next.GroupBaseDn, UserFilter: next.UserFilter, UsernameAttr: next.UsernameAttr, NameAttr: next.NameAttr, EmailAttr: next.EmailAttr,
 		IDAttr: next.IDAttr, GroupDn: next.GroupDn, TimeoutSeconds: next.TimeoutSeconds})

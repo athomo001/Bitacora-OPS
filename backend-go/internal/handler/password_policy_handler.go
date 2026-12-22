@@ -49,12 +49,13 @@ type PasswordPolicyHandler struct {
 // Get es público: lo leen el perfil, el cambio obligatorio y el reseteo por
 // correo (este último sin sesión) para avisar el mínimo antes de enviar.
 // domainAccounts: con LDAP encendido el login avisa que esas cuentas no se
-// recuperan por correo (spec/20).
+// recuperan por correo (spec/20); passwordHelpUrl, adónde ir a recuperarla.
 func (h *PasswordPolicyHandler) Get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	writeData(w, http.StatusOK, map[string]any{
-		"minLength":      passwordMinLength(ctx, h.Queries),
-		"domainAccounts": featureEnabled(ctx, h.Queries, ldapFeature),
+		"minLength":       passwordMinLength(ctx, h.Queries),
+		"domainAccounts":  featureEnabled(ctx, h.Queries, ldapFeature),
+		"passwordHelpUrl": ldapPasswordHelpURL(ctx, h.Queries),
 	})
 }
 

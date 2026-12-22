@@ -70,6 +70,8 @@ export interface LdapConnection extends LdapDefaults {
   groupBaseDn: string;
   groupDn: string;
   timeoutSeconds: number;
+  /** Página de la organización para recuperar la contraseña del dominio (https); vacía, ninguna. */
+  passwordHelpUrl: string;
 }
 
 /** GET /api/ldap/config: la contraseña de servicio nunca vuelve (hasBindPassword). */

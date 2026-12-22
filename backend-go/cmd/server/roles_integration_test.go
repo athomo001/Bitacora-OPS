@@ -31,7 +31,7 @@ const testSigningKey = "clave-solo-para-esta-prueba-0123456789"
 var anonymousRoutes = map[string]bool{
 	"GET /api/health/live": true, "GET /api/health/ready": true,
 	"GET /api/setup/status": true, "POST /api/setup/bootstrap": true, // el asistente corre una sola vez
-	"GET /api/branding": true, "GET /api/branding/logo": true, "GET /api/branding/favicon": true, "GET /api/branding/font": true,
+	"GET /api/branding": true, "GET /api/branding/logo": true, "GET /api/branding/logo-dark": true, "GET /api/sponsor": true, "GET /api/branding/favicon": true, "GET /api/branding/font": true,
 	"POST /api/auth/login": true, "POST /api/auth/mfa/authenticate": true, "GET /api/auth/password-policy": true,
 	"POST /api/auth/forgot-password": true, "POST /api/auth/reset-password": true,
 	"POST /api/system/rate-limit-reset": true, // pide su propio secreto

@@ -22,7 +22,7 @@ function toDraft(c: LdapConfig): LdapConfigInput {
   return {
     flavor: c.flavor, url: c.url, verifyTls: c.verifyTls, caPem: c.caPem, bindDn: c.bindDn, bindPassword: '', baseDn: c.baseDn,
     groupBaseDn: c.groupBaseDn, userFilter: c.userFilter, usernameAttr: c.usernameAttr, nameAttr: c.nameAttr, emailAttr: c.emailAttr,
-    idAttr: c.idAttr, groupDn: c.groupDn, timeoutSeconds: c.timeoutSeconds,
+    idAttr: c.idAttr, groupDn: c.groupDn, timeoutSeconds: c.timeoutSeconds, passwordHelpUrl: c.passwordHelpUrl ?? '',
   };
 }
 

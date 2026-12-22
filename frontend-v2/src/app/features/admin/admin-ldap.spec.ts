@@ -17,7 +17,7 @@ const AD: LdapDefaults = { userFilter: '(sAMAccountName={usuario})', usernameAtt
 const UID: LdapDefaults = { userFilter: '(uid={usuario})', usernameAttr: 'uid', nameAttr: 'cn', emailAttr: 'mail', idAttr: 'entryUUID' };
 const EMPTY: LdapConfig = {
   enabled: false, flavor: 'ad', url: '', verifyTls: true, caPem: '', bindDn: '', hasBindPassword: false, baseDn: '', groupBaseDn: '',
-  userFilter: '', usernameAttr: '', nameAttr: '', emailAttr: '', idAttr: '', groupDn: '', timeoutSeconds: 8, localAdmins: 1,
+  userFilter: '', usernameAttr: '', nameAttr: '', emailAttr: '', idAttr: '', groupDn: '', timeoutSeconds: 8, passwordHelpUrl: '', localAdmins: 1,
   requireRule: false, syncEnabled: false, defaults: { ad: AD, openldap: UID, other: UID },
 };
 const ok = (...names: LdapStepName[]) => names.map((name) => ({ name, status: 'ok' as const }));

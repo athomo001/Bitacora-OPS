@@ -42,6 +42,7 @@ import { ApiEnvelope, isMfaPending } from '../../core/auth/auth.models';
 
 import { LOGIN_THEMES, LOGIN_THEME_STORAGE_KEY as THEME_STORAGE_KEY, LoginTheme } from './login-themes';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { SponsorCardComponent } from '../../shared/sponsor/sponsor';
 
 export { LOGIN_THEMES };
 export type { LoginTheme };
@@ -73,7 +74,7 @@ function waitText(error: unknown): string {
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CdkTrapFocus, NgTemplateOutlet, ReactiveFormsModule],
+  imports: [CdkTrapFocus, NgTemplateOutlet, ReactiveFormsModule, SponsorCardComponent],
   // Mientras llega la hoja del tema no se muestra nada (sin destello sin estilos).
   // role=main: la región principal de la página para los lectores de pantalla (los 6 diseños comparten el host).
   host: { role: 'main', '[style.visibility]': "skinPending ? 'hidden' : null" },
@@ -93,6 +94,8 @@ export class LoginComponent implements OnInit, OnDestroy {
   mfaToken = '';
   /** LDAP encendido: la recuperación avisa que las cuentas del dominio no aplican. */
   domainAccounts = false;
+  /** Página de la organización para la contraseña del dominio (LDAP → Otros); vacía, solo el aviso. */
+  passwordHelpUrl = '';
   private domainAccountsLoaded = false;
   private glitchTimer?: ReturnType<typeof setTimeout>;
 
@@ -469,9 +472,11 @@ export class LoginComponent implements OnInit, OnDestroy {
     try {
       // Acá y no en AuthService: el login es lazy y el bundle inicial está al límite.
       const policy = await firstValueFrom(
-        this.http.get<ApiEnvelope<{ domainAccounts?: boolean }>>('/api/auth/password-policy'),
+        this.http.get<ApiEnvelope<{ domainAccounts?: boolean; passwordHelpUrl?: string }>>('/api/auth/password-policy'),
       );
       this.domainAccounts = policy.data.domainAccounts === true;
+      const help = policy.data.passwordHelpUrl ?? '';
+      this.passwordHelpUrl = help.startsWith('https://') ? help : '';
       this.render();
     } catch {
       // Sin respuesta no se muestra el aviso; se reintenta en la próxima apertura.

@@ -167,6 +167,8 @@ func (h *MailSamplesHandler) samples(ctx context.Context, now time.Time, extras 
 
 	add(simpleSample("Recuperar contraseña", "recuperar-contrasena", "Login → ¿Olvidaste tu contraseña?",
 		mailtpl.PasswordRecovery(strings.TrimRight(h.PublicBaseURL, "/")+"/reset-password?token=ejemplo-no-valido", appTitle)), nil)
+	add(simpleSample("Recuperar contraseña (cuenta del dominio)", "recuperar-contrasena-dominio", "Login → ¿Olvidaste tu contraseña?, con una cuenta del dominio (LDAP): la manda a la página de su organización.",
+		mailtpl.DirectoryPasswordHelp("https://cuenta.empresa.cl", appTitle)), nil)
 	add(simpleSample("Cambio de contraseña obligatorio", "cambio-contrasena-obligatorio", "Usuarios y grupos → forzar el cambio de contraseña de una persona.",
 		mailtpl.ForcedPasswordChange(appTitle, "Ana Rojas")), nil)
 

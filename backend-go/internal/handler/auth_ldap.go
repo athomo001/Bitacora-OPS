@@ -356,6 +356,19 @@ func domainManaged(ctx context.Context, q *db.Queries, u db.User) bool {
 	return u.AuthSource == authSourceLDAP && !isDualAccount(u) && featureEnabled(ctx, q, ldapFeature)
 }
 
+// ldapPasswordHelpURL es la página de la organización para la contraseña del
+// dominio; vacía si no hay o si el ingreso por el dominio está apagado.
+func ldapPasswordHelpURL(ctx context.Context, q *db.Queries) string {
+	if !featureEnabled(ctx, q, ldapFeature) {
+		return ""
+	}
+	c, err := q.GetLdapConfig(ctx)
+	if err != nil {
+		return ""
+	}
+	return c.PasswordHelpUrl
+}
+
 // passwordMatches valida la contraseña de alguien con sesión: la del dominio
 // si su cuenta está vinculada, si no la local; el admin de .env, cualquiera de las dos.
 func (h *AuthHandler) passwordMatches(ctx context.Context, u db.User, password string) bool {

@@ -35,6 +35,8 @@ describe('LoginComponent (portado del legacy)', () => {
   function render() {
     const fixture = TestBed.createComponent(LoginComponent);
     fixture.detectChanges();
+    // La tarjeta de patrocinio (shared/sponsor) pide su estado; se prueba aparte.
+    httpMock.match('/api/sponsor').forEach((req) => req.flush({ data: { visible: false, level: 0, url: '' } }));
     return { fixture, component: fixture.componentInstance, el: fixture.nativeElement as HTMLElement };
   }
 
@@ -146,6 +148,27 @@ describe('LoginComponent (portado del legacy)', () => {
       httpMock.expectNone('/api/auth/password-policy');
     });
   }
+
+  it('recuperación lleva a la cuenta del dominio a la página de su organización (solo https)', async () => {
+    const { fixture, component, el } = render();
+    component.selectLoginTheme('modern');
+    component.switchToRecovery();
+    httpMock.expectOne('/api/auth/password-policy').flush({ data: { minLength: 6, domainAccounts: true, passwordHelpUrl: 'https://cuenta.empresa.cl' } });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const link = el.querySelector<HTMLAnchorElement>('a.domain-help');
+    expect(link?.href).toBe('https://cuenta.empresa.cl/');
+    expect(link?.rel).toBe('noopener noreferrer');
+
+    component.passwordHelpUrl = '';
+    (component as unknown as { domainAccountsLoaded: boolean }).domainAccountsLoaded = false;
+    component.switchToLogin();
+    component.switchToRecovery();
+    httpMock.expectOne('/api/auth/password-policy').flush({ data: { minLength: 6, domainAccounts: true, passwordHelpUrl: 'javascript:alert(1)' } });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('a.domain-help')).toBeNull();
+  });
 
   it('en CRT cambia la vista con la pantalla apagada y libera el formulario al encender', () => {
     const { fixture, component, el } = render();

@@ -94,7 +94,7 @@ func TestTicketMail_DePuntaAPuntaContraMailpit(t *testing.T) {
 	mustExec(`INSERT INTO smtp_config (id, host, port, username, password_encrypted, from_address, require_tls)
 		VALUES (true, '127.0.0.1', 11025, NULL, NULL, 'bitacora@test.local', false)
 		ON CONFLICT (id) DO UPDATE SET host = EXCLUDED.host, port = EXCLUDED.port, username = NULL, password_encrypted = NULL,
-		from_address = EXCLUDED.from_address, require_tls = false`)
+		from_address = EXCLUDED.from_address, require_tls = false, enabled = true`)
 	mustExec(`UPDATE ticket_settings SET mail_enabled = true, mail_client_enabled = true, mail_backup_emails = $1,
 		mail_comment_batch_minutes = 15, mail_events = $2`,
 		[]string{backup}, []string{"team.created", "team.assigned", "client.opened", "client.comment"})

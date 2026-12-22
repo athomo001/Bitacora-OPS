@@ -35,6 +35,8 @@
       }
     </div>
 
+    <app-sponsor-button />
+
     <div class="shell__user">
       <button type="button" class="shell__profile" [attr.title]="i18n.t('shell.profile')" (click)="openProfile()">
         <app-user-avatar [name]="displayName()" [src]="auth.user()?.avatarUrl" />

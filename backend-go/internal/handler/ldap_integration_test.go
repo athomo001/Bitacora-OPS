@@ -182,6 +182,9 @@ func TestLdap_ElDirectorioValidaYLasAreasNoSeTocan(t *testing.T) {
 	// Carla no está en el directorio: sigue con su contraseña local.
 	local("cmora"+n, "cmora"+n+"@test.local", "Local-de-carla-1", "auto", "user")
 	exec(`UPDATE system_features SET is_enabled = true WHERE code = 'ldap'`)
+	// La base de prueba puede traer un LDAP ya configurado: dentro de la transacción, se parte de cero.
+	exec(`DELETE FROM ldap_rules`)
+	exec(`UPDATE ldap_config SET require_rule = false, sync_enabled = false`)
 
 	dir := &fakeDirectory{people: map[string]fakePerson{
 		"CN=Ana,DC=empresa,DC=local":   {"aperez" + n, "Ana Pérez", "aperez" + n + "@test.local", "Dominio-de-ana-1"},
@@ -226,6 +229,14 @@ func TestLdap_ElDirectorioValidaYLasAreasNoSeTocan(t *testing.T) {
 	}
 	delete(cfg, "force")
 	cfg["bindPassword"] = "clave-servicio"
+	// La página de contraseñas sale como enlace en el login: solo https y sin credenciales.
+	for _, bad := range []string{"javascript:alert(1)", "http://cuenta.empresa.local", "https://x:y@cuenta.empresa.local"} {
+		cfg["passwordHelpUrl"] = bad
+		if w := call(asAdmin, cfgH.PutConfig, http.MethodPut, cfg); w.Code != http.StatusBadRequest {
+			t.Fatalf("página de contraseñas %q: %d %s", bad, w.Code, w.Body)
+		}
+	}
+	cfg["passwordHelpUrl"] = "https://cuenta.empresa.local"
 	if w := call(asAdmin, cfgH.PutConfig, http.MethodPut, cfg); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "clave-servicio") ||
 		!strings.Contains(w.Body.String(), `"name":"bind","status":"ok"`) {
 		t.Fatalf("guardar: %d %s", w.Code, w.Body)
@@ -265,6 +276,17 @@ func TestLdap_ElDirectorioValidaYLasAreasNoSeTocan(t *testing.T) {
 	asAna := middleware.WithUser(ctx, middleware.AuthenticatedUser{ID: ana, Username: "aperez" + n, Role: "user"})
 	if w := call(asAna, h.ChangeMyPassword, http.MethodPut, map[string]string{"currentPassword": "x", "newPassword": "Nueva-clave-12345"}); w.Code != http.StatusConflict {
 		t.Fatalf("cambiar contraseña de una cuenta del dominio: %d", w.Code)
+	}
+	// Y no se recupera por correo: no se crea enlace, y el login la manda a la página de su organización.
+	if w := call(ctx, h.ForgotPassword, http.MethodPost, map[string]string{"email": "aperez" + n + "@test.local"}); w.Code != http.StatusAccepted {
+		t.Fatalf("olvidé mi contraseña (dominio): %d", w.Code)
+	}
+	if c := count(`SELECT count(*) FROM users WHERE id = $1 AND reset_password_token_hash IS NOT NULL`, ana); c != 0 {
+		t.Fatal("una cuenta del dominio no debe recibir enlace de reseteo")
+	}
+	policy := &PasswordPolicyHandler{Queries: q, AuditLog: auditLog}
+	if w := call(ctx, policy.Get, http.MethodGet, nil); !strings.Contains(w.Body.String(), `"passwordHelpUrl":"https://cuenta.empresa.local"`) {
+		t.Fatalf("política de contraseña: %s", w.Body)
 	}
 
 	// Benjamín no tenía cuenta: se crea sin áreas y los admins reciben aviso.
@@ -539,6 +561,9 @@ func TestLdap_ReglasPorUbicarYSincronizacion(t *testing.T) {
 	}
 	one(&jefatura, `INSERT INTO permission_groups (code, name, department_id) VALUES ($1, $1, $2) RETURNING id`, "jef"+n, depA)
 	if _, err := tx.Exec(ctx, `INSERT INTO user_permission_groups (user_id, permission_group_id) VALUES ($1, $2)`, jefa, jefatura); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM ldap_rules; UPDATE ldap_config SET require_rule = false, sync_enabled = false`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tx.Exec(ctx, `UPDATE system_features SET is_enabled = true WHERE code = 'ldap'`); err != nil {

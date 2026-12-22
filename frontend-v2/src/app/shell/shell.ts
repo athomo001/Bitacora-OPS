@@ -21,6 +21,7 @@ import { NotificationsService } from '../core/notifications/notifications.servic
 import { NotificationsBellComponent } from './notifications-bell';
 import { NotificationToastsComponent } from './notification-toasts';
 import { NoticeModalComponent } from './notice-modal';
+import { SponsorButtonComponent } from '../shared/sponsor/sponsor';
 
 /** Ícono y etiqueta del botón de tema: muestran el tema SIGUIENTE (igual que el diseño). */
 const NEXT_THEME: Record<Theme, { icon: string; labelKey: MessageKey }> = {
@@ -40,7 +41,7 @@ const NEXT_THEME: Record<Theme, { icon: string; labelKey: MessageKey }> = {
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatIconModule, UserAvatarComponent, NotificationsBellComponent, NotificationToastsComponent, NoticeModalComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, MatIconModule, UserAvatarComponent, NotificationsBellComponent, NotificationToastsComponent, NoticeModalComponent, SponsorButtonComponent],
   templateUrl: './shell.html',
   styleUrl: './shell.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

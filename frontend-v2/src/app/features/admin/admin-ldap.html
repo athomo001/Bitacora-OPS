@@ -203,6 +203,11 @@
               <input class="adm-input mono ld-port" type="number" min="2" max="60" name="ldapTimeout" [value]="d.timeoutSeconds" (input)="timeout($event)" />
               <span class="adm-hint">{{ i18n.t('ldap.timeoutHint') }}</span>
             </label>
+            <label class="adm-field">
+              <span class="adm-label">{{ i18n.t('ldap.passwordHelp') }}</span>
+              <input class="adm-input mono" type="url" name="ldapPasswordHelp" autocomplete="off" spellcheck="false" placeholder="https://cuenta.empresa.cl" [value]="d.passwordHelpUrl" (input)="text('passwordHelpUrl', $event)" />
+              <span class="adm-hint">{{ i18n.t('ldap.passwordHelpHint') }}</span>
+            </label>
           </div>
         </section>
 

@@ -19,6 +19,9 @@ func (a *app) systemRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/branding/logo-dark", a.public(a.brandingHandler.LogoDark))
 	mux.Handle("GET /api/branding/favicon", a.public(a.brandingHandler.Favicon))
 	mux.Handle("GET /api/branding/font", a.public(a.brandingHandler.Font))
+	sponsorHandler := &handler.SponsorHandler{Queries: a.queries}
+	mux.Handle("GET /api/sponsor", a.public(sponsorHandler.Status))
+	mux.Handle("GET /api/sponsor/instance", a.admin(sponsorHandler.Instance))
 	mux.Handle("PATCH /api/branding", a.admin(a.brandingHandler.Patch))
 	mux.Handle("PUT /api/branding/logo", a.admin(a.brandingHandler.PutLogo))
 	mux.Handle("DELETE /api/branding/logo", a.admin(a.brandingHandler.DeleteLogo))

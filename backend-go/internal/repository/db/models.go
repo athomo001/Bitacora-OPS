@@ -2178,6 +2178,7 @@ type LdapConfig struct {
 	SyncEnabled           bool               `json:"sync_enabled"`
 	LastSyncAt            pgtype.Timestamptz `json:"last_sync_at"`
 	LastSync              []byte             `json:"last_sync"`
+	PasswordHelpUrl       string             `json:"password_help_url"`
 }
 
 type LdapRule struct {
@@ -2637,6 +2638,14 @@ type ShiftReminderSend struct {
 	Status          string             `json:"status"`
 	Error           pgtype.Text        `json:"error"`
 	SentAt          pgtype.Timestamptz `json:"sent_at"`
+}
+
+type Sponsor struct {
+	ID             bool               `json:"id"`
+	InstanceID     string             `json:"instance_id"`
+	UnlockedAt     pgtype.Timestamptz `json:"unlocked_at"`
+	FailedAttempts int32              `json:"failed_attempts"`
+	LockedUntil    pgtype.Timestamptz `json:"locked_until"`
 }
 
 type SmtpConfig struct {

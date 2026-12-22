@@ -51,7 +51,7 @@ func TestShiftAlerts_ChecklistYGuardiaLleganUnaVez(t *testing.T) {
 	exec(`INSERT INTO smtp_config (id, host, port, username, password_encrypted, from_address, require_tls)
 		VALUES (true, '127.0.0.1', 11025, NULL, NULL, 'bitacora@test.local', false)
 		ON CONFLICT (id) DO UPDATE SET host = EXCLUDED.host, port = EXCLUDED.port, username = NULL, password_encrypted = NULL,
-		from_address = EXCLUDED.from_address, require_tls = false`)
+		from_address = EXCLUDED.from_address, require_tls = false, enabled = true`)
 	exec(`INSERT INTO users (username, email, full_name, password_hash, cargo_label) VALUES ($1, $2, 'Persona N2', 'x', lower($3))`, n, email, cargo)
 	// Una guardia marcada sin nadie asignado; las demás no se revisan.
 	exec(`UPDATE rotation_cycles SET remind_uncovered = false`)

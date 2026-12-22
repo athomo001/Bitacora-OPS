@@ -222,7 +222,11 @@
               <div class="footer-text">RECUPERACIÓN SEGURA ACTIVA</div>
               <div class="footer-text small">NO SE DIVULGARÁ EL ESTADO DE LA CUENTA</div>
               @if (domainAccounts) {
-                <div class="footer-text small">CUENTA DEL DOMINIO: CAMBIE LA CONTRASEÑA EN EL DIRECTORIO</div>
+                @if (passwordHelpUrl) {
+                  <div class="footer-text small">CUENTA DEL DOMINIO: <a class="domain-help" [href]="passwordHelpUrl" target="_blank" rel="noopener noreferrer">RECUPÉRELA EN LA PÁGINA DE SU ORGANIZACIÓN</a></div>
+                } @else {
+                  <div class="footer-text small">CUENTA DEL DOMINIO: CAMBIE LA CONTRASEÑA EN EL DIRECTORIO</div>
+                }
               }
             </div>
           </div>
@@ -523,7 +527,11 @@
             @if (domainAccounts) {
               <div class="cy-info-box">
                 <span>🏢</span>
-                <span>Si entras con tu cuenta del dominio, cambia la contraseña en el directorio de tu organización.</span>
+                @if (passwordHelpUrl) {
+                  <span>Si entras con tu cuenta del dominio, <a class="domain-help" [href]="passwordHelpUrl" target="_blank" rel="noopener noreferrer">recupera la contraseña en la página de tu organización</a>.</span>
+                } @else {
+                  <span>Si entras con tu cuenta del dominio, cambia la contraseña en el directorio de tu organización.</span>
+                }
               </div>
             }
 
@@ -763,7 +771,11 @@
       </div>
       @if (domainAccounts) {
         <div class="info-alert-box">
-          <span>Si entras con tu cuenta del dominio, cambia la contraseña en el directorio de tu organización.</span>
+          @if (passwordHelpUrl) {
+            <span>Si entras con tu cuenta del dominio, <a class="domain-help" [href]="passwordHelpUrl" target="_blank" rel="noopener noreferrer">recupera la contraseña en la página de tu organización</a>.</span>
+          } @else {
+            <span>Si entras con tu cuenta del dominio, cambia la contraseña en el directorio de tu organización.</span>
+          }
         </div>
       }
 
@@ -1098,7 +1110,11 @@
             </div>
             @if (domainAccounts) {
               <div class="dialog-instruction-text" style="margin-bottom: 15px">
-                Domain accounts: change your password in your organization's directory.
+                @if (passwordHelpUrl) {
+                  Domain accounts: <a class="domain-help" [href]="passwordHelpUrl" target="_blank" rel="noopener noreferrer">recover your password on your organization's page</a>.
+                } @else {
+                  Domain accounts: change your password in your organization's directory.
+                }
               </div>
             }
 
@@ -1349,7 +1365,11 @@
 
             <p class="unix-info-text">Enter your email address to receive a recovery link.</p>
             @if (domainAccounts) {
-              <p class="unix-info-text">Domain accounts: change your password in your organization's directory.</p>
+              @if (passwordHelpUrl) {
+                <p class="unix-info-text">Domain accounts: <a class="domain-help" [href]="passwordHelpUrl" target="_blank" rel="noopener noreferrer">recover your password on your organization's page</a>.</p>
+              } @else {
+                <p class="unix-info-text">Domain accounts: change your password in your organization's directory.</p>
+              }
             }
 
             <form [formGroup]="recoveryForm" (ngSubmit)="onRecoverySubmit()" class="unix-form">
@@ -1484,3 +1504,6 @@
     }
   </div>
 }
+
+<!-- Patrocinio (como en Kudawiki): esquina inferior izquierda, igual en todos los temas. -->
+<app-sponsor-card />

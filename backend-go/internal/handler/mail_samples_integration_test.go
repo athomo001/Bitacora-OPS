@@ -36,7 +36,7 @@ func TestMailSamples_TodasSeArmanYLleganAMailpit(t *testing.T) {
 	if _, err := tx.Exec(ctx, `INSERT INTO smtp_config (id, host, port, username, password_encrypted, from_address, require_tls)
 		VALUES (true, '127.0.0.1', 11025, NULL, NULL, 'bitacora@test.local', false)
 		ON CONFLICT (id) DO UPDATE SET host = EXCLUDED.host, port = EXCLUDED.port, username = NULL, password_encrypted = NULL,
-		from_address = EXCLUDED.from_address, require_tls = false`); err != nil {
+		from_address = EXCLUDED.from_address, require_tls = false, enabled = true`); err != nil {
 		t.Fatal(err)
 	}
 	q := db.New(tx)
@@ -47,8 +47,8 @@ func TestMailSamples_TodasSeArmanYLleganAMailpit(t *testing.T) {
 		t.Fatalf("no se pudieron armar: %+v", failed)
 	}
 	// Los 14 de la Fase 12, los de la Agenda, el aviso con acuse, el resumen mensual, los dos avisos del legacy de turnos
-	// y el resumen de servicio del cliente (Gestión).
-	if len(samples) != 21 {
+	// el resumen de servicio del cliente (Gestión) y la recuperación de una cuenta del dominio.
+	if len(samples) != 22 {
 		t.Fatalf("muestras: %d", len(samples))
 	}
 	// Todos los tipos (docs/correos): cada uno con su archivo, cuándo sale y contenido.

@@ -184,9 +184,9 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `POST` | `/api/auth/mfa/setup` | Sesión |
 | `POST` | `/api/auth/mfa/verify` | Sesión |
 | `POST` | `/api/auth/mfa/disable` | Sesión |
-| `GET` | `/api/auth/password-policy` | Pública |
+| `GET` | `/api/auth/password-policy` | Pública. `{minLength, domainAccounts, passwordHelpUrl}`: con LDAP encendido, el login avisa a las cuentas del dominio y las manda a `passwordHelpUrl` (vacía si no hay) |
 | `POST` | `/api/auth/logout` | Sesión (también con cambio de clave pendiente) |
-| `POST` | `/api/auth/forgot-password` | Pública |
+| `POST` | `/api/auth/forgot-password` | Pública. Siempre `202`. A una cuenta del dominio no le crea enlace: le manda un correo hacia la página de contraseñas de su organización (uno por minuto como mucho) |
 | `POST` | `/api/auth/reset-password` | Pública |
 
 ### Usuarios
@@ -333,6 +333,8 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `DELETE` | `/api/branding/favicon` | Admin |
 | `PUT` | `/api/branding/font` | Admin |
 | `DELETE` | `/api/branding/font` | Admin |
+| `GET` | `/api/sponsor` | Pública (también la lee el login). Botón de patrocinio: `{visible, level, url}`; `level` de 0 a 4 crece con cada token equivocado. Se desbloquea solo por consola: `docker exec bitacora-ops-app /bitacora-app sponsor unlock <token>` (`sponsor status` muestra el estado) |
+| `GET` | `/api/sponsor/instance` | Super admin (o cualquier admin mientras no haya ninguno). `{instanceId, unlocked}`: la identidad de esta instalación, la que se envía al autor para el token |
 
 ### Bitácora
 
@@ -601,7 +603,7 @@ Entrar con la cuenta del dominio (spec/20). Solo admin (salvo «por ubicar») y 
 | --- | --- | --- |
 | `GET` | `/api/ldap/config` | Super admin (o cualquier admin mientras no haya ninguno), aunque el ingreso con el dominio esté apagado. Conexión, `enabled` (el interruptor de la funcionalidad `ldap`), opciones, `defaults` por tipo de directorio, la prueba con que se guardó (`lastTest`) y la última sincronización (`lastSync`); la contraseña de servicio no viene (`hasBindPassword`). `localAdmins`: admins activos «solo local» |
 | `GET` | `/api/ldap/password` | Super admin — `{password}`: la contraseña de servicio guardada, para el ojo del formulario. `Cache-Control: no-store`; cada vez queda en la auditoría (`config.ldap.password.reveal`) |
-| `PUT` | `/api/ldap/config` | `{flavor: ad\|openldap\|other, url, verifyTls, caPem, bindDn, bindPassword?, baseDn, groupBaseDn, userFilter, usernameAttr, nameAttr, emailAttr, idAttr, groupDn, timeoutSeconds, force?}`. `url`: un servidor por línea (`ldaps://`, o `ldap://` que va siempre con StartTLS). Un campo técnico vacío usa el de su tipo. Solo guarda si la conexión funciona (`400 ldap-test-failed`), salvo con `force: true` («Guardar igual»: queda auditado con `forced`); una contraseña vacía conserva la guardada, salvo con un servidor nuevo o al dejar de verificar el certificado (`400 password-required`); `409 rules-exist` si cambia el identificador fijo habiendo reglas |
+| `PUT` | `/api/ldap/config` | `{flavor: ad\|openldap\|other, url, verifyTls, caPem, bindDn, bindPassword?, baseDn, groupBaseDn, userFilter, usernameAttr, nameAttr, emailAttr, idAttr, groupDn, timeoutSeconds, passwordHelpUrl, force?}`. `passwordHelpUrl`: la página de la organización para la contraseña del dominio, solo `https` y sin usuario ni contraseña (vacía, ninguna). `url`: un servidor por línea (`ldaps://`, o `ldap://` que va siempre con StartTLS). Un campo técnico vacío usa el de su tipo. Solo guarda si la conexión funciona (`400 ldap-test-failed`), salvo con `force: true` («Guardar igual»: queda auditado con `forced`); una contraseña vacía conserva la guardada, salvo con un servidor nuevo o al dejar de verificar el certificado (`400 password-required`); `409 rules-exist` si cambia el identificador fijo habiendo reglas |
 | `PUT` | `/api/ldap/options` | `{requireRule, syncEnabled}`: si solo entra quien está en un grupo con regla (`409 no-rules` sin ninguna) y si se revisa el directorio cada hora |
 | `POST` | `/api/ldap/test` | Mismo cuerpo que guardar: prueba lo escrito sin guardarlo, cada servidor entero. `{ok, servers: [{url, ms, steps: [{name, status, code?, detail?}], cert?: {subject, issuer, notAfter, daysLeft, tlsVersion}, users?, groups?, more?}], suggestion?: {flavor, idAttr, vendor}}`. `name`: `tcp`, `tls`, `bind`, `user_base`, `group_base`, `users`, `groups`; `status`: `ok`, `warn`, `fail`; `code`: `unreachable`, `tls`, `tls_ca`, `tls_name`, `tls_expired`, `tls_insecure`, `cert_expiring`, `rejected`, `base_not_found`, `search_failed`, `no_users`, `no_groups`. `ok` es falso si algún servidor falla un paso. `suggestion` sale del Root DSE |
 | `POST` | `/api/ldap/test-user` | `{username}`: cómo la ve el directorio y qué recibiría al entrar (grupos, departamento y por cuál grupo, sus áreas de hoy). `reason` si no puede entrar. Además `enabled`, `id` (identificador fijo legible), `attributes` (solo los nombres), `missing`, `filter`, `server`, `dns` (si el filtro encuentra a más de uno) y `groupDetail: [{id, dn, name}]`. No pide su contraseña ni cambia nada |

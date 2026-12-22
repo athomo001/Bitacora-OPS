@@ -186,7 +186,7 @@ func (q *Queries) ForgetLdapPassword(ctx context.Context, id uuid.UUID) error {
 
 const getLdapConfig = `-- name: GetLdapConfig :one
 
-SELECT id, url, verify_tls, ca_pem, bind_dn, bind_password_encrypted, base_dn, user_filter, username_attr, name_attr, email_attr, group_dn, timeout_seconds, last_test_at, last_test_ok, last_test, updated_at, flavor, group_base_dn, id_attr, require_rule, sync_enabled, last_sync_at, last_sync FROM ldap_config WHERE id
+SELECT id, url, verify_tls, ca_pem, bind_dn, bind_password_encrypted, base_dn, user_filter, username_attr, name_attr, email_attr, group_dn, timeout_seconds, last_test_at, last_test_ok, last_test, updated_at, flavor, group_base_dn, id_attr, require_rule, sync_enabled, last_sync_at, last_sync, password_help_url FROM ldap_config WHERE id
 `
 
 // Entrar con la cuenta del dominio (spec/20, 000064).
@@ -218,6 +218,7 @@ func (q *Queries) GetLdapConfig(ctx context.Context) (LdapConfig, error) {
 		&i.SyncEnabled,
 		&i.LastSyncAt,
 		&i.LastSync,
+		&i.PasswordHelpUrl,
 	)
 	return i, err
 }
@@ -666,7 +667,7 @@ UPDATE ldap_config SET flavor = $1, url = $2, verify_tls = $3,
   ca_pem = $4, bind_dn = $5, bind_password_encrypted = $6,
   base_dn = $7, group_base_dn = $8, id_attr = $9, user_filter = $10, username_attr = $11,
   name_attr = $12, email_attr = $13, group_dn = $14,
-  timeout_seconds = $15, updated_at = now()
+  timeout_seconds = $15, password_help_url = $16, updated_at = now()
 WHERE id
 `
 
@@ -686,6 +687,7 @@ type UpdateLdapConfigParams struct {
 	EmailAttr             string      `json:"email_attr"`
 	GroupDn               string      `json:"group_dn"`
 	TimeoutSeconds        int32       `json:"timeout_seconds"`
+	PasswordHelpUrl       string      `json:"password_help_url"`
 }
 
 func (q *Queries) UpdateLdapConfig(ctx context.Context, arg UpdateLdapConfigParams) error {
@@ -705,6 +707,7 @@ func (q *Queries) UpdateLdapConfig(ctx context.Context, arg UpdateLdapConfigPara
 		arg.EmailAttr,
 		arg.GroupDn,
 		arg.TimeoutSeconds,
+		arg.PasswordHelpUrl,
 	)
 	return err
 }

@@ -52,6 +52,9 @@ type AuthHandler struct {
 	Pool interface {
 		Begin(ctx context.Context) (pgx.Tx, error)
 	}
+	// directoryHelpSent: cuándo se mandó el último aviso de contraseña del
+	// dominio a cada cuenta, para no llenarle el buzón (user ID → time.Time).
+	directoryHelpSent sync.Map
 }
 
 // unknownUserHash es un hash cualquiera del mismo costo que los reales.
@@ -598,8 +601,14 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user, err := h.Queries.GetUserByEmail(ctx, req.Email)
-	// Una cuenta del dominio no tiene contraseña que recuperar acá (spec/20).
-	if err != nil || !user.Active || domainManaged(ctx, h.Queries, user) {
+	if err != nil || !user.Active {
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
+	// Una cuenta del dominio no tiene contraseña que recuperar acá (spec/20):
+	// el correo la manda a la página de su organización.
+	if domainManaged(ctx, h.Queries, user) {
+		h.sendDirectoryHelp(ctx, user)
 		w.WriteHeader(http.StatusAccepted)
 		return
 	}
@@ -644,6 +653,28 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 
 	h.AuditLog.Log(ctx, "auth.password.forgot", audit.LevelInfo, audit.Success(), map[string]any{"username": user.Username})
 	w.WriteHeader(http.StatusAccepted)
+}
+
+// sendDirectoryHelp manda el aviso a una cuenta del dominio, como mucho uno
+// por minuto. No crea enlace de reseteo: no cambia nada.
+func (h *AuthHandler) sendDirectoryHelp(ctx context.Context, user db.User) {
+	now := time.Now()
+	if last, ok := h.directoryHelpSent.Load(user.ID); ok && now.Sub(last.(time.Time)) < time.Minute {
+		return
+	}
+	sender, _, err := buildMailSender(ctx, h.Queries, h.Crypto)
+	if err != nil {
+		return
+	}
+	h.directoryHelpSent.Store(user.ID, now)
+	m := mailtpl.DirectoryPasswordHelp(ldapPasswordHelpURL(ctx, h.Queries), branding.Title(ctx, h.Queries))
+	auditCtx := context.WithoutCancel(ctx)
+	go func() {
+		if err := sender.SendAlternative([]string{user.Email}, nil, m.Subject, m.Text, m.HTML); err != nil {
+			h.AuditLog.Log(auditCtx, "auth.password.forgot", audit.LevelWarn, audit.Failure(err.Error()), map[string]any{"username": user.Username, "domain": true})
+		}
+	}()
+	h.AuditLog.Log(ctx, "auth.password.forgot", audit.LevelInfo, audit.Success(), map[string]any{"username": user.Username, "domain": true})
 }
 
 type resetPasswordRequest struct {

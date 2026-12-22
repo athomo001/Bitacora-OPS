@@ -22,6 +22,7 @@ import type { PublicLinksKey } from './packs/public-links';
 import type { DepartmentsKey } from './packs/departments';
 import type { ComplementFeaturesKey } from './packs/complement-features';
 import type { LdapKey } from './packs/ldap';
+import type { SponsorKey } from './packs/sponsor';
 
 const ES = {
   'nav.entries': 'Bitácora',
@@ -261,7 +262,8 @@ export type MessageKey =
   | PublicLinksKey
   | DepartmentsKey
   | ComplementFeaturesKey
-  | LdapKey;
+  | LdapKey
+  | SponsorKey;
 
 /**
  * El inglés va en messages-en.ts y se descarga solo al cambiar a EN: así no

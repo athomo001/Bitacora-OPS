@@ -8,7 +8,7 @@ UPDATE ldap_config SET flavor = sqlc.arg('flavor'), url = sqlc.arg('url'), verif
   ca_pem = sqlc.arg('ca_pem'), bind_dn = sqlc.arg('bind_dn'), bind_password_encrypted = sqlc.narg('bind_password_encrypted'),
   base_dn = sqlc.arg('base_dn'), group_base_dn = sqlc.arg('group_base_dn'), id_attr = sqlc.arg('id_attr'), user_filter = sqlc.arg('user_filter'), username_attr = sqlc.arg('username_attr'),
   name_attr = sqlc.arg('name_attr'), email_attr = sqlc.arg('email_attr'), group_dn = sqlc.arg('group_dn'),
-  timeout_seconds = sqlc.arg('timeout_seconds'), updated_at = now()
+  timeout_seconds = sqlc.arg('timeout_seconds'), password_help_url = sqlc.arg('password_help_url'), updated_at = now()
 WHERE id;
 
 -- name: RecordLdapTest :exec

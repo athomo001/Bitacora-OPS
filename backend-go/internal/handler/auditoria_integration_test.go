@@ -166,7 +166,7 @@ func TestAuditoria_CumpleanosSinCorreoNoSeMarca(t *testing.T) {
 	exec(`INSERT INTO smtp_config (id, host, port, username, password_encrypted, from_address, require_tls)
 		VALUES (true, '127.0.0.1', 1, NULL, NULL, 'bitacora@test.local', false)
 		ON CONFLICT (id) DO UPDATE SET host = EXCLUDED.host, port = 1, username = NULL, password_encrypted = NULL,
-		from_address = EXCLUDED.from_address, require_tls = false`)
+		from_address = EXCLUDED.from_address, require_tls = false, enabled = true`)
 	exec(`UPDATE app_config SET birthday_emails_enabled = true, birthday_emails_time = '00:00', birthday_emails_cc = '', birthday_emails_last_date = NULL`)
 	h := &BirthdaysHandler{Queries: db.New(tx), AuditLog: log}
 	today := h.now(ctx)
