@@ -314,7 +314,8 @@ func (h *BackupsHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		problemdetails.Write(w, r, 400, "invalid-payload", "el archivo no es un respaldo válido, la frase no corresponde o es de otra instalación")
+		// La causa concreta (otra APP_ENCRYPTION_KEY, frase errada, dañado) es lo que el admin necesita para arreglarlo.
+		problemdetails.Write(w, r, 400, "invalid-payload", "el archivo no es un respaldo válido: "+strings.TrimPrefix(err.Error(), "backup: "))
 		return
 	}
 	kind := db.BackupKindFull
