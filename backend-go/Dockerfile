@@ -35,6 +35,9 @@ RUN mkdir -p /out/backups
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 COPY --from=build /out/bitacora-app /bitacora-app
 COPY --from=build --chown=65532:65532 /out/backups /backups
+# La pone el workflow de la imagen (.github/workflows/imagen.yml); la app la muestra.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 USER nonroot:nonroot
 EXPOSE 8080
 ENTRYPOINT ["/bitacora-app"]

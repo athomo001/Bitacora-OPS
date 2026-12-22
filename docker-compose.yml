@@ -38,6 +38,10 @@ services:
       - bitacora-ops-net
 
   bitacora-ops-app:
+    # Con BITACORA_VERSION en .env (ej. 0.1.0) se usa la imagen publicada:
+    # `docker compose pull bitacora-ops-app && docker compose up -d`. Sin ella,
+    # `docker compose up -d --build` la construye acá con la etiqueta «local».
+    image: ghcr.io/athomo001/bitacora-ops:${BITACORA_VERSION:-local}
     build:
       # Contexto = raíz del repo (no ./backend-go): el Dockerfile necesita
       # copiar también frontend-v2/ para compilar Angular (Fase 3), y Docker
