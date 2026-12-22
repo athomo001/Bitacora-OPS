@@ -136,7 +136,6 @@ openssl rand -base64 32   # APP_ENCRYPTION_KEY  ← keep a copy outside the serv
 #    COMPLEMENTS_PUBLIC_URL=http://10.0.0.5:4401 COMPLEMENTS_PORT=4401
 #    CADDY_BIND_ADDR=0.0.0.0
 #    With a domain and HTTPS: guide, section 5, step 3.
-#    And the version to run (see releases): BITACORA_VERSION=0.1.0
 
 # 3. Pull the published image and start (no --build: nothing is compiled)
 docker compose pull
@@ -153,9 +152,9 @@ docker compose restart bitacora-ops-app
 # 5. Open the PUBLIC_BASE_URL address → /setup wizard (modules and first administrator)
 ```
 
-**Published image:** every version ships its image `ghcr.io/athomo001/bitacora-ops:X.Y.Z` ([releases](https://github.com/athomo001/Bitacora-OPS/releases)). Without `BITACORA_VERSION` in `.env` there is no image to pull, and the server has to compile it with `docker compose up -d --build`, which takes several minutes.
+**Published image:** every version ships its image `ghcr.io/athomo001/bitacora-ops:X.Y.Z` ([releases](https://github.com/athomo001/Bitacora-OPS/releases)). `docker compose pull` fetches the latest one.
 
-**To upgrade** to a new version: back up the database, `git pull`, the new version in `BITACORA_VERSION`, `docker compose pull && docker compose up -d` and step 4 again. Details in [docs/operacion.md](docs/operacion.md#3-actualizar-a-una-versión-nueva).
+**To upgrade** to a new version: back up the database, `git pull`, `docker compose pull && docker compose up -d` and step 4 again. Details in [docs/operacion.md](docs/operacion.md#3-actualizar-a-una-versión-nueva).
 
 ### On your machine (development)
 

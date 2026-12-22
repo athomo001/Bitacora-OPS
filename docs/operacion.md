@@ -120,8 +120,8 @@ flowchart LR
 git pull
 
 # 3. Imagen nueva (la app sigue funcionando mientras tanto). Una de las dos:
-docker compose pull bitacora-ops-app     # con BITACORA_VERSION en .env: la imagen publicada
-docker compose build bitacora-ops-app    # sin BITACORA_VERSION: se compila en el servidor
+docker compose pull bitacora-ops-app     # la última versión publicada
+docker compose build bitacora-ops-app    # o compilarla en el servidor
 
 # 4. Migraciones pendientes (sin migrate instalado: la variante con Docker de docs/instalacion.md)
 PGPASS=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
@@ -138,7 +138,7 @@ curl -s http://127.0.0.1:8081/api/health/ready
 
 - **Qué migraciones faltan:** `migrate … version` muestra la versión actual. La última de este repositorio es `000076_sponsor`.
 - **Volver atrás una migración:** `migrate … down 1` ejecuta el `down.sql` de la última. Algunas migraciones reordenan datos: prueba primero sobre una copia.
-- **Volver atrás la versión completa:** baja las migraciones que agregó la versión nueva, vuelve al código anterior (`git checkout <tag>`) y pon esa versión en `BITACORA_VERSION` (o reconstruye). Si algo sale mal, restaura la copia del paso 1.
+- **Volver atrás la versión completa:** baja las migraciones que agregó la versión nueva, vuelve al código anterior (`git checkout <tag>`) y reconstruye con `docker compose up -d --build`. Si algo sale mal, restaura la copia del paso 1.
 
 ### Versiones e imágenes publicadas
 
@@ -147,7 +147,7 @@ Cada cambio de código que llega a `main` con el CI en verde publica una **versi
 - **Qué número sube** lo dicen los commits desde la versión anterior: `feat:` sube la del medio (0.1.0 → 0.2.0); `fix:`, `refactor:` y el resto, la última (0.1.0 → 0.1.1); `feat!:` o `BREAKING CHANGE:`, la primera. Mientras la versión sea 0.x, un cambio que rompe sube la del medio: el **1.0.0** se publica a mano en *Actions → Imagen Docker → Run workflow*, escribiendo `1.0.0`.
 - **Solo documentación** (los `.md`, `docs/`, la licencia) no publica nada.
 - **`develop` es la rama inestable:** publica `develop` y `develop-<commit>`, sin versión ni release. Sirve para probar en un servidor de pruebas; en producción usa una versión.
-- **Qué versión usar:** fija una en `.env` (`BITACORA_VERSION=0.3.1`), no `latest`: así sabes qué corre y actualizar es una decisión.
+- **Qué versión corre:** la última publicada (`latest`); `docker compose pull` la actualiza.
 
 ---
 
