@@ -1,0 +1,142 @@
+name: Imagen Docker
+
+# Publica la imagen de la app en GitHub Container Registry
+# (ghcr.io/athomo001/bitacora-ops), solo con el CI de ese commit en verde:
+#   main    → versión nueva (vX.Y.Z según los commits), release en GitHub e
+#             imagen X.Y.Z, X.Y y latest.
+#   develop → rama inestable: imagen develop y develop-<commit>, sin versión.
+# Un push que solo cambia documentación no publica nada (paths-ignore: el
+# workflow se salta solo si TODOS los archivos del push están en la lista).
+
+on:
+  push:
+    branches: [main, develop]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "LICENSE*"
+      - ".github/FUNDING.yml"
+      - ".github/dependabot.yml"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Solo en main: versión exacta (ej. 1.0.0). Vacío = calcularla de los commits."
+        required: false
+
+# Dos pushes seguidos no calculan la misma versión: van en fila.
+concurrency:
+  group: imagen-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/athomo001/bitacora-ops
+
+jobs:
+  esperar-ci:
+    name: Esperar el CI de este commit
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: CI en verde
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          SELF: ${{ github.workflow }}
+        run: |
+          # Los workflows del mismo push arrancan casi juntos: se les da un momento.
+          sleep 20
+          for _ in $(seq 1 90); do
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&event=push&per_page=100" \
+              --jq "[.workflow_runs[] | select(.name != \"$SELF\")]")
+            failed=$(echo "$runs" | jq -r '.[] | select(.status == "completed" and .conclusion != "success" and .conclusion != "skipped") | .name')
+            if [ -n "$failed" ]; then
+              echo "::error::CI en rojo, no se publica: $failed"
+              exit 1
+            fi
+            if [ "$(echo "$runs" | jq '[.[] | select(.status != "completed")] | length')" = 0 ]; then
+              echo "$runs" | jq -r '.[] | "ok: \(.name)"'
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::el CI no terminó en 30 minutos"
+          exit 1
+
+  publicar:
+    name: Publicar imagen
+    needs: esperar-ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # tag y release
+      packages: write # ghcr.io
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tags e historial para calcular la versión
+
+      - name: Versión y etiquetas
+        id: v
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          short=$(git rev-parse --short=7 HEAD)
+          if [ "$GITHUB_REF_NAME" = "develop" ]; then
+            echo "app_version=develop-$short" >> "$GITHUB_OUTPUT"
+            echo "tags=$IMAGE:develop,$IMAGE:develop-$short" >> "$GITHUB_OUTPUT"
+            echo "release=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          sh .github/scripts/siguiente-version.test.sh
+          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || echo v0.0.0)
+          if [ -n "$INPUT_VERSION" ]; then
+            next="v${INPUT_VERSION#v}"
+            echo "$next" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::versión inválida: $INPUT_VERSION"; exit 1; }
+            if git rev-parse -q --verify "refs/tags/$next" >/dev/null; then echo "::error::$next ya existe"; exit 1; fi
+          elif [ "$last" = v0.0.0 ]; then
+            next=$(git log --format='%B%x00' HEAD | sh .github/scripts/siguiente-version.sh "$last")
+          else
+            next=$(git log --format='%B%x00' "$last..HEAD" | sh .github/scripts/siguiente-version.sh "$last")
+          fi
+          v=${next#v}
+          echo "Última: $last → nueva: $next"
+          echo "app_version=$v" >> "$GITHUB_OUTPUT"
+          echo "tags=$IMAGE:$v,$IMAGE:${v%.*},$IMAGE:latest" >> "$GITHUB_OUTPUT"
+          echo "release=$next" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backend-go/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.v.outputs.tags }}
+          build-args: APP_VERSION=${{ steps.v.outputs.app_version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.v.outputs.app_version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # El tag y el release van después de la imagen: si el build falla no queda una versión sin imagen.
+      - name: Release
+        if: steps.v.outputs.release != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.release }}
+          V: ${{ steps.v.outputs.app_version }}
+        run: |
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes \
+            --notes "Imagen: \`docker pull $IMAGE:$V\`. Antes de actualizar: respaldo de la base y \`migrate … up\` (docs/operacion.md)."

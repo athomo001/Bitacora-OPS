@@ -151,7 +151,9 @@ docker compose restart bitacora-ops-app
 # 5. Open the PUBLIC_BASE_URL address → /setup wizard (modules and first administrator)
 ```
 
-**To upgrade** to a new version: back up the database, `git pull`, `docker compose up -d --build` and step 4 again. Details in [docs/operacion.md](docs/operacion.md).
+**Published image:** every version ships its image `ghcr.io/athomo001/bitacora-ops:X.Y.Z` ([releases](https://github.com/athomo001/Bitacora-OPS/releases)). With `BITACORA_VERSION=X.Y.Z` in `.env`, the server does not compile: `docker compose pull bitacora-ops-app` instead of `--build`.
+
+**To upgrade** to a new version: back up the database, `git pull`, the new image (`pull` or `--build`) and step 4 again. Details in [docs/operacion.md](docs/operacion.md#3-actualizar-a-una-versión-nueva).
 
 ### On your machine (development)
 

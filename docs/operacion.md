@@ -107,7 +107,7 @@ Después vuelve el asistente `/setup`, que pide el **código** que muestra la pa
 ```mermaid
 flowchart LR
     A[Copia completa<br/>con frase] --> B[Bajar el código nuevo]
-    B --> C[Reconstruir la imagen]
+    B --> C[Bajar o construir<br/>la imagen]
     C --> D[Aplicar migraciones]
     D --> E[Levantar todo]
     E --> F[Verificar]
@@ -116,15 +116,17 @@ flowchart LR
 ```bash
 # 1. Copia completa con frase (desde Administración → Respaldos) y, opcional, pg_dump.
 
-# 2. Código nuevo
+# 2. Código nuevo (trae también las migraciones y el docker-compose.yml)
 git pull
 
-# 3. Construir la imagen nueva (la app sigue funcionando mientras tanto)
-docker compose build bitacora-ops-app
+# 3. Imagen nueva (la app sigue funcionando mientras tanto). Una de las dos:
+docker compose pull bitacora-ops-app     # con BITACORA_VERSION en .env: la imagen publicada
+docker compose build bitacora-ops-app    # sin BITACORA_VERSION: se compila en el servidor
 
-# 4. Migraciones pendientes
+# 4. Migraciones pendientes (sin migrate instalado: la variante con Docker de docs/instalacion.md)
+PGPASS=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
 migrate -path backend-go/sql/migrations \
-  -database "postgres://bitacora:<POSTGRES_PASSWORD>@127.0.0.1:25432/bitacora?sslmode=disable" up
+  -database "postgres://bitacora:${PGPASS}@127.0.0.1:25432/bitacora?sslmode=disable" up
 
 # 5. Reemplazar el contenedor y asegurar que Caddy esté arriba
 docker compose up -d bitacora-ops-app
@@ -136,7 +138,16 @@ curl -s http://127.0.0.1:8081/api/health/ready
 
 - **Qué migraciones faltan:** `migrate … version` muestra la versión actual. La última de este repositorio es `000076_sponsor`.
 - **Volver atrás una migración:** `migrate … down 1` ejecuta el `down.sql` de la última. Algunas migraciones reordenan datos: prueba primero sobre una copia.
-- **Volver atrás la versión completa:** vuelve al código anterior (`git checkout <tag>`), baja las migraciones que agregó la versión nueva y reconstruye. Si algo sale mal, restaura la copia del paso 1.
+- **Volver atrás la versión completa:** baja las migraciones que agregó la versión nueva, vuelve al código anterior (`git checkout <tag>`) y pon esa versión en `BITACORA_VERSION` (o reconstruye). Si algo sale mal, restaura la copia del paso 1.
+
+### Versiones e imágenes publicadas
+
+Cada cambio de código que llega a `main` con el CI en verde publica una **versión nueva** (`vX.Y.Z`, con su [release](https://github.com/athomo001/Bitacora-OPS/releases)) y su imagen `ghcr.io/athomo001/bitacora-ops:X.Y.Z` (también `X.Y` y `latest`). Lo hace `.github/workflows/imagen.yml`.
+
+- **Qué número sube** lo dicen los commits desde la versión anterior: `feat:` sube la del medio (0.1.0 → 0.2.0); `fix:`, `refactor:` y el resto, la última (0.1.0 → 0.1.1); `feat!:` o `BREAKING CHANGE:`, la primera. Mientras la versión sea 0.x, un cambio que rompe sube la del medio: el **1.0.0** se publica a mano en *Actions → Imagen Docker → Run workflow*, escribiendo `1.0.0`.
+- **Solo documentación** (los `.md`, `docs/`, la licencia) no publica nada.
+- **`develop` es la rama inestable:** publica `develop` y `develop-<commit>`, sin versión ni release. Sirve para probar en un servidor de pruebas; en producción usa una versión.
+- **Qué versión usar:** fija una en `.env` (`BITACORA_VERSION=0.3.1`), no `latest`: así sabes qué corre y actualizar es una decisión.
 
 ---
 
