@@ -234,13 +234,22 @@ mkdir -p respaldos-app && sudo chown 65532:65532 respaldos-app
 
 ### Paso 5. Levantar, migrar y configurar
 
+Primero elige la versión en `.env` (la última está en [releases](https://github.com/athomo001/Bitacora-OPS/releases)):
+
+```dotenv
+BITACORA_VERSION=0.1.0
+```
+
 ```bash
-docker compose up -d --build
+docker compose pull        # baja la imagen publicada: no compila nada
+docker compose up -d
 PGPASS=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
 migrate -path backend-go/sql/migrations \
   -database "postgres://bitacora:${PGPASS}@127.0.0.1:25432/bitacora?sslmode=disable" up
 docker compose restart bitacora-ops-app
 ```
+
+No uses `--build` aquí: obliga a compilar en el servidor aunque la imagen exista. Solo hace falta si dejas `BITACORA_VERSION` vacía.
 
 Sin `migrate` en el servidor, usa la variante con Docker del [paso 3 de la sección 3](#paso-3-crear-las-tablas).
 

@@ -138,9 +138,11 @@ openssl rand -base64 32   # APP_ENCRYPTION_KEY  ← guárdala fuera del servidor
 #    COMPLEMENTS_PUBLIC_URL=http://10.0.0.5:4401 COMPLEMENTS_PORT=4401
 #    CADDY_BIND_ADDR=0.0.0.0
 #    Con dominio y HTTPS: guía, sección 5, paso 3.
+#    Y la versión a usar (ver releases): BITACORA_VERSION=0.1.0
 
-# 3. Levantar
-docker compose up -d --build
+# 3. Bajar la imagen publicada y levantar (sin --build: no compila nada)
+docker compose pull
+docker compose up -d
 
 # 4. Crear las tablas: la aplicación NO migra sola (sin esto no se puede entrar)
 PGPASS=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
@@ -153,9 +155,9 @@ docker compose restart bitacora-ops-app
 # 5. Abrir la dirección de PUBLIC_BASE_URL → asistente /setup (módulos y primer administrador)
 ```
 
-**Imagen publicada:** cada versión trae su imagen `ghcr.io/athomo001/bitacora-ops:X.Y.Z` ([releases](https://github.com/athomo001/Bitacora-OPS/releases)). Con `BITACORA_VERSION=X.Y.Z` en `.env`, el servidor no compila: `docker compose pull bitacora-ops-app` en vez de `--build`.
+**Imagen publicada:** cada versión trae su imagen `ghcr.io/athomo001/bitacora-ops:X.Y.Z` ([releases](https://github.com/athomo001/Bitacora-OPS/releases)). Sin `BITACORA_VERSION` en `.env` no hay imagen que bajar y hay que compilar en el servidor con `docker compose up -d --build`, que tarda varios minutos.
 
-**Para actualizar** a una versión nueva: respaldo de la base, `git pull`, la imagen nueva (`pull` o `--build`) y otra vez el paso 4. Detalle en [docs/operacion.md](docs/operacion.md#3-actualizar-a-una-versión-nueva).
+**Para actualizar** a una versión nueva: respaldo de la base, `git pull`, la versión nueva en `BITACORA_VERSION`, `docker compose pull && docker compose up -d` y otra vez el paso 4. Detalle en [docs/operacion.md](docs/operacion.md#3-actualizar-a-una-versión-nueva).
 
 ### En tu equipo (desarrollo)
 
