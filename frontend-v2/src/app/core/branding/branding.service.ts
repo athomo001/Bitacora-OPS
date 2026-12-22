@@ -4,6 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { Title } from '@angular/platform-browser';
 import { firstValueFrom } from 'rxjs';
 import { ApiEnvelope } from '../auth/auth.models';
+import { PreferencesService } from '../preferences/preferences.service';
 
 /** Las 6 paletas del correo de incidente del legacy (incidentReport.js). */
 export const INCIDENT_PALETTES = ['cdc-verde', 'noche-azul', 'slate-pro', 'carbon', 'indigo', 'bosque'] as const;
@@ -23,6 +24,8 @@ export interface Branding {
   appTitle: string;
   hasLogo: boolean;
   logoName?: string;
+  hasLogoDark?: boolean;
+  logoDarkName?: string;
   hasFavicon: boolean;
   faviconUrl?: string;
   titleFont: 'inter' | 'custom';
@@ -47,6 +50,7 @@ export class BrandingService {
   private readonly http = inject(HttpClient);
   private readonly document = inject(DOCUMENT);
   private readonly title = inject(Title);
+  private readonly prefs = inject(PreferencesService);
 
   readonly brand = signal<Branding>(DEFAULT);
   readonly appTitle = computed(() => this.brand().appTitle);
@@ -56,7 +60,11 @@ export class BrandingService {
     const b = this.brand();
     return b.faviconUrl || (b.hasFavicon || b.hasLogo ? `/api/branding/favicon?v=${b.version}` : null);
   });
-  readonly logoUrl = computed(() => (this.brand().hasLogo ? `/api/branding/logo?v=${this.brand().version}` : null));
+  /** Logo para fondos claros (el principal). */
+  readonly logoLightUrl = computed(() => (this.brand().hasLogo ? `/api/branding/logo?v=${this.brand().version}` : null));
+  readonly logoDarkUrl = computed(() => (this.brand().hasLogoDark ? `/api/branding/logo-dark?v=${this.brand().version}` : null));
+  /** El logo que corresponde al tema activo: en el oscuro, la versión para fondos oscuros si existe. */
+  readonly logoUrl = computed(() => (this.prefs.theme() === 'dark' && this.logoDarkUrl()) || this.logoLightUrl());
   private loading: Promise<void> | null = null;
 
   /** Carga la marca una vez (la API es pública: sirve también para el login). */
@@ -119,7 +127,7 @@ export class BrandingService {
   }
 
   /** Sube el logo, el favicon o la fuente del título. */
-  async upload(kind: 'logo' | 'favicon' | 'font', file: File): Promise<Branding> {
+  async upload(kind: 'logo' | 'logo-dark' | 'favicon' | 'font', file: File): Promise<Branding> {
     const form = new FormData();
     form.append('file', file);
     const res = await firstValueFrom(this.http.put<ApiEnvelope<Branding>>(`/api/branding/${kind}`, form));
@@ -127,7 +135,7 @@ export class BrandingService {
     return res.data;
   }
 
-  async remove(kind: 'logo' | 'favicon' | 'font'): Promise<Branding> {
+  async remove(kind: 'logo' | 'logo-dark' | 'favicon' | 'font'): Promise<Branding> {
     const res = await firstValueFrom(this.http.delete<ApiEnvelope<Branding>>(`/api/branding/${kind}`));
     this.apply(res.data);
     return res.data;

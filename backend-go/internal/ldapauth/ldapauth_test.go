@@ -229,8 +229,18 @@ func TestOpenUsesNextServer(t *testing.T) {
 		t.Fatalf("servidores probados: %s", got)
 	}
 	r := d.Check()
-	if !r.OK || r.Servers[0].Code != codeUnreach || r.Servers[1].Code != CodeOK || r.People.Count != 1 {
+	// Como en Kudawiki: un servidor caído también es un error, aunque el otro ande.
+	down, up := r.Servers[0], r.Servers[1]
+	if r.OK || len(down.Steps) != 1 || down.Steps[0].Code != codeUnreach || up.Users == nil || *up.Users != 1 {
 		t.Fatalf("probar conexión: %+v", r)
+	}
+	for _, s := range up.Steps {
+		if s.Status == StatusFail {
+			t.Fatalf("el servidor vivo no falla ningún paso: %+v", up.Steps)
+		}
+	}
+	if names := len(up.Steps); names < 5 {
+		t.Fatalf("pasos del servidor vivo: %+v", up.Steps)
 	}
 }
 
@@ -340,5 +350,27 @@ func TestDialCode(t *testing.T) {
 		if got := dialCode(errors.New(msg)); got != want {
 			t.Errorf("%q: %s, quería %s", msg, got, want)
 		}
+	}
+}
+
+// El Root DSE dice qué directorio es, como en Kudawiki.
+func TestRootDSESuggestion(t *testing.T) {
+	f := &fakeConn{search: func(req *ldap.SearchRequest) []*ldap.Entry {
+		if req.BaseDN != "" {
+			return nil
+		}
+		return []*ldap.Entry{ldap.NewEntry("", map[string][]string{"supportedCapabilities": {"1.2.840.113556.1.4.800"}})}
+	}}
+	if s := rootDSE(f); s == nil || s.Flavor != FlavorAD || s.IDAttr != "objectGUID" {
+		t.Fatalf("AD: %+v", s)
+	}
+	f.search = func(*ldap.SearchRequest) []*ldap.Entry {
+		return []*ldap.Entry{ldap.NewEntry("", map[string][]string{"objectClass": {"top", "OpenLDAProotDSE"}})}
+	}
+	if s := rootDSE(f); s == nil || s.Flavor != FlavorOpenLDAP || s.IDAttr != "entryUUID" {
+		t.Fatalf("OpenLDAP: %+v", s)
+	}
+	if got := readableID("objectGUID", []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}); got != "04030201-0605-0807-090a-0b0c0d0e0f10" {
+		t.Fatalf("objectGUID legible: %s", got)
 	}
 }

@@ -52,7 +52,12 @@ func run() error {
 	dryRun := flag.Bool("dry-run", false, "hace toda la carga y la deshace: solo el reporte")
 	reportPath := flag.String("report", "", "dónde guardar el reporte JSON (por defecto junto a la exportación)")
 	outputDir := flag.String("output-dir", "", "si se indica, deja ahí un respaldo en formato 2.0 (frase opcional en ETL_OUTPUT_PASSPHRASE)")
+	reportHistory := flag.String("report-history", "skip", `historial de informes enviados: "skip" (por defecto) no lo migra; "slim" lo migra con las imágenes a 640 px de ancho; "keep" lo migra tal cual (pesa cientos de MB)`)
 	flag.Parse()
+	if *reportHistory != "skip" && *reportHistory != "slim" && *reportHistory != "keep" {
+		fmt.Fprintln(os.Stderr, `-report-history debe ser "skip", "slim" o "keep"`)
+		os.Exit(2)
+	}
 
 	switch {
 	case *backupPath == "":
@@ -100,7 +105,7 @@ func run() error {
 	}
 	defer pool.Close()
 
-	rep, runErr := legacyetl.Run(ctx, pool, legacyBackup, legacyKeys, box, legacyetl.Options{DryRun: *dryRun})
+	rep, runErr := legacyetl.Run(ctx, pool, legacyBackup, legacyKeys, box, legacyetl.Options{DryRun: *dryRun, ReportHistory: *reportHistory})
 	rep.Print(os.Stdout)
 	if *reportPath == "" {
 		*reportPath = strings.TrimSuffix(*backupPath, filepath.Ext(*backupPath)) + ".etl-report.json"

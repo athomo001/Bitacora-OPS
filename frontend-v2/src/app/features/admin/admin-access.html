@@ -28,7 +28,7 @@
       </div>
       <div class="aa__table-wrap">
         <table class="aa-table">
-          <thead><tr><th>{{ i18n.t('access.col.user') }}</th><th>{{ i18n.t('access.col.role') }}</th><th>{{ i18n.t('access.col.groups') }}</th><th>{{ i18n.t('access.col.lastLogin') }}</th><th>{{ i18n.t('access.col.state') }}</th></tr></thead>
+          <thead><tr><th>{{ i18n.t('access.col.user') }}</th><th>{{ i18n.t('access.col.role') }}</th><th>{{ i18n.t('access.col.origin') }}</th><th>{{ i18n.t('access.col.groups') }}</th><th>{{ i18n.t('access.col.lastLogin') }}</th><th>{{ i18n.t('access.col.state') }}</th></tr></thead>
           <tbody>
             @for (user of visibleUsers(); track user.id) {
               <tr class="aa-row" [class.aa-row--active]="selectedId() === user.id" appRowAction (click)="select(user.id)">
@@ -39,7 +39,8 @@
                     @if (noArea().has(user.id)) { <span class="pill tone-warn" [attr.title]="i18n.t('access.noAreaHint')">{{ i18n.t('access.noArea') }}</span> }
                   </span>
                 </td>
-                <td><span class="pill" [class.tone-system]="user.role === 'admin'" [class.tone-info]="user.role === 'auditor'" [class.tone-neutral]="user.role === 'user'">{{ i18n.t(roleKey(user.role)) }}</span></td>
+                <td><span class="pill" [class.tone-system]="user.role === 'admin'" [class.tone-info]="user.role === 'auditor'" [class.tone-neutral]="user.role === 'user'">{{ i18n.t(roleKey(roleOf(user))) }}</span></td>
+                <td><span class="pill" [class.tone-info]="originOf(user) === 'ldap'" [class.tone-neutral]="originOf(user) !== 'ldap'" [attr.title]="i18n.t(originKey(user, true))">{{ i18n.t(originKey(user, false)) }}</span></td>
                 <td><span class="aa-pills">@for (id of userGroups()[user.id] ?? []; track id) { <span class="pill tone-neutral">{{ groupName(id) }}</span> }</span></td>
                 <td class="mono aa__secondary">{{ user.lastLoginAt ? (user.lastLoginAt | date: 'dd/MM HH:mm') : '—' }}</td>
                 <td>
@@ -48,7 +49,7 @@
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="5" class="aa__empty">{{ i18n.t('access.noUsers') }}</td></tr>
+              <tr><td colspan="6" class="aa__empty">{{ i18n.t('access.noUsers') }}</td></tr>
             }
           </tbody>
         </table>
@@ -90,11 +91,11 @@
           <div class="aa-panel__block">
             <span class="aa__label">{{ i18n.t('access.col.role') }}</span>
             <span class="aa__seg-row">
-              @for (r of roles; track r) {
-                <button type="button" class="seg" [attr.aria-pressed]="user.role === r" [disabled]="isMe() && r !== 'admin'" (click)="setRole(user, r)">{{ i18n.t(roleKey(r)) }}</button>
+              @for (r of roleOptions; track r) {
+                <button type="button" class="seg" [attr.aria-pressed]="roleOf(user) === r" [disabled]="roleDisabled(user, r)" (click)="setRole(user, r)">{{ i18n.t(roleKey(r)) }}</button>
               }
             </span>
-            <span class="aa__muted">{{ i18n.t(roleHintKey(user.role)) }}</span>
+            <span class="aa__muted">{{ i18n.t(roleHintKey(roleOf(user))) }}</span>
             @if (isMe()) { <span class="aa__muted">{{ i18n.t('access.selfNote') }}</span> }
           </div>
           <div class="aa-panel__block">
@@ -148,13 +149,14 @@
             @if (ldapOn()) {
               <span class="aa__label aa__label--gap">{{ i18n.t('ldap.source') }}</span>
               <span class="aa__seg-row" role="group" [attr.aria-label]="i18n.t('ldap.source')">
-                <button type="button" class="seg" [attr.aria-pressed]="user.authSource !== 'local'" [disabled]="isMe()" (click)="setAuthSource(user, 'auto')">{{ i18n.t('ldap.source.auto') }}</button>
+                <button type="button" class="seg" [attr.aria-pressed]="user.authSource !== 'local' && user.authSource !== 'both'" [disabled]="isMe()" (click)="setAuthSource(user, 'auto')">{{ i18n.t('ldap.source.auto') }}</button>
                 <button type="button" class="seg" [attr.aria-pressed]="user.authSource === 'local'" [disabled]="isMe()" (click)="setAuthSource(user, 'local')">{{ i18n.t('ldap.source.local') }}</button>
               </span>
               <span class="aa__muted">
                 @switch (user.authSource) {
                   @case ('ldap') { {{ i18n.t('ldap.source.linkedHint') }} }
                   @case ('local') { {{ i18n.t('ldap.source.localHint') }} }
+                  @case ('both') { {{ i18n.t('ldap.source.bothHint') }} }
                   @default { {{ i18n.t('ldap.source.autoHint') }} }
                 }
               </span>

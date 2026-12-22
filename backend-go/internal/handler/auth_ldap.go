@@ -39,6 +39,9 @@ const (
 	authSourceAuto  = "auto"
 	authSourceLDAP  = "ldap"
 	authSourceLocal = "local"
+	// authSourceBoth: administrador que entra con la contraseña de la Bitácora o con la del
+	// dominio, la que sirva; nunca se vincula.
+	authSourceBoth = "both"
 )
 
 // offlineLoginWindow: cuánto sirve la última contraseña aceptada por el
@@ -73,6 +76,26 @@ func (h *AuthHandler) rememberPassword(ctx context.Context, u db.User, password 
 	if err != nil {
 		h.AuditLog.Log(ctx, "auth.ldap.remember", audit.LevelWarn, audit.Failure(err.Error()), map[string]any{"username": u.Username})
 	}
+}
+
+// isDualAccount: la cuenta acepta la contraseña de la Bitácora y la del dominio (el admin de
+// .env y los marcados «both»).
+func isDualAccount(u db.User) bool {
+	return isEnvAdmin(u) || u.IsSuperAdmin || u.AuthSource == authSourceBoth
+}
+
+// CanManageLDAP: quién ve y configura el directorio: los super admin y la cuenta
+// de arranque. Mientras no haya ningún super admin activo, cualquier admin
+// (si no, una instalación existente se quedaría sin poder tocar el LDAP).
+func CanManageLDAP(ctx context.Context, q *db.Queries, u db.User) bool {
+	if u.Role != db.UserRoleAdmin {
+		return false
+	}
+	if u.IsSuperAdmin || isEnvAdmin(u) {
+		return true
+	}
+	n, err := q.CountSuperAdmins(ctx)
+	return err == nil && n == 0
 }
 
 // isEnvAdmin: el administrador definido en .env (BOOTSTRAP_ADMIN_USERNAME).
@@ -185,7 +208,7 @@ func (h *AuthHandler) directoryLogin(ctx context.Context, login, password string
 
 	target, ok := h.matchDirectoryAccount(ctx, entry, found, user)
 	// Por usuario y no por correo: el correo del directorio lo puede editar más gente.
-	if ok && isEnvAdmin(target) && strings.EqualFold(entry.Username, target.Username) {
+	if ok && isDualAccount(target) && strings.EqualFold(entry.Username, target.Username) {
 		return target, true, nil
 	}
 	if ok && target.AuthSource == authSourceLocal {
@@ -259,6 +282,9 @@ func (h *AuthHandler) refreshIdentity(ctx context.Context, u db.User, e ldapauth
 // ya vinculada a ella, la que coincide con lo tipeado, y si no, la que
 // tiene su usuario o su correo del directorio.
 func (h *AuthHandler) matchDirectoryAccount(ctx context.Context, e ldapauth.Entry, found bool, user db.User) (db.User, bool) {
+	if found && user.AuthSource == authSourceBoth && strings.EqualFold(e.Username, user.Username) {
+		return user, true
+	}
 	if name := envAdminUsername(); name != "" && strings.EqualFold(e.Username, name) {
 		if u, err := h.Queries.GetUserByUsername(ctx, name); err == nil && isEnvAdmin(u) {
 			return u, true
@@ -327,7 +353,7 @@ func (h *AuthHandler) noticeWithoutRule(ctx context.Context, u db.User) {
 // domainManaged: la contraseña de esta cuenta es la del dominio. Con LDAP
 // apagado, una cuenta vinculada vuelve a usar (y recuperar) la local.
 func domainManaged(ctx context.Context, q *db.Queries, u db.User) bool {
-	return u.AuthSource == authSourceLDAP && !isEnvAdmin(u) && featureEnabled(ctx, q, ldapFeature)
+	return u.AuthSource == authSourceLDAP && !isDualAccount(u) && featureEnabled(ctx, q, ldapFeature)
 }
 
 // passwordMatches valida la contraseña de alguien con sesión: la del dominio
@@ -337,7 +363,7 @@ func (h *AuthHandler) passwordMatches(ctx context.Context, u db.User, password s
 		if auth.CheckPassword(u.PasswordHash, password) == nil {
 			return true
 		}
-		if !isEnvAdmin(u) || !featureEnabled(ctx, h.Queries, ldapFeature) {
+		if !isDualAccount(u) || !featureEnabled(ctx, h.Queries, ldapFeature) {
 			return false
 		}
 		dir, err := h.directory(ctx)

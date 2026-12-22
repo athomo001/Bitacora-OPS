@@ -252,6 +252,11 @@ export class TeamService {
     return (await firstValueFrom(this.http.get<ApiEnvelope<ActivityView>>('/api/team/activity', { params: { ...scope(area), ...period } }))).data;
   }
 
+  /** Informe gerencial en PDF (jefatura de área o departamento). */
+  async executiveReport(area: string, body: { period: string; to: string; achievements: string[]; risks: string[]; nextSteps: string[] }): Promise<Blob> {
+    return firstValueFrom(this.http.post('/api/team/report', { ...scope(area), ...body }, { responseType: 'blob' }));
+  }
+
   async sendMonthly(area: string, month: string, to: string[]): Promise<void> {
     await firstValueFrom(this.http.post('/api/team/monthly/send', { ...scope(area), month, to }));
   }

@@ -12,7 +12,11 @@ export interface AuthUser {
   mustChangePassword: boolean;
   active: boolean;
   /** De dónde sale su contraseña (spec/20): ldap = la del dominio. */
-  authSource?: 'auto' | 'ldap' | 'local';
+  authSource?: 'auto' | 'ldap' | 'local' | 'both';
+  /** Admin que además administra el directorio (LDAP). */
+  isSuperAdmin?: boolean;
+  /** Puede ver el LDAP: super admin, o admin mientras no haya ninguno. */
+  ldapAccess?: boolean;
   createdAt: string;
   lastLoginAt?: string;
 }

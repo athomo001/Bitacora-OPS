@@ -22,6 +22,7 @@ import '../../core/i18n/packs/admin';
 import '../../core/i18n/packs/imports';
 import '../../core/i18n/packs/ldap';
 type Role = 'admin' | 'user' | 'auditor';
+type RoleOption = Role | 'super';
 
 interface AdminUser {
   id: string;
@@ -36,7 +37,8 @@ interface AdminUser {
   /** AAAA-MM-DD; lo usan los correos de cumpleaños. */
   birthday?: string;
   /** De dónde sale su contraseña (spec/20): ldap = ya vinculada al dominio. */
-  authSource?: 'auto' | 'ldap' | 'local';
+  authSource?: 'auto' | 'ldap' | 'local' | 'both';
+  isSuperAdmin?: boolean;
 }
 /** Un grupo es área(s) + nivel + perfil (spec/16, 000033); areas son códigos ("soc", "noc"…). */
 interface PermissionGroup { id: string; code: string; name: string; areas: string[]; profile: Profile; levelId?: string; capabilities: string[]; active: boolean; }
@@ -81,6 +83,7 @@ export const CAPABILITIES: readonly { code: string; labelKey: MessageKey }[] = [
 ];
 
 const ROLES: readonly Role[] = ['admin', 'user', 'auditor'];
+const ROLE_OPTIONS: readonly RoleOption[] = ['super', 'admin', 'user', 'auditor'];
 
 /**
  * Usuarios y grupos (artboard aprobado "Administración"): tabla densa con
@@ -110,6 +113,7 @@ export class AdminAccessComponent implements OnInit {
   private readonly injector = inject(Injector);
 
   protected readonly roles = ROLES;
+  protected readonly roleOptions = ROLE_OPTIONS;
   protected readonly profiles = PROFILES;
   protected readonly profileIcon = PROFILE_ICON;
   protected readonly profileTone = PROFILE_TONE;
@@ -254,11 +258,13 @@ export class AdminAccessComponent implements OnInit {
     return this.groups().find((group) => group.id === id)?.name ?? '—';
   }
 
-  protected roleKey(role: Role): MessageKey {
+  protected roleKey(role: RoleOption): MessageKey {
+    if (role === 'super') return 'access.role.super';
     return role === 'admin' ? 'access.role.admin' : role === 'auditor' ? 'access.role.auditor' : 'access.role.user';
   }
 
-  protected roleHintKey(role: Role): MessageKey {
+  protected roleHintKey(role: RoleOption): MessageKey {
+    if (role === 'super') return 'access.roleHint.super';
     return role === 'admin' ? 'access.roleHint.admin' : role === 'auditor' ? 'access.roleHint.auditor' : 'access.roleHint.user';
   }
 
@@ -334,7 +340,7 @@ export class AdminAccessComponent implements OnInit {
 
   // ===== Usuario seleccionado =====
 
-  private async patchUser(user: AdminUser, change: Partial<AdminUser>): Promise<void> {
+  private async patchUser(user: AdminUser, change: Partial<AdminUser> & { superAdmin?: boolean }): Promise<void> {
     const previous = user;
     this.users.update((list) => list.map((u) => (u.id === user.id ? { ...u, ...change } : u)));
     this.error.set(null);
@@ -347,8 +353,39 @@ export class AdminAccessComponent implements OnInit {
     }
   }
 
-  protected setRole(user: AdminUser, role: Role): Promise<void> {
-    return role === user.role ? Promise.resolve() : this.patchUser(user, { role });
+  /** De dónde viene la cuenta: vinculada al dominio, solo de la Bitácora, o con las dos contraseñas. */
+  protected originOf(user: AdminUser): 'ldap' | 'local' | 'both' {
+    if (user.isSuperAdmin || user.authSource === 'both') return 'both';
+    return user.authSource === 'ldap' ? 'ldap' : 'local';
+  }
+
+  protected originKey(user: AdminUser, hint: boolean): MessageKey {
+    const keys = {
+      ldap: ['access.origin.ldap', 'access.originHint.ldap'],
+      local: ['access.origin.local', 'access.originHint.local'],
+      both: ['access.origin.both', 'access.originHint.both'],
+    } as const;
+    return keys[this.originOf(user)][hint ? 1 : 0];
+  }
+
+  /** La opción de rol que tiene hoy la persona (Super admin es admin con la marca). */
+  protected roleOf(user: AdminUser): RoleOption {
+    return user.isSuperAdmin ? 'super' : user.role;
+  }
+
+  /** Dar o quitar Super admin solo puede hacerlo otro super admin. */
+  protected roleDisabled(user: AdminUser, option: RoleOption): boolean {
+    const current = this.roleOf(user);
+    if (option === current) return false;
+    const canGrant = !!this.perms.user()?.ldapAccess;
+    // Uno mismo solo puede subirse a Super admin (si puede darlo); nunca bajarse.
+    if (this.isMe()) return !(option === 'super' && canGrant);
+    return (option === 'super' && !canGrant) || (current === 'super' && !canGrant);
+  }
+
+  protected setRole(user: AdminUser, option: RoleOption): Promise<void> {
+    if (option === this.roleOf(user)) return Promise.resolve();
+    return this.patchUser(user, option === 'super' ? { role: 'admin', superAdmin: true } : user.isSuperAdmin ? { role: option, superAdmin: false } : { role: option });
   }
 
   protected forcePasswordChange(user: AdminUser): Promise<void> {
@@ -356,8 +393,8 @@ export class AdminAccessComponent implements OnInit {
   }
 
   /** auto (del dominio si está en el directorio) o local; ldap lo pone el ingreso. */
-  protected setAuthSource(user: AdminUser, authSource: 'auto' | 'local'): Promise<void> {
-    const current = user.authSource === 'local' ? 'local' : 'auto';
+  protected setAuthSource(user: AdminUser, authSource: 'auto' | 'local' | 'both'): Promise<void> {
+    const current = user.authSource === 'local' || user.authSource === 'both' ? user.authSource : 'auto';
     return authSource === current ? Promise.resolve() : this.patchUser(user, { authSource });
   }
 

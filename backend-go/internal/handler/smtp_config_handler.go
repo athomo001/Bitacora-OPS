@@ -36,6 +36,7 @@ type smtpConfigDTO struct {
 	FromAddress string `json:"fromAddress"`
 	FromName    string `json:"fromName"`
 	RequireTLS  bool   `json:"requireTls"`
+	Enabled     bool   `json:"enabled"`     // interruptor general: apagado, no sale ningún correo
 	HasPassword bool   `json:"hasPassword"` // nunca se devuelve la contraseña, ni cifrada
 	// LastTest es la última prueba de envío (nil si nunca se probó).
 	LastTest *smtpLastTestDTO `json:"lastTest"`
@@ -73,7 +74,7 @@ func (h *SMTPConfigHandler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 	dto := smtpConfigDTO{
 		Host: cfg.Host, Port: cfg.Port, Username: cfg.Username.String, FromAddress: cfg.FromAddress, FromName: cfg.FromName.String,
-		RequireTLS: cfg.RequireTls, HasPassword: cfg.PasswordEncrypted.Valid && cfg.PasswordEncrypted.String != "",
+		RequireTLS: cfg.RequireTls, Enabled: cfg.Enabled, HasPassword: cfg.PasswordEncrypted.Valid && cfg.PasswordEncrypted.String != "",
 	}
 	if cfg.LastTestAt.Valid {
 		dto.LastTest = &smtpLastTestDTO{At: cfg.LastTestAt.Time, OK: cfg.LastTestOk.Bool, Error: cfg.LastTestError.String}
@@ -145,6 +146,30 @@ func (h *SMTPConfigHandler) Put(w http.ResponseWriter, r *http.Request) {
 	h.Get(w, r)
 }
 
+type putSMTPEnabledRequest struct {
+	Enabled bool `json:"enabled"`
+}
+
+// PutEnabled enciende o apaga el envío de correo sin tocar el resto de la configuración.
+func (h *SMTPConfigHandler) PutEnabled(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var req putSMTPEnabledRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "cuerpo de la request inválido")
+		return
+	}
+	if _, err := h.Queries.GetSMTPConfig(ctx); err != nil {
+		problemdetails.Write(w, r, http.StatusNotFound, "smtp-not-configured", "todavía no se configuró el servidor de correo")
+		return
+	}
+	if err := h.Queries.SetSMTPEnabled(ctx, req.Enabled); err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo cambiar el estado del correo")
+		return
+	}
+	h.AuditLog.Log(ctx, "config.smtp.enabled", audit.LevelWarn, audit.Success(), map[string]any{"enabled": req.Enabled})
+	h.Get(w, r)
+}
+
 type testSendRequest struct {
 	To string `json:"to"`
 }
@@ -160,7 +185,11 @@ func (h *SMTPConfigHandler) TestSend(w http.ResponseWriter, r *http.Request) {
 	}
 	sender, _, err := buildMailSender(ctx, h.Queries, h.Crypto)
 	if err != nil {
-		writeData(w, http.StatusBadGateway, map[string]any{"sent": false, "error": "SMTP no configurado"})
+		msg := "SMTP no configurado"
+		if errors.Is(err, ErrMailDisabled) {
+			msg = err.Error()
+		}
+		writeData(w, http.StatusBadGateway, map[string]any{"sent": false, "error": msg})
 		return
 	}
 	// Plantilla del legacy (routes/smtp.js), estándar del área.

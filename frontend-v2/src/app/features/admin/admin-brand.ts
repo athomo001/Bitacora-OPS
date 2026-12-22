@@ -26,6 +26,7 @@ import '../../core/i18n/packs/admin';
     .br__body { display: flex; flex-direction: column; gap: 14px; padding: 12px 16px 16px; }
     .br__file { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .br__thumb { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; overflow: hidden; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-app); color: var(--accent); font-weight: 700; }
+    .br__thumb--dark { background: #14171f; }
     .br__thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
     .br__drop { padding: 10px 12px; border: 1px dashed var(--border-subtle); border-radius: var(--radius-md); color: var(--text-muted); font-size: 12px; cursor: pointer; }
     .br__drop--over { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
@@ -73,13 +74,26 @@ import '../../core/i18n/packs/admin';
           <div class="adm-field">
             <span class="adm-label">{{ i18n.t('brand.logo') }}</span>
             <div class="br__file">
-              <span class="br__thumb">@if (b.logoUrl(); as l) { <img [src]="l" alt="" /> } @else { <img src="brand/logo-small.svg" alt="" /> }</span>
+              <span class="br__thumb">@if (b.logoLightUrl(); as l) { <img [src]="l" alt="" /> } @else { <img src="brand/logo-small.svg" alt="" /> }</span>
               <label class="br__drop" [class.br__drop--over]="over() === 'logo'" (dragover)="$event.preventDefault(); over.set('logo')" (dragleave)="over.set(null)" (drop)="drop($event, 'logo')">
                 {{ b.brand().logoName || i18n.t('brand.dropOrPick') }} · png/svg/webp
                 <input type="file" hidden accept="image/png,image/svg+xml,image/webp,image/jpeg" (change)="pick($event, 'logo')" />
               </label>
               @if (b.brand().hasLogo) { <button type="button" class="adm-btn" [disabled]="busy()" (click)="remove('logo')">{{ i18n.t('brand.remove') }}</button> }
             </div>
+          </div>
+
+          <div class="adm-field">
+            <span class="adm-label">{{ i18n.t('brand.logoDark') }}</span>
+            <div class="br__file">
+              <span class="br__thumb br__thumb--dark">@if (b.logoDarkUrl(); as l) { <img [src]="l" alt="" /> }</span>
+              <label class="br__drop" [class.br__drop--over]="over() === 'logo-dark'" (dragover)="$event.preventDefault(); over.set('logo-dark')" (dragleave)="over.set(null)" (drop)="drop($event, 'logo-dark')">
+                {{ b.brand().logoDarkName || i18n.t('brand.dropOrPick') }} · png/svg/webp
+                <input type="file" hidden accept="image/png,image/svg+xml,image/webp,image/jpeg" (change)="pick($event, 'logo-dark')" />
+              </label>
+              @if (b.brand().hasLogoDark) { <button type="button" class="adm-btn" [disabled]="busy()" (click)="remove('logo-dark')">{{ i18n.t('brand.remove') }}</button> }
+            </div>
+            <span class="adm-hint">{{ i18n.t('brand.logoDarkHint') }}</span>
           </div>
 
           <div class="adm-field">
@@ -225,28 +239,28 @@ export class AdminBrandComponent implements OnInit {
     });
   }
 
-  protected async pick(event: Event, kind: 'logo' | 'favicon' | 'font'): Promise<void> {
+  protected async pick(event: Event, kind: 'logo' | 'logo-dark' | 'favicon' | 'font'): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
     if (file) await this.upload(kind, file);
   }
 
-  protected async drop(event: DragEvent, kind: 'logo' | 'favicon'): Promise<void> {
+  protected async drop(event: DragEvent, kind: 'logo' | 'logo-dark' | 'favicon'): Promise<void> {
     event.preventDefault();
     this.over.set(null);
     const file = event.dataTransfer?.files?.[0];
     if (file) await this.upload(kind, file);
   }
 
-  private async upload(kind: 'logo' | 'favicon' | 'font', file: File): Promise<void> {
+  private async upload(kind: 'logo' | 'logo-dark' | 'favicon' | 'font', file: File): Promise<void> {
     await this.run(async () => {
       await this.b.upload(kind, file);
       if (kind === 'font') this.font.set('custom');
     });
   }
 
-  protected async remove(kind: 'logo' | 'favicon'): Promise<void> {
+  protected async remove(kind: 'logo' | 'logo-dark' | 'favicon'): Promise<void> {
     await this.run(() => this.b.remove(kind));
   }
 

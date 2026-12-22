@@ -192,6 +192,21 @@ describe('AdminAccessComponent', () => {
     expect(el.querySelector('.aa-row td:nth-child(2) .pill')?.textContent?.trim()).toBe('Analista');
   });
 
+  it('«Super admin» es admin con la marca: viaja como role admin + superAdmin', async () => {
+    const fixture = await render();
+    httpMock.expectOne('/api/users/u1/permission-groups').flush({ data: [] });
+    await fixture.whenStable();
+    const c = fixture.componentInstance as unknown as { setRole(u: unknown, o: string): Promise<void> };
+    void c.setRole(USERS[0], 'super');
+    await new Promise((r) => setTimeout(r));
+    const req = httpMock.expectOne({ method: 'PATCH', url: '/api/users/u1' });
+    expect(req.request.body).toEqual({ role: 'admin', superAdmin: true });
+    req.flush({ data: { ...USERS[0], role: 'admin', isSuperAdmin: true } });
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.aa-row td:nth-child(2) .pill')?.textContent?.trim()).toBe('Super admin');
+  });
+
   it('el cumpleaños se edita desde el panel del usuario (como el legacy) y viaja como AAAA-MM-DD', async () => {
     const fixture = await render();
     httpMock.expectOne('/api/users/u1/permission-groups').flush({ data: [] });

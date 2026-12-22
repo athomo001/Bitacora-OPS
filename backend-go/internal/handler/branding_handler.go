@@ -43,6 +43,8 @@ type brandingDTO struct {
 	AppTitle        string    `json:"appTitle"`
 	HasLogo         bool      `json:"hasLogo"`
 	LogoName        string    `json:"logoName,omitempty"`
+	HasLogoDark     bool      `json:"hasLogoDark"`
+	LogoDarkName    string    `json:"logoDarkName,omitempty"`
 	HasFavicon      bool      `json:"hasFavicon"`
 	FaviconURL      string    `json:"faviconUrl,omitempty"`
 	TitleFont       string    `json:"titleFont"`
@@ -68,7 +70,7 @@ func (h *BrandingHandler) current(r *http.Request) (brandingDTO, error) {
 		return brandingDTO{}, err
 	}
 	return brandingDTO{
-		AppTitle: row.AppTitle, HasLogo: row.HasLogo, LogoName: row.LogoName.String, HasFavicon: row.HasFavicon,
+		AppTitle: row.AppTitle, HasLogo: row.HasLogo, LogoName: row.LogoName.String, HasLogoDark: row.HasLogoDark, LogoDarkName: row.LogoDarkName.String, HasFavicon: row.HasFavicon,
 		FaviconURL: row.FaviconUrl.String, TitleFont: row.TitleFont, FontName: row.FontName.String,
 		IncidentPalette: row.IncidentPalette, BulletinColor: row.BulletinColor, LoginTheme: row.LoginTheme.String,
 		Version: row.Version, UpdatedAt: row.UpdatedAt.Time,
@@ -106,6 +108,16 @@ func (h *BrandingHandler) Logo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	serveAsset(w, r, row.Logo, row.LogoType.String)
+}
+
+// LogoDark es GET /api/branding/logo-dark (público): el logo para fondos oscuros.
+func (h *BrandingHandler) LogoDark(w http.ResponseWriter, r *http.Request) {
+	row, err := h.Queries.GetBrandingLogoDark(r.Context())
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "no hay logo para fondo oscuro")
+		return
+	}
+	serveAsset(w, r, row.LogoDark, row.LogoDarkType.String)
 }
 
 // Favicon es GET /api/branding/favicon (público): el propio, o el logo.
@@ -278,6 +290,12 @@ func (h *BrandingHandler) setFile(w http.ResponseWriter, r *http.Request, kind s
 			return
 		}
 		err = h.Queries.SetBrandingLogo(ctx, db.SetBrandingLogoParams{Logo: raw, LogoType: pgtype.Text{String: mime, Valid: true}, LogoName: pgtype.Text{String: name, Valid: true}, UpdatedBy: by})
+	case "logo-dark":
+		raw, mime, name, ok := readBrandFile(w, r, maxBrandFile, brandImage)
+		if !ok {
+			return
+		}
+		err = h.Queries.SetBrandingLogoDark(ctx, db.SetBrandingLogoDarkParams{LogoDark: raw, LogoDarkType: pgtype.Text{String: mime, Valid: true}, LogoDarkName: pgtype.Text{String: name, Valid: true}, UpdatedBy: by})
 	case "favicon":
 		raw, mime, _, ok := readBrandFile(w, r, 512<<10, brandImage)
 		if !ok {
@@ -312,6 +330,8 @@ func (h *BrandingHandler) clearFile(w http.ResponseWriter, r *http.Request, kind
 	switch kind {
 	case "logo":
 		err = h.Queries.SetBrandingLogo(ctx, db.SetBrandingLogoParams{UpdatedBy: by})
+	case "logo-dark":
+		err = h.Queries.SetBrandingLogoDark(ctx, db.SetBrandingLogoDarkParams{UpdatedBy: by})
 	case "favicon":
 		err = h.Queries.SetBrandingFavicon(ctx, db.SetBrandingFaviconParams{UpdatedBy: by})
 	case "font":
@@ -338,4 +358,11 @@ func (h *BrandingHandler) DeleteFavicon(w http.ResponseWriter, r *http.Request) 
 }
 func (h *BrandingHandler) DeleteFont(w http.ResponseWriter, r *http.Request) {
 	h.clearFile(w, r, "font")
+}
+
+func (h *BrandingHandler) PutLogoDark(w http.ResponseWriter, r *http.Request) {
+	h.setFile(w, r, "logo-dark")
+}
+func (h *BrandingHandler) DeleteLogoDark(w http.ResponseWriter, r *http.Request) {
+	h.clearFile(w, r, "logo-dark")
 }

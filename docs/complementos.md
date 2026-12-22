@@ -88,7 +88,7 @@ Un servicio en cualquier lenguaje que la app solo conoce por HTTP. Va en tu `doc
 Ejemplo completo: [`complementos/servicio-ejemplo/`](complementos/servicio-ejemplo/) (Node 20, sin dependencias): una pestaña en el ticket, una acción en la entrada, configuración, el evento `entry.created` (deja un seguimiento en cada incidente nuevo) y una tarea cada 15 minutos.
 
 ```sh
-APP_TOKEN=<token de aplicación> BITACORA_URL=http://bitacora-app:8080 node servidor.mjs
+APP_TOKEN=<token de aplicación> BITACORA_URL=http://bitacora-ops-app:8080 node servidor.mjs
 ```
 
 ### Ganchos firmados

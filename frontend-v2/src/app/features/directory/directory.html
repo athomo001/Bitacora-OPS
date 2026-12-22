@@ -70,11 +70,43 @@
       }
     }
 
+    @if (selected().size > 0) {
+      <div class="dir__bulk" role="region" [attr.aria-label]="i18n.t('dir.bulk')">
+        <b>{{ i18n.tf('dir.bulkCount', selected().size) }}</b>
+        @if (perms.canWriteDirectory()) {
+          <select class="adm-input" [attr.aria-label]="i18n.t('dir.bulkMove')" [ngModel]="bulkOrg()" (ngModelChange)="bulkOrg.set($event)">
+            <option value="">{{ i18n.t('dir.bulkMove') }}</option>
+            @for (o of organizations(); track o.id) { <option [value]="o.id">{{ o.name }}</option> }
+          </select>
+          <button type="button" class="adm-btn" [disabled]="!bulkOrg() || bulkBusy()" (click)="bulkUpdate({ organizationId: bulkOrg() })">{{ i18n.t('dir.bulkApply') }}</button>
+          <select class="adm-input" [attr.aria-label]="i18n.t('dir.bulkScope')" [ngModel]="bulkScope()" (ngModelChange)="bulkScope.set($event)">
+            <option value="">{{ i18n.t('dir.bulkScope') }}</option>
+            <option value="internal">{{ i18n.t('dir.internal') }}</option>
+            <option value="external">{{ i18n.t('dir.external') }}</option>
+          </select>
+          <button type="button" class="adm-btn" [disabled]="!bulkScope() || bulkBusy()" (click)="bulkUpdate({ scope: bulkScope() === 'internal' ? 'internal' : 'external' })">{{ i18n.t('dir.bulkApply') }}</button>
+        }
+        <span class="adm-push"></span>
+        @if (perms.canDeleteDirectory()) {
+          @if (confirmBulkDelete()) {
+            <span class="adm-small">{{ i18n.tf('dir.bulkConfirm', selected().size) }}</span>
+            <button type="button" class="adm-btn" (click)="confirmBulkDelete.set(false)">{{ i18n.t('adminChecklist.cancel') }}</button>
+            <button type="button" class="adm-btn adm-btn--danger" [disabled]="bulkBusy()" (click)="bulkDelete()">{{ i18n.t('dir.delete') }}</button>
+          } @else {
+            <button type="button" class="adm-btn adm-btn--danger" (click)="confirmBulkDelete.set(true)"><mat-icon>delete_outline</mat-icon>{{ i18n.t('dir.delete') }}</button>
+          }
+        }
+        <button type="button" class="adm-btn" (click)="clearSelection()">{{ i18n.t('dir.bulkClear') }}</button>
+      </div>
+    }
+
     <div class="dir__table-wrap" [class.dir__table-wrap--loading]="loading()">
       <table class="dir-table">
         <thead>
           <tr>
-            <th [attr.aria-label]="i18n.t('dir.favorite')"></th>
+            <th [attr.aria-label]="i18n.t('dir.favorite')">
+              @if (canBulk()) { <input type="checkbox" [checked]="allSelected()" [attr.aria-label]="i18n.t('dir.selectAll')" (change)="toggleAll()" /> }
+            </th>
             <th>{{ i18n.t('teams.name') }}</th>
             <th>{{ i18n.t('dir.phone') }}</th>
             <th>{{ i18n.t('dir.email') }}</th>
@@ -87,6 +119,7 @@
           @for (person of contacts(); track person.id) {
             <tr class="dir-row" [class.dir-row--active]="editingId() === person.id">
               <td>
+                @if (canBulk()) { <input type="checkbox" [checked]="selected().has(person.id)" [attr.aria-label]="i18n.tf('dir.selectOne', person.name)" (change)="toggleSelected(person.id)" /> }
                 <button type="button" class="dir__star" [class.dir__star--on]="person.isFavorite" [disabled]="!perms.canWriteDirectory()" (click)="toggleFavorite(person)"
                   [attr.aria-label]="i18n.t(person.isFavorite ? 'dir.unfavorite' : 'dir.makeFavorite')" [attr.aria-pressed]="person.isFavorite">
                   <mat-icon>{{ person.isFavorite ? 'star' : 'star_border' }}</mat-icon>

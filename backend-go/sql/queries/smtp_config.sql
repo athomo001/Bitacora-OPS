@@ -3,7 +3,7 @@
 -- a lo sumo una fila. sqlc.narg permite pgx.ErrNoRows cuando aún no se
 -- configuró SMTP (setup inicial no completado).
 SELECT host, port, username, password_encrypted, from_address, from_name, require_tls,
-       last_test_at, last_test_ok, last_test_error
+       last_test_at, last_test_ok, last_test_error, enabled
 FROM smtp_config
 WHERE id = true;
 
@@ -23,3 +23,6 @@ ON CONFLICT (id) DO UPDATE SET
 
 -- name: RecordSMTPTest :exec
 UPDATE smtp_config SET last_test_at = now(), last_test_ok = $1, last_test_error = $2 WHERE id = true;
+
+-- name: SetSMTPEnabled :exec
+UPDATE smtp_config SET enabled = $1 WHERE id = true;

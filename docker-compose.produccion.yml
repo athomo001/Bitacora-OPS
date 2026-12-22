@@ -4,11 +4,11 @@
 # Necesita en .env PUBLIC_BASE_URL y COMPLEMENTS_PUBLIC_URL con https://
 # (docs/instalacion.md, sección 5). Pide Docker Compose 2.24 o más nuevo.
 services:
-  bitacora-app:
+  bitacora-ops-app:
     volumes: !override
       - ./respaldos-app:/backups # copias en el servidor; la carpeta debe ser del usuario 65532
 
-  caddy:
+  bitacora-ops-proxy:
     environment:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?pon en .env la dirección con https://}
       COMPLEMENTS_PUBLIC_URL: ${COMPLEMENTS_PUBLIC_URL:?pon en .env la dirección con https://}

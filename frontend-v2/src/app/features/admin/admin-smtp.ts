@@ -158,6 +158,20 @@ export class AdminSmtpComponent implements OnInit {
     }
   }
 
+  protected async toggleEnabled(): Promise<void> {
+    const current = this.saved();
+    if (!current || this.busy()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      this.applySaved(await this.api.setSmtpEnabled(!current.enabled), false);
+    } catch (error) {
+      this.error.set(problemDetail(error, this.i18n.t('smtp.enabledError')));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   protected async test(): Promise<void> {
     const to = this.testTo().trim();
     if (!EMAIL.test(to) || this.dirty() || this.busy()) return;

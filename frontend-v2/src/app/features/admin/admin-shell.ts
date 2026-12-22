@@ -6,6 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { MessageKey } from '../../core/i18n/messages';
 import { DomainModule, ModuleAccessService } from '../../core/auth/module-access.service';
+import { PermissionsService } from '../../core/auth/permissions.service';
 import { SetupService } from '../../core/setup/setup.service';
 import { AdminModulesComponent } from './admin-modules';
 import { AdminFeaturesComponent } from './admin-features';
@@ -103,7 +104,7 @@ const NAV: readonly { labelKey: MessageKey; items: readonly NavItem[] }[] = [
       { id: 'modules', icon: 'apps', labelKey: 'admin.nav.modules' },
       { id: 'features', icon: 'toggle_on', labelKey: 'admin.nav.features' },
       { id: 'glpi', icon: 'cloud_download', labelKey: 'admin.nav.glpi', requiresFeature: 'glpi_sync' },
-      { id: 'ldap', icon: 'badge', labelKey: 'admin.nav.ldap', requiresFeature: 'ldap' },
+      { id: 'ldap', icon: 'badge', labelKey: 'admin.nav.ldap' },
       { id: 'integrations', icon: 'cable', labelKey: 'admin.nav.integrations' },
       { id: 'publicLinks', icon: 'link', labelKey: 'admin.nav.publicLinks' },
       { id: 'backups', icon: 'backup', labelKey: 'admin.nav.backups' },
@@ -251,6 +252,7 @@ export class AdminShellComponent {
     return !status || status.socEnabled || status.nocEnabled;
   });
   private readonly features = inject(SystemFeaturesService);
+  private readonly perms = inject(PermissionsService);
   private readonly modulesLoaded = signal(false);
   private readonly selected = signal<AdminSection>(readSection());
   protected readonly query = signal('');
@@ -268,7 +270,8 @@ export class AdminShellComponent {
         (item) =>
           (!item.requiresModule || this.modules.has(item.requiresModule)) &&
           (!item.requiresSocOrNoc || this.socOrNoc()) &&
-          (!item.requiresFeature || this.features.isEnabled(item.requiresFeature)),
+          (!item.requiresFeature || this.features.isEnabled(item.requiresFeature)) &&
+          (item.id !== 'ldap' || !!this.perms.user()?.ldapAccess),
       ),
     })).filter(
       (group) => group.items.length > 0,

@@ -119,7 +119,7 @@ func (a *app) leadOrAuditor(h http.HandlerFunc) http.Handler {
 
 // LongRunning: un directorio lento o con grupos grandes tarda más que una pantalla.
 func (a *app) ldapAdmin(next http.HandlerFunc) http.Handler {
-	return a.admin(a.ldapHandler.RequireEnabled(middleware.LongRunning(next)))
+	return a.admin(a.ldapHandler.RequireSuperAdmin(middleware.LongRunning(next)))
 }
 
 // Complementos (spec/11 §5). La funcionalidad "complements" se revisa por

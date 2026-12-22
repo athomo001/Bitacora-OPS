@@ -92,6 +92,7 @@ go run ./cmd/legacy-etl \
 | `-dry-run` | bool | Opcional | Hace toda la carga y la deshace. Deja solo el reporte. |
 | `-report` | ruta | Opcional | Dónde guardar el reporte JSON. Por defecto, junto a la exportación. |
 | `-output-dir` | ruta | Opcional | Deja ahí un **respaldo en formato 2.0**, listo para subir en *Administración → Respaldos*. |
+| `-report-history` | `skip` \| `slim` \| `keep` | Opcional | Qué hacer con el historial de informes enviados. `skip` (por defecto) **no lo migra**: son correos con las imágenes incrustadas y en un respaldo real pesaban 908 MB (97 % imágenes; una sola se repetía en 799 informes). `slim` lo migra con las imágenes bajadas a 640 px de ancho (907 → 77 MB). `keep` lo migra tal cual. |
 
 | Variable | Descripción |
 | --- | --- |
@@ -130,6 +131,25 @@ Cómo leerlo:
 - `·` explica un **descarte o una unión**. "Unido" no es pérdida: dos registros del legacy que eran lo mismo pasan a ser uno.
 - `↳` es información de lo cargado.
 - La fila **verificación** debe quedar con `leídos = cargados`.
+
+### Atajo para el día de la implementación: `scripts/migrar-legacy.sh`
+
+Hace los pasos de arriba juntos (base de ensayo vacía, carga y respaldo 2.0), sin tocar la base `bitacora` ni el legacy:
+
+```bash
+scripts/migrar-legacy.sh respaldos/backup-<fecha>.zip              # ensayo: muestra el reporte y deshace todo
+scripts/migrar-legacy.sh respaldos/backup-<fecha>.zip --generar    # deja el respaldo 2.0 en respaldos/etl-salida/
+```
+
+En **Windows (PowerShell)**: `.\scripts\migrar-legacy.ps1 respaldos\backup-<fecha>.zip` y, con `-Generar`, además deja el respaldo 2.0. Usa el Git Bash instalado (no el de WSL) y pide Go, Docker y `migrate` en el PATH. La ruta del respaldo va sin barra inicial.
+
+Después, **a mano**: *Administración → Respaldos* → arrastrar el `.enc` → **Restaurar · reemplazar** (escribiendo `RESTAURAR`; reemplaza todo lo que haya en esa instalación). Para que la 2.0 lo abra, el `.env` desde el que corriste el script debe tener la **misma `APP_ENCRYPTION_KEY`** que la instalación destino (o define `ETL_OUTPUT_PASSPHRASE`).
+
+Qué conserva y qué no (respaldo revisado el 2026-12-22):
+
+- **Se migra todo lo que la 2.0 usa**: usuarios y permisos, clientes y servicios, directorio, entradas, checklists, escalamiento y flujos de llamada, RACI, guardias y dotación, complementos, reglas de alerta, configuración y marca, auditoría.
+- **Autores que ya no existen en el legacy:** una entrada o un checklist guardaba el id y el nombre de su autor; si el usuario se borró después, no venía en la exportación y su historial se perdía (320 registros en el respaldo revisado). Ahora se crea como **usuario desactivado**, sin permisos y con una contraseña al azar que nadie conoce: aparece como autor y no puede entrar. Solo lo usan entradas y checklists; guardias, dotación y notas de alguien que no existe siguen descartándose.
+- **No se migra** (por diseño): `tokenDenylist`, `avisoLogs`, `apiLogs`, `customFonts`, `glpiConfigs`, `logForwardingConfigs`, `complementSharedRecords`; y, por defecto, el historial de informes (`-report-history`).
 
 ### Llevar el resultado a la 2.0
 
@@ -229,3 +249,7 @@ flowchart LR
 | `Por seguridad la base de ensayo debe tener 'etl' en el nombre` | `ETL_DB_NAME` apunta a otra base. | Usa un nombre con "etl"; el script se niega a borrar otra base. |
 | La 2.0 no abre el respaldo de `-output-dir` | Se generó con otra `APP_ENCRYPTION_KEY`. | Corre el ETL con la misma llave de la instalación destino, o usa `ETL_OUTPUT_PASSPHRASE`. |
 | "guardia de alguien que no viene en la exportación" | El usuario fue borrado en el legacy. | Esperado: el reporte lo informa y esas guardias no se cargan. |
+
+### Administradores y el dominio (LDAP)
+
+Los administradores del sistema anterior quedan con **«Contraseña de la Bitácora»** (`auth_source = local`): entran con su contraseña y no preguntan al dominio. Así, al encender LDAP, nadie se queda fuera. Los demás usuarios quedan en «Del dominio» (`auto`). Para pasar un administrador al dominio, cámbialo en Usuarios y grupos.

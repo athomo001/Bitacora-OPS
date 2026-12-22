@@ -148,8 +148,8 @@ Para programar con el backend corriendo en tu máquina (`go run`) y correr las p
 flowchart LR
     U[Navegador] -->|"HTTP :8081"| C[Caddy]
     U -->|":8082 complementos"| C
-    C --> A["bitacora-app<br/>Go + Angular embebido"]
-    A --> D[("PostgreSQL 18<br/>bitacora-db")]
+    C --> A["bitacora-ops-app<br/>Go + Angular embebido"]
+    A --> D[("PostgreSQL 18<br/>bitacora-ops-db")]
     A -->|SMTP| M[Servidor de correo]
     A -.->|"opcional, solo lectura"| G[GLPI]
 ```
@@ -157,7 +157,7 @@ flowchart LR
 Son tres contenedores:
 
 - **Caddy** es la única puerta de entrada.
-- **bitacora-app** es un binario Go que sirve la API y el frontend Angular compilado dentro del mismo binario. Las tareas programadas (reportes de turno, recordatorios, resumen diario, respaldos, importación desde GLPI) corren dentro del mismo proceso.
+- **bitacora-ops-app** es un binario Go que sirve la API y el frontend Angular compilado dentro del mismo binario. Las tareas programadas (reportes de turno, recordatorios, resumen diario, respaldos, importación desde GLPI) corren dentro del mismo proceso.
 - **PostgreSQL 18** guarda los datos.
 
 No hay Redis, ni colas, ni Kubernetes. Detalle en **[docs/arquitectura.md](docs/arquitectura.md)**.

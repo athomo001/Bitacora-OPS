@@ -219,9 +219,20 @@ func TestLdap_ElDirectorioValidaYLasAreasNoSeTocan(t *testing.T) {
 	if w := call(asAdmin, cfgH.PutConfig, http.MethodPut, cfg); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "ldap-test-failed") {
 		t.Fatalf("guardar con la contraseña de servicio mala: %d %s", w.Code, w.Body)
 	}
+	// «Guardar igual» (como en Kudawiki): queda guardada aunque no conecte, y la prueba dice que falló.
+	cfg["force"] = true
+	if w := call(asAdmin, cfgH.PutConfig, http.MethodPut, cfg); w.Code != http.StatusOK || strings.Contains(w.Body.String(), `"ok":true`) {
+		t.Fatalf("guardar igual: %d %s", w.Code, w.Body)
+	}
+	delete(cfg, "force")
 	cfg["bindPassword"] = "clave-servicio"
-	if w := call(asAdmin, cfgH.PutConfig, http.MethodPut, cfg); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "clave-servicio") {
+	if w := call(asAdmin, cfgH.PutConfig, http.MethodPut, cfg); w.Code != http.StatusOK || strings.Contains(w.Body.String(), "clave-servicio") ||
+		!strings.Contains(w.Body.String(), `"name":"bind","status":"ok"`) {
 		t.Fatalf("guardar: %d %s", w.Code, w.Body)
+	}
+	// El ojo: la contraseña guardada se ve solo con este pedido (queda auditado).
+	if w := call(asAdmin, cfgH.Password, http.MethodGet, nil); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "clave-servicio") {
+		t.Fatalf("ver la contraseña de servicio: %d %s", w.Code, w.Body)
 	}
 	// La contraseña guardada se reusa, pero nunca hacia un servidor nuevo.
 	delete(cfg, "bindPassword")
@@ -317,6 +328,23 @@ func TestLdap_ElDirectorioValidaYLasAreasNoSeTocan(t *testing.T) {
 	if err != nil || !h.passwordMatches(ctx, adminUser, "Local-del-admin1") || !h.passwordMatches(ctx, adminUser, "Dominio-del-otro") || h.passwordMatches(ctx, adminUser, "otra") {
 		t.Fatalf("confirmar la contraseña del admin de .env: %v", err)
 	}
+	// Un administrador «both» entra con la de la Bitácora o con la del dominio, sin vincularse.
+	both := local("bos"+n, "bos"+n+"@test.local", "Local-del-both1", "both", "admin")
+	dir.people["CN=Both,DC=empresa,DC=local"] = fakePerson{"bos" + n, "Both Admin", "bothdom" + n + "@test.local", "Dominio-del-both"}
+	before = dir.binds
+	if c := login("bos"+n, "Local-del-both1"); c != http.StatusOK || dir.binds != before {
+		t.Fatalf("both con la de la Bitácora: %d (no debe ir al directorio)", c)
+	}
+	if c := login("bos"+n, "Dominio-del-both"); c != http.StatusOK {
+		t.Fatalf("both con la del dominio: %d", c)
+	}
+	if s := text(`SELECT auth_source || ' ' || coalesce(ldap_dn, '-') FROM users WHERE id = $1`, both); s != "both -" {
+		t.Fatalf("both no se vincula: %q", s)
+	}
+	if c := login("bos"+n, "ninguna"); c != http.StatusUnauthorized {
+		t.Fatalf("both con otra contraseña: %d", c)
+	}
+
 	// Coincidir solo en el correo no alcanza para entrar como el admin.
 	dir.people["CN=Falso,DC=empresa,DC=local"] = fakePerson{"falso" + n, "Falso", "adm" + n + "@test.local", "Dominio-del-falso"}
 	// S-40: por correo nunca se toma una cuenta admin; crear una nueva choca
@@ -385,7 +413,80 @@ func TestLdap_ElDirectorioValidaYLasAreasNoSeTocan(t *testing.T) {
 	if c := login("cmora"+n, "Local-de-carla-1"); c != http.StatusOK {
 		t.Fatalf("no vinculada con el directorio caído: %d", c)
 	}
+	if c := login("bos"+n, "Local-del-both1"); c != http.StatusOK {
+		t.Fatalf("both con el directorio caído: %d", c)
+	}
 
+	// «both» es solo para administradores.
+	{
+		u := &UsersHandler{Queries: q, AuditLog: auditLog}
+		r := httptest.NewRequest(http.MethodPatch, "/", strings.NewReader(`{"authSource":"both"}`)).WithContext(asAdmin)
+		r.SetPathValue("id", ana.String())
+		w := httptest.NewRecorder()
+		u.Patch(w, r)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("both para un usuario común: %d %s", w.Code, w.Body)
+		}
+	}
+	// Super admin: lo da otro super admin (aquí la cuenta de arranque), solo a un
+	// administrador, y es quien puede administrar el directorio.
+	{
+		u := &UsersHandler{Queries: q, AuditLog: auditLog}
+		patch := func(who uuid.UUID, body string) *httptest.ResponseRecorder {
+			r := httptest.NewRequest(http.MethodPatch, "/", strings.NewReader(body)).WithContext(asAdmin)
+			r.SetPathValue("id", who.String())
+			w := httptest.NewRecorder()
+			u.Patch(w, r)
+			return w
+		}
+		// Excepción de arranque: sin super admin, un admin común solo se lo da a sí mismo y solo el primero.
+		// (La base de prueba puede traer uno: dentro de esta transacción, que se deshace, no hay ninguno.)
+		exec(`UPDATE users SET is_super_admin = false WHERE is_super_admin`)
+		first := local("pr1"+n, "pr1"+n+"@test.local", "Local-del-primero1", "local", "admin")
+		second := local("pr2"+n, "pr2"+n+"@test.local", "Local-del-segundo1", "local", "admin")
+		patchAs := func(actor, who uuid.UUID, body string) *httptest.ResponseRecorder {
+			c := middleware.WithUser(ctx, middleware.AuthenticatedUser{ID: actor, Role: "admin"})
+			r := httptest.NewRequest(http.MethodPatch, "/", strings.NewReader(body)).WithContext(c)
+			r.SetPathValue("id", who.String())
+			w := httptest.NewRecorder()
+			u.Patch(w, r)
+			return w
+		}
+		if w := patchAs(first, second, `{"superAdmin":true}`); w.Code != http.StatusForbidden {
+			t.Fatalf("el primero no puede subir a otro: %d %s", w.Code, w.Body)
+		}
+		if w := patchAs(first, first, `{"superAdmin":true}`); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"isSuperAdmin":true`) {
+			t.Fatalf("el primero se sube a sí mismo: %d %s", w.Code, w.Body)
+		}
+		if w := patchAs(second, second, `{"superAdmin":true}`); w.Code != http.StatusForbidden {
+			t.Fatalf("el segundo ya no puede subirse: %d %s", w.Code, w.Body)
+		}
+		if w := patchAs(first, second, `{"superAdmin":true}`); w.Code != http.StatusOK {
+			t.Fatalf("el super admin sí sube a otro: %d %s", w.Code, w.Body)
+		}
+		if w := patch(ana, `{"superAdmin":true}`); w.Code != http.StatusBadRequest {
+			t.Fatalf("super admin a un usuario común: %d %s", w.Code, w.Body)
+		}
+		if w := patch(admin, `{"superAdmin":false}`); w.Code != http.StatusConflict {
+			t.Fatalf("quitarse el propio super admin: %d %s", w.Code, w.Body)
+		}
+		if w := patch(both, `{"superAdmin":true}`); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"isSuperAdmin":true`) {
+			t.Fatalf("dar super admin: %d %s", w.Code, w.Body)
+		}
+		bothUser, _ := q.GetUserByID(ctx, both)
+		if !CanManageLDAP(ctx, q, bothUser) || !isDualAccount(bothUser) {
+			t.Fatal("el super admin administra el directorio y entra con las dos contraseñas")
+		}
+		plain := local("pla"+n, "pla"+n+"@test.local", "Local-del-plano1", "local", "admin")
+		plainUser, _ := q.GetUserByID(ctx, plain)
+		if CanManageLDAP(ctx, q, plainUser) {
+			t.Fatal("un admin común no ve el directorio si ya hay un super admin")
+		}
+		// Quien deja de ser administrador deja de ser super admin.
+		if w := patch(both, `{"role":"user"}`); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"isSuperAdmin":false`) {
+			t.Fatalf("bajar de rol quita el super admin: %d %s", w.Code, w.Body)
+		}
+	}
 	// Pasar a Ana a «solo local» desde la ficha la desvincula.
 	u := &UsersHandler{Queries: q, AuditLog: auditLog}
 	r := httptest.NewRequest(http.MethodPatch, "/", strings.NewReader(`{"authSource":"local"}`)).WithContext(asAdmin)
@@ -532,7 +633,7 @@ func TestLdap_ReglasPorUbicarYSincronizacion(t *testing.T) {
 	call(asAdmin, h.CreateRule, "/rules", "", map[string]any{"groupId": g2, "departmentId": depB, "areaCode": "b1" + n}, http.StatusCreated)
 	call(asAdmin, h.SetOptions, "/options", "", map[string]bool{"requireRule": true}, 200)
 
-	has(call(asAdmin, h.TestUser, "/test-user", "", map[string]string{"username": "Uno" + n}, 200), `"Grupo 1"`, `"Otro"`, `"via":"Grupo 1"`, `"account":false`)
+	has(call(asAdmin, h.TestUser, "/test-user", "", map[string]string{"username": "Uno" + n}, 200), `"Grupo 1"`, `"Otro"`, `"via":"Grupo 1"`, `"account":false`, `"enabled":true`, `"filter":"(\u0026`, `"attributes":["`, `"groupDetail":[{`)
 	has(call(asAdmin, h.TestUser, "/test-user", "", map[string]string{"username": "Fuera" + n}, 200), `"reason":"no_rule"`)
 	login("Uno", 200)
 	login("Dos", 200)

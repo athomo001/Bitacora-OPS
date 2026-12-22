@@ -14,7 +14,7 @@ Bitácora Ops se configura en dos lugares:
 
 ## 1. Variables de entorno
 
-Docker Compose lee el `.env` de la raíz del repositorio y le pasa los valores al contenedor `bitacora-app`. La plantilla es [`.env.example`](../.env.example).
+Docker Compose lee el `.env` de la raíz del repositorio y le pasa los valores al contenedor `bitacora-ops-app`. La plantilla es [`.env.example`](../.env.example).
 
 ### Obligatorias
 

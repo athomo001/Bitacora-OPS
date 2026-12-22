@@ -77,6 +77,14 @@ func containsStr(list []string, v string) bool {
 // migrateReportHistory trae los informes y boletines enviados (reportHistories
 // del legacy, los últimos 500): tipo, título, html y quién lo envió.
 func (m *Migrator) migrateReportHistory(ctx context.Context) error {
+	if m.reportMode == "" || m.reportMode == "skip" {
+		n := len(m.ex.Data["reportHistories"])
+		step := newStep("historial de reportes", n)
+		step.Skipped["no se migra (-report-history skip): son correos con imágenes incrustadas y pesan cientos de MB"] = n
+		m.ex.read["reportHistories"] = true
+		m.rep.Steps = append(m.rep.Steps, step)
+		return nil
+	}
 	var rows []struct {
 		ID                string `json:"_id"`
 		Type              string `json:"type"`
@@ -91,7 +99,13 @@ func (m *Migrator) migrateReportHistory(ctx context.Context) error {
 	}
 	step := newStep("historial de reportes", len(rows))
 	m.rep.Steps = append(m.rep.Steps, step)
+	cache, before, after := map[[32]byte]string{}, 0, 0
 	for _, r := range rows {
+		if m.reportMode == "slim" {
+			before += len(r.HTML)
+			r.HTML = slimReportImages(r.HTML, cache)
+			after += len(r.HTML)
+		}
 		kind := map[string]string{"report": "incident", "newsletter": "bulletin"}[r.Type]
 		if kind == "" || strings.TrimSpace(r.HTML) == "" {
 			step.skip("sin tipo o sin contenido")
@@ -111,6 +125,9 @@ func (m *Migrator) migrateReportHistory(ctx context.Context) error {
 			return err
 		}
 		step.Loaded++
+	}
+	if m.reportMode == "slim" {
+		step.note("imágenes grandes reducidas a %d px de ancho: el HTML pasó de %.0f MB a %.0f MB", slimMaxWidth, float64(before)/1e6, float64(after)/1e6)
 	}
 	return nil
 }

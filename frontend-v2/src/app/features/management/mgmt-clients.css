@@ -472,3 +472,6 @@ button.mc__row:hover {
   height: 8px;
 }
 
+
+.mc__ct { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); }
+.mc__ctd { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; }

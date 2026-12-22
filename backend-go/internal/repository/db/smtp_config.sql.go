@@ -13,7 +13,7 @@ import (
 
 const getSMTPConfig = `-- name: GetSMTPConfig :one
 SELECT host, port, username, password_encrypted, from_address, from_name, require_tls,
-       last_test_at, last_test_ok, last_test_error
+       last_test_at, last_test_ok, last_test_error, enabled
 FROM smtp_config
 WHERE id = true
 `
@@ -29,6 +29,7 @@ type GetSMTPConfigRow struct {
 	LastTestAt        pgtype.Timestamptz `json:"last_test_at"`
 	LastTestOk        pgtype.Bool        `json:"last_test_ok"`
 	LastTestError     pgtype.Text        `json:"last_test_error"`
+	Enabled           bool               `json:"enabled"`
 }
 
 // smtp_config es singleton (id BOOLEAN PRIMARY KEY DEFAULT true), siempre hay
@@ -48,6 +49,7 @@ func (q *Queries) GetSMTPConfig(ctx context.Context) (GetSMTPConfigRow, error) {
 		&i.LastTestAt,
 		&i.LastTestOk,
 		&i.LastTestError,
+		&i.Enabled,
 	)
 	return i, err
 }
@@ -101,5 +103,14 @@ func (q *Queries) UpsertSMTPConfig(ctx context.Context, arg UpsertSMTPConfigPara
 		arg.FromName,
 		arg.RequireTls,
 	)
+	return err
+}
+
+const setSMTPEnabled = `-- name: SetSMTPEnabled :exec
+UPDATE smtp_config SET enabled = $1 WHERE id = true
+`
+
+func (q *Queries) SetSMTPEnabled(ctx context.Context, enabled bool) error {
+	_, err := q.db.Exec(ctx, setSMTPEnabled, enabled)
 	return err
 }

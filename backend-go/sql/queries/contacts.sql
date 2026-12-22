@@ -160,3 +160,16 @@ WHERE m.contact_id = sqlc.arg('duplicate_id')
 
 -- name: DeactivateLeftoverMemberships :exec
 UPDATE team_members SET active = false WHERE contact_id = sqlc.arg('duplicate_id');
+
+-- name: BulkSoftDeleteContacts :execrows
+-- Borrado lógico masivo. Los contactos sincronizados desde Usuarios no se tocan.
+UPDATE contacts SET active = false, updated_at = now()
+WHERE id = ANY(sqlc.arg('ids')::uuid[]) AND active AND source <> 'user_sync';
+
+-- name: BulkUpdateContacts :execrows
+-- Mueve de organización y/o cambia el ámbito de varios contactos a la vez; lo que viene NULL no cambia.
+UPDATE contacts SET
+  organization_id = COALESCE(sqlc.narg('organization_id')::uuid, organization_id),
+  scope = COALESCE(sqlc.narg('scope')::contact_scope, scope),
+  updated_at = now()
+WHERE id = ANY(sqlc.arg('ids')::uuid[]) AND active AND source <> 'user_sync';

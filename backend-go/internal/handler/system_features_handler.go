@@ -88,6 +88,14 @@ func (h *SystemFeaturesHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		payload = trimmed
 	}
 
+	// Prender o apagar el ingreso con el dominio es del super admin, como el resto del LDAP.
+	if code == ldapFeature {
+		me, _ := middleware.UserFromContext(ctx)
+		if u, err := h.Queries.GetUserByID(ctx, me.ID); err != nil || !CanManageLDAP(ctx, h.Queries, u) {
+			problemdetails.Write(w, r, http.StatusForbidden, "super-admin-required", "el directorio (LDAP) solo lo administra un super admin")
+			return
+		}
+	}
 	// La Ticketera es un módulo más: no se apaga si SOC y NOC ya están apagados.
 	if code == ticketsFeature && !*req.IsEnabled {
 		if flags, err := repository.ModuleFlags(ctx, h.Queries); err == nil && !flags.SOC && !flags.NOC {

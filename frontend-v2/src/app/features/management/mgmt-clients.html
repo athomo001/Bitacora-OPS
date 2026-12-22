@@ -201,6 +201,21 @@
           } @empty { <p class="mc__none">{{ i18n.t('mg.s.noComms') }}</p> }
         </section>
       }
+      @if (tab() === 'summary' && contacts(); as list) {
+        <section class="mc__sec">
+          <h3>{{ i18n.t('mg.s.contacts') }} <span class="adm-cnt">{{ list.length }}</span></h3>
+          @for (p of list; track p.id) {
+            <div class="mc__ct">
+              <span class="mc__main">{{ p.name }}@if (p.position) {<span class="adm-hint">{{ p.position }}</span>}</span>
+              <span class="mc__ctd">
+                @if (p.email) { <a class="mc__link" [href]="'mailto:' + p.email"><mat-icon>mail</mat-icon>{{ p.email }}</a> }
+                @if (p.phone) { <a class="mc__link" [href]="'tel:' + p.phone"><mat-icon>call</mat-icon>{{ p.phone }}</a> }
+              </span>
+            </div>
+          } @empty { <p class="mc__none">{{ i18n.t('mg.s.noContacts') }}</p> }
+          <a class="mc__link" routerLink="/directory"><mat-icon>contacts</mat-icon>{{ i18n.t('mg.s.openDirectory') }}</a>
+        </section>
+      }
       <div class="mc__end"></div>
     } @else if (!error()) {
       <p class="adm-empty">…</p>

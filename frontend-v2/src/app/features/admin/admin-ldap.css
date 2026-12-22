@@ -149,3 +149,208 @@ mat-icon {
 }
 
 
+
+/* ===== Conexión, como el Directorio de Kudawiki ===== */
+
+.ld-head .adm-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Un bloque de ajustes: a la izquierda qué es, a la derecha los campos. */
+.ld-settings {
+  padding: 0 20px;
+}
+
+.ld-set {
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) minmax(0, 560px);
+  gap: 12px 48px;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ld-set:last-of-type {
+  border-bottom: none;
+}
+
+.ld-set h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.ld-set header p {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.ld-set__fields {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+}
+
+.ld-set__fields textarea {
+  resize: vertical;
+}
+
+.ld-fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+/* El tipo de directorio: filas que se eligen enteras. */
+.ld-choices {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.ld-choice {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ld-choice:first-child {
+  border-top: none;
+}
+
+.ld-choice:has(input:checked) {
+  background: var(--accent-soft);
+}
+
+.ld-choice input,
+.ld-check input {
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.ld-check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ld-check > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ld-check--warn strong {
+  color: var(--status-warning);
+}
+
+.ld-secret {
+  display: flex;
+  gap: 6px;
+}
+
+.ld-secret .adm-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ld-secret__eye {
+  flex: none;
+}
+
+.ld-port {
+  width: 112px;
+}
+
+.ld-attr {
+  max-width: 320px;
+}
+
+.ld-savebar {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -20px;
+  background: var(--bg-surface);
+}
+
+/* La prueba: cada paso en una línea, con su estado en texto y color (nunca solo color). */
+.ld-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.ld-server {
+  margin: 14px 0 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.ld-steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.ld-steps li {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+
+.ld-steps small {
+  display: block;
+  color: var(--text-secondary);
+}
+
+.ld-steps__status {
+  font-weight: 600;
+}
+
+.ld-steps__ok .ld-steps__status {
+  color: var(--status-ok);
+}
+
+.ld-steps__warn .ld-steps__status {
+  color: var(--status-warning);
+}
+
+.ld-steps__fail .ld-steps__status {
+  color: var(--status-critical);
+}
+
+/* Lo que contestó el servidor, tal cual: puede ser largo y sin espacios. */
+.ld-detail {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-hover);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ld-force {
+  margin: 8px 0;
+}
+
+.ld-force__open {
+  margin-left: 8px;
+}

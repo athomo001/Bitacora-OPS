@@ -107,6 +107,8 @@ func (a *app) clientsRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /api/directory", a.withCapability(capDirectoryWrite, a.directoryHandler.Create))
 	mux.Handle("PUT /api/directory/{id}", a.withCapability(capDirectoryWrite, a.directoryHandler.Update))
 	mux.Handle("DELETE /api/directory/{id}", a.withCapability(capDirectoryDelete, a.directoryHandler.Delete))
+	mux.Handle("POST /api/directory/bulk-delete", a.withCapability(capDirectoryDelete, a.directoryHandler.BulkDelete))
+	mux.Handle("POST /api/directory/bulk-update", a.withCapability(capDirectoryWrite, a.directoryHandler.BulkUpdate))
 	mux.Handle("POST /api/directory/import-csv", a.withCapability(capDirectoryWrite, middleware.LongRunning(a.directoryHandler.ImportCSV)))
 	mux.Handle("POST /api/directory/merge-duplicates", a.admin(a.directoryHandler.MergeDuplicates))
 	mux.Handle("GET /api/contacts/{id}/channels", a.authed(a.directoryHandler.ListContactChannels))

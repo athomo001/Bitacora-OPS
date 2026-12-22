@@ -31,7 +31,7 @@ func (q *Queries) ClaimLdapPending(ctx context.Context, arg ClaimLdapPendingPara
 }
 
 const countLocalAdmins = `-- name: CountLocalAdmins :one
-SELECT count(*) FROM users WHERE role = 'admin' AND active AND auth_source = 'local'
+SELECT count(*) FROM users WHERE role = 'admin' AND active AND auth_source IN ('local', 'both')
 `
 
 // Administradores activos que entran sin depender del directorio.
@@ -75,7 +75,7 @@ func (q *Queries) CreateLdapRule(ctx context.Context, arg CreateLdapRuleParams) 
 const createLdapUser = `-- name: CreateLdapUser :one
 INSERT INTO users (username, email, full_name, password_hash, role, must_change_password, auth_source, ldap_dn, ldap_guid)
 VALUES ($1, $2, $3, $4, 'user', false, 'ldap', $5, $6)
-RETURNING id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending
+RETURNING id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin
 `
 
 type CreateLdapUserParams struct {
@@ -132,6 +132,7 @@ func (q *Queries) CreateLdapUser(ctx context.Context, arg CreateLdapUserParams) 
 		&i.LdapGuid,
 		&i.LdapDepartmentID,
 		&i.LdapPending,
+		&i.IsSuperAdmin,
 	)
 	return i, err
 }
@@ -222,7 +223,7 @@ func (q *Queries) GetLdapConfig(ctx context.Context) (LdapConfig, error) {
 }
 
 const getUserByLdapIdentity = `-- name: GetUserByLdapIdentity :one
-SELECT id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending FROM users
+SELECT id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin FROM users
 WHERE ldap_guid = $1 OR lower(ldap_dn) = lower($2)
 ORDER BY (ldap_guid IS NOT DISTINCT FROM $1) DESC LIMIT 1
 `
@@ -269,6 +270,7 @@ func (q *Queries) GetUserByLdapIdentity(ctx context.Context, arg GetUserByLdapId
 		&i.LdapGuid,
 		&i.LdapDepartmentID,
 		&i.LdapPending,
+		&i.IsSuperAdmin,
 	)
 	return i, err
 }
@@ -277,7 +279,7 @@ const linkUserToLdap = `-- name: LinkUserToLdap :one
 UPDATE users SET auth_source = 'ldap', ldap_dn = $1, ldap_guid = $2, must_change_password = false,
   reset_password_token_hash = NULL, reset_password_expires_at = NULL, updated_at = now()
 WHERE id = $3
-RETURNING id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending
+RETURNING id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin
 `
 
 type LinkUserToLdapParams struct {
@@ -324,12 +326,13 @@ func (q *Queries) LinkUserToLdap(ctx context.Context, arg LinkUserToLdapParams) 
 		&i.LdapGuid,
 		&i.LdapDepartmentID,
 		&i.LdapPending,
+		&i.IsSuperAdmin,
 	)
 	return i, err
 }
 
 const listLdapAccounts = `-- name: ListLdapAccounts :many
-SELECT id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending FROM users WHERE auth_source = 'ldap' AND active ORDER BY username
+SELECT id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin FROM users WHERE auth_source = 'ldap' AND active ORDER BY username
 `
 
 func (q *Queries) ListLdapAccounts(ctx context.Context) ([]User, error) {
@@ -374,6 +377,7 @@ func (q *Queries) ListLdapAccounts(ctx context.Context) ([]User, error) {
 			&i.LdapGuid,
 			&i.LdapDepartmentID,
 			&i.LdapPending,
+			&i.IsSuperAdmin,
 		); err != nil {
 			return nil, err
 		}
@@ -586,7 +590,7 @@ const setUserAuthSource = `-- name: SetUserAuthSource :one
 UPDATE users SET auth_source = $1, ldap_dn = NULL, ldap_guid = NULL,
   ldap_department_id = NULL, ldap_pending = false, ldap_password_hash = NULL, ldap_password_verified_at = NULL, updated_at = now()
 WHERE id = $2
-RETURNING id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending
+RETURNING id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin
 `
 
 type SetUserAuthSourceParams struct {
@@ -632,6 +636,7 @@ func (q *Queries) SetUserAuthSource(ctx context.Context, arg SetUserAuthSourcePa
 		&i.LdapGuid,
 		&i.LdapDepartmentID,
 		&i.LdapPending,
+		&i.IsSuperAdmin,
 	)
 	return i, err
 }
@@ -701,5 +706,31 @@ func (q *Queries) UpdateLdapConfig(ctx context.Context, arg UpdateLdapConfigPara
 		arg.GroupDn,
 		arg.TimeoutSeconds,
 	)
+	return err
+}
+
+const countSuperAdmins = `-- name: CountSuperAdmins :one
+SELECT count(*) FROM users WHERE is_super_admin AND active
+`
+
+func (q *Queries) CountSuperAdmins(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countSuperAdmins)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const setUserSuperAdmin = `-- name: SetUserSuperAdmin :exec
+UPDATE users SET is_super_admin = $1, updated_at = now() WHERE id = $2
+`
+
+type SetUserSuperAdminParams struct {
+	IsSuperAdmin bool      `json:"is_super_admin"`
+	ID           uuid.UUID `json:"id"`
+}
+
+// Super admin: administrador que ve el directorio y entra con las dos contraseñas.
+func (q *Queries) SetUserSuperAdmin(ctx context.Context, arg SetUserSuperAdminParams) error {
+	_, err := q.db.Exec(ctx, setUserSuperAdmin, arg.IsSuperAdmin, arg.ID)
 	return err
 }

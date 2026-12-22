@@ -132,6 +132,8 @@ type patchUserRequest struct {
 	// De dónde sale la contraseña (spec/20): auto (la del dominio si está en
 	// el directorio) o local (solo la de la Bitácora). ldap lo pone el ingreso.
 	AuthSource *string `json:"authSource"`
+	// Super admin: solo lo da o quita otro super admin (no a uno mismo).
+	SuperAdmin *bool `json:"superAdmin"`
 }
 
 func (h *UsersHandler) Patch(w http.ResponseWriter, r *http.Request) {
@@ -164,9 +166,46 @@ func (h *UsersHandler) Patch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if req.AuthSource != nil && *req.AuthSource != authSourceAuto && *req.AuthSource != authSourceLocal {
-		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "origen de la contraseña: auto o local")
+	if req.SuperAdmin != nil {
+		me, _ := middleware.UserFromContext(ctx)
+		actor, err := h.Queries.GetUserByID(ctx, me.ID)
+		if err != nil || !CanManageLDAP(ctx, h.Queries, actor) {
+			problemdetails.Write(w, r, http.StatusForbidden, "super-admin-required", "solo un super admin puede dar o quitar ese rol")
+			return
+		}
+		if me.ID == id && !*req.SuperAdmin {
+			problemdetails.Write(w, r, http.StatusConflict, "self-lockout", "no puedes quitarte tu propio rol de super admin")
+			return
+		}
+		// Excepción de arranque: sin ningún super admin (y sin cuenta de arranque),
+		// un admin puede darse el rol a sí mismo, y solo el primero que lo haga.
+		if !actor.IsSuperAdmin && !isEnvAdmin(actor) {
+			if me.ID != id || !*req.SuperAdmin || (req.Role != nil && *req.Role != "admin") {
+				problemdetails.Write(w, r, http.StatusForbidden, "super-admin-required", "mientras no haya super admin, un admin solo puede darse el rol a sí mismo")
+				return
+			}
+			if !h.claimFirstSuperAdmin(ctx, id) {
+				problemdetails.Write(w, r, http.StatusConflict, "super-admin-exists", "ya hay un super admin: pídele el rol a él")
+				return
+			}
+			h.AuditLog.Log(ctx, "users.super-admin.claim", audit.LevelWarn, audit.Success(), map[string]any{"userId": id.String()})
+			req.SuperAdmin = nil
+		}
+		if req.SuperAdmin != nil && *req.SuperAdmin && (req.Role != nil && *req.Role != "admin") {
+			problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "un super admin es administrador")
+			return
+		}
+	}
+	if req.AuthSource != nil && *req.AuthSource != authSourceAuto && *req.AuthSource != authSourceLocal && *req.AuthSource != authSourceBoth {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "origen de la contraseña: auto, local o both")
 		return
+	}
+	// «both» (contraseña de la Bitácora o del dominio) es solo para administradores.
+	if req.AuthSource != nil && *req.AuthSource == authSourceBoth {
+		if cur, err := h.Queries.GetUserByID(ctx, id); err != nil || cur.Role != db.UserRoleAdmin {
+			problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "«both» es solo para administradores")
+			return
+		}
 	}
 	if req.MustChangePassword != nil && *req.MustChangePassword {
 		if cur, err := h.Queries.GetUserByID(ctx, id); err == nil && domainManaged(ctx, h.Queries, cur) && req.AuthSource == nil {
@@ -203,12 +242,43 @@ func (h *UsersHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Quien deja de ser administrador deja de ser super admin (lo exige la base).
+	wantSuper := req.SuperAdmin
+	if req.Role != nil && *req.Role != "admin" {
+		off := false
+		wantSuper = &off
+	}
+	if wantSuper != nil && *wantSuper {
+		cur, err := h.Queries.GetUserByID(ctx, id)
+		if err != nil || (cur.Role != db.UserRoleAdmin && (req.Role == nil || *req.Role != "admin")) {
+			problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "un super admin es administrador")
+			return
+		}
+	}
+	// Quitar la marca va antes de bajar el rol (la base lo exige); ponerla, después.
+	setSuper := func() bool {
+		if err := h.Queries.SetUserSuperAdmin(ctx, db.SetUserSuperAdminParams{ID: id, IsSuperAdmin: *wantSuper}); err != nil {
+			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo cambiar el rol de super admin")
+			return false
+		}
+		return true
+	}
+	if wantSuper != nil && !*wantSuper && !setSuper() {
+		return
+	}
 	user, err := h.Queries.UpdateUserAdmin(ctx, params)
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "usuario no encontrado")
 		return
 	}
 	details := map[string]any{"userId": id.String()}
+	if wantSuper != nil {
+		if *wantSuper && !setSuper() {
+			return
+		}
+		user.IsSuperAdmin = *wantSuper
+		details["superAdmin"] = *wantSuper
+	}
 	if req.AuthSource != nil && *req.AuthSource != user.AuthSource {
 		if user, err = h.Queries.SetUserAuthSource(ctx, db.SetUserAuthSourceParams{ID: id, AuthSource: *req.AuthSource}); err != nil {
 			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo cambiar el origen de la contraseña")
@@ -397,4 +467,34 @@ func (h *UsersHandler) Cargos(w http.ResponseWriter, r *http.Request) {
 		out = append(out, cargoDTO{Cargo: row.Cargo, People: row.People})
 	}
 	writeData(w, http.StatusOK, out)
+}
+
+// claimFirstSuperAdmin marca a id como super admin solo si todavía no hay ninguno.
+// Va en una transacción con un candado, para que dos admin a la vez no lleguen
+// los dos (sin Pool, como en las pruebas, sin candado).
+func (h *UsersHandler) claimFirstSuperAdmin(ctx context.Context, id uuid.UUID) bool {
+	q := h.Queries
+	if h.Pool != nil {
+		tx, err := h.Pool.Begin(ctx)
+		if err != nil {
+			return false
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(7401)`); err != nil {
+			return false
+		}
+		q = h.Queries.WithTx(tx)
+		if !claimWith(ctx, q, id) {
+			return false
+		}
+		return tx.Commit(ctx) == nil
+	}
+	return claimWith(ctx, q, id)
+}
+
+func claimWith(ctx context.Context, q *db.Queries, id uuid.UUID) bool {
+	if n, err := q.CountSuperAdmins(ctx); err != nil || n > 0 {
+		return false
+	}
+	return q.SetUserSuperAdmin(ctx, db.SetUserSuperAdminParams{ID: id, IsSuperAdmin: true}) == nil
 }

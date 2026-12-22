@@ -2926,6 +2926,7 @@ type User struct {
 	LdapGuid               pgtype.Text        `json:"ldap_guid"`
 	LdapDepartmentID       pgtype.UUID        `json:"ldap_department_id"`
 	LdapPending            bool               `json:"ldap_pending"`
+	IsSuperAdmin           bool               `json:"is_super_admin"`
 }
 
 type UserPermissionGroup struct {

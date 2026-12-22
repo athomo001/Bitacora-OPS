@@ -21,7 +21,7 @@ Hay dos formas de trabajar:
 Cada vez que cambias código, reconstruye la app y vuelve a levantar el stack:
 
 ```bash
-docker compose up -d --build bitacora-app
+docker compose up -d --build bitacora-ops-app
 docker compose up -d          # asegura que Caddy también esté arriba
 ```
 
@@ -192,7 +192,7 @@ cd ../frontend-v2 && pnpm exec tsc -p tsconfig.app.json --noEmit \
   && pnpm run lint && pnpm run lint:css && pnpm exec ng test --watch=false && pnpm exec ng build
 
 # Probar en el stack real
-cd .. && docker compose up -d --build bitacora-app && docker compose up -d
+cd .. && docker compose up -d --build bitacora-ops-app && docker compose up -d
 ```
 
 Y además:

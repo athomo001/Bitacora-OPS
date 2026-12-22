@@ -15,7 +15,7 @@ import (
 const createTeamUser = `-- name: CreateTeamUser :one
 INSERT INTO users (username, email, full_name, password_hash, role, must_change_password)
 VALUES ($1, $2, $3, $4, 'user', true)
-RETURNING id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending
+RETURNING id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin
 `
 
 type CreateTeamUserParams struct {
@@ -66,6 +66,7 @@ func (q *Queries) CreateTeamUser(ctx context.Context, arg CreateTeamUserParams) 
 		&i.LdapGuid,
 		&i.LdapDepartmentID,
 		&i.LdapPending,
+		&i.IsSuperAdmin,
 	)
 	return i, err
 }

@@ -102,6 +102,15 @@ export class DirectoryService {
     await firstValueFrom(this.http.delete(`/api/directory/${id}`));
   }
 
+  /** Acciones masivas: devuelve cuántos cambió y cuántos se saltó (sincronizados desde Usuarios o ya borrados). */
+  async bulkDelete(ids: string[]): Promise<{ changed: number; skipped: number }> {
+    return (await firstValueFrom(this.http.post<ApiEnvelope<{ changed: number; skipped: number }>>('/api/directory/bulk-delete', { ids }))).data;
+  }
+
+  async bulkUpdate(ids: string[], change: { organizationId?: string; scope?: 'internal' | 'external' }): Promise<{ changed: number; skipped: number }> {
+    return (await firstValueFrom(this.http.post<ApiEnvelope<{ changed: number; skipped: number }>>('/api/directory/bulk-update', { ids, ...change }))).data;
+  }
+
   async importCsv(file: File, organizationId?: string): Promise<ImportCsvResult> {
     const body = new FormData();
     body.append('file', file);

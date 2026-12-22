@@ -123,7 +123,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	// revés: primero su contraseña de la Bitácora, y si no es esa, el dominio.
 	viaDirectory := false
 	askDirectory := !found || user.AuthSource != authSourceLocal
-	if found && isEnvAdmin(user) {
+	if found && isDualAccount(user) {
 		askDirectory = auth.CheckPassword(user.PasswordHash, req.Password) != nil
 	}
 	if askDirectory && featureEnabled(ctx, h.Queries, ldapFeature) {
@@ -459,7 +459,9 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "usuario no encontrado")
 		return
 	}
-	writeData(w, http.StatusOK, toUserDTO(dbUser))
+	dto := toUserDTO(dbUser)
+	dto.LdapAccess = CanManageLDAP(ctx, h.Queries, dbUser)
+	writeData(w, http.StatusOK, dto)
 }
 
 type updateProfileRequest struct {

@@ -12,6 +12,7 @@ import (
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/audit"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/crypto"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/ldapauth"
+	"github.com/athomo001/Bitacora-OPS/backend-go/internal/middleware"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/problemdetails"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository/db"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -34,12 +35,16 @@ type LdapHandler struct {
 	Auth *AuthHandler
 }
 
-// RequireEnabled corta con 403 si la funcionalidad está apagada: la sección
-// desaparece del menú y la API no responde.
-func (h *LdapHandler) RequireEnabled(next http.HandlerFunc) http.HandlerFunc {
+// RequireSuperAdmin: solo los super admin ven y configuran el directorio.
+// Como en Kudawiki, se configura y se prueba aunque el ingreso con el dominio
+// esté apagado: el interruptor está en la misma pantalla.
+func (h *LdapHandler) RequireSuperAdmin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !featureEnabled(r.Context(), h.Queries, ldapFeature) {
-			problemdetails.Write(w, r, http.StatusForbidden, "module-disabled", "entrar con la cuenta del dominio está apagado (Administración → Funcionalidades)")
+		if me, ok := middleware.UserFromContext(r.Context()); !ok {
+			problemdetails.Write(w, r, http.StatusUnauthorized, "missing-token", "no autenticado")
+			return
+		} else if u, err := h.Queries.GetUserByID(r.Context(), me.ID); err != nil || !CanManageLDAP(r.Context(), h.Queries, u) {
+			problemdetails.Write(w, r, http.StatusForbidden, "super-admin-required", "el directorio (LDAP) solo lo administra un super admin")
 			return
 		}
 		next(w, r)
@@ -72,7 +77,9 @@ func ldapDirectory(ctx context.Context, q *db.Queries, box *crypto.Box, dial fun
 }
 
 type ldapConfigDTO struct {
-	Flavor string `json:"flavor"`
+	// Enabled: el ingreso con el dominio está prendido (system_features.ldap).
+	Enabled bool   `json:"enabled"`
+	Flavor  string `json:"flavor"`
 	// URL: los servidores, uno por línea.
 	URL             string `json:"url"`
 	VerifyTLS       bool   `json:"verifyTls"`
@@ -121,13 +128,13 @@ func (h *LdapHandler) GetConfig(w http.ResponseWriter, r *http.Request) {
 		HasBindPassword: c.BindPasswordEncrypted.Valid && c.BindPasswordEncrypted.String != "", BaseDN: c.BaseDn, GroupBaseDN: c.GroupBaseDn,
 		UserFilter: c.UserFilter, UsernameAttr: c.UsernameAttr, NameAttr: c.NameAttr, EmailAttr: c.EmailAttr, IDAttr: c.IDAttr,
 		GroupDN: c.GroupDn, TimeoutSeconds: c.TimeoutSeconds, LocalAdmins: locals, RequireRule: c.RequireRule, SyncEnabled: c.SyncEnabled,
-		Defaults: ldapauth.FlavorDefaults}
+		Defaults: ldapauth.FlavorDefaults, Enabled: featureEnabled(ctx, h.Queries, ldapFeature)}
 	if c.LastTestAt.Valid {
 		t := ldapTestDTO{}
 		_ = json.Unmarshal(c.LastTest, &t)
 		t.At = c.LastTestAt.Time
-		// Una prueba anterior a 000068 no trae los servidores: no hay qué mostrar.
-		if len(t.Servers) > 0 {
+		// Una prueba de antes de los pasos por servidor no se puede mostrar.
+		if len(t.Servers) > 0 && len(t.Servers[0].Steps) > 0 {
 			d.LastTest = &t
 		}
 	}
@@ -156,11 +163,13 @@ type ldapConfigRequest struct {
 	IDAttr         string `json:"idAttr"`
 	GroupDN        string `json:"groupDn"`
 	TimeoutSeconds int32  `json:"timeoutSeconds"`
+	// Force: guardar aunque la prueba falle («Guardar igual», como en Kudawiki).
+	Force bool `json:"force"`
 }
 
 // draft revisa lo escrito en el formulario: devuelve lo guardado, lo que se
 // guardaría y el directorio listo para probarlo. Con ok=false ya respondió.
-func (h *LdapHandler) draft(w http.ResponseWriter, r *http.Request) (cur db.LdapConfig, next db.UpdateLdapConfigParams, dir ldapauth.Directory, ok bool) {
+func (h *LdapHandler) draft(w http.ResponseWriter, r *http.Request) (cur db.LdapConfig, next db.UpdateLdapConfigParams, dir ldapauth.Directory, force bool, ok bool) {
 	var req ldapConfigRequest
 	bad := func(code, msg string) { problemdetails.Write(w, r, http.StatusBadRequest, code, msg) }
 	if err := decodeJSON(w, r, &req); err != nil {
@@ -202,7 +211,7 @@ func (h *LdapHandler) draft(w http.ResponseWriter, r *http.Request) (cur db.Ldap
 			return
 		}
 		cfg.BindPassword, next.BindPasswordEncrypted = req.BindPassword, pgtype.Text{String: enc, Valid: true}
-		return cur, next, ldapauth.Directory{Config: cfg, Dial: h.Dial}, true
+		return cur, next, ldapauth.Directory{Config: cfg, Dial: h.Dial}, req.Force, true
 	}
 	// La guardada solo viaja a los servidores ya guardados y con las mismas
 	// garantías: si no, apuntando a otro equipo se podría sacar.
@@ -215,14 +224,15 @@ func (h *LdapHandler) draft(w http.ResponseWriter, r *http.Request) (cur db.Ldap
 		bad("password-required", "escribe la contraseña de la cuenta de servicio")
 		return
 	}
-	return cur, next, ldapauth.Directory{Config: cfg, Dial: h.Dial}, true
+	return cur, next, ldapauth.Directory{Config: cfg, Dial: h.Dial}, req.Force, true
 }
 
-// PutConfig es PUT /api/ldap/config: solo guarda una conexión que funciona.
-// Una contraseña de servicio vacía conserva la guardada.
+// PutConfig es PUT /api/ldap/config: guarda una conexión que funciona o, con
+// force, una que no (queda registrado). Una contraseña de servicio vacía
+// conserva la guardada.
 func (h *LdapHandler) PutConfig(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	cur, next, dir, ok := h.draft(w, r)
+	cur, next, dir, force, ok := h.draft(w, r)
 	if !ok {
 		return
 	}
@@ -236,7 +246,7 @@ func (h *LdapHandler) PutConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	report := dir.Check()
-	if !report.OK {
+	if !report.OK && !force {
 		problemdetails.Write(w, r, http.StatusBadRequest, "ldap-test-failed", "la conexión no funciona así como está: no se guardó")
 		return
 	}
@@ -245,20 +255,20 @@ func (h *LdapHandler) PutConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	raw, _ := json.Marshal(report)
-	logged("RecordLdapTest", h.Queries.RecordLdapTest(ctx, db.RecordLdapTestParams{Ok: pgtype.Bool{Bool: true, Valid: true}, Result: raw}))
+	logged("RecordLdapTest", h.Queries.RecordLdapTest(ctx, db.RecordLdapTestParams{Ok: pgtype.Bool{Bool: report.OK, Valid: true}, Result: raw}))
 	if idChanged {
 		logged("ForgetLdapGuids", h.Queries.ForgetLdapGuids(ctx))
 	}
 	h.AuditLog.Log(ctx, "config.ldap.update", audit.LevelWarn, audit.Success(), map[string]any{
 		"flavor": next.Flavor, "url": next.Url, "verifyTls": next.VerifyTls, "baseDn": next.BaseDn, "groupBaseDn": next.GroupBaseDn, "groupDn": next.GroupDn,
-		"bindDn": next.BindDn, "bindPasswordChanged": next.BindPasswordEncrypted != cur.BindPasswordEncrypted,
+		"bindDn": next.BindDn, "bindPasswordChanged": next.BindPasswordEncrypted != cur.BindPasswordEncrypted, "testOk": report.OK, "forced": force && !report.OK,
 	})
 	h.GetConfig(w, r)
 }
 
 // Test es POST /api/ldap/test: prueba lo que está escrito, sin guardarlo.
 func (h *LdapHandler) Test(w http.ResponseWriter, r *http.Request) {
-	_, _, dir, ok := h.draft(w, r)
+	_, _, dir, _, ok := h.draft(w, r)
 	if !ok {
 		return
 	}
@@ -269,4 +279,24 @@ func (h *LdapHandler) Test(w http.ResponseWriter, r *http.Request) {
 	}
 	h.AuditLog.Log(r.Context(), "config.ldap.test", audit.LevelInfo, outcome, map[string]any{"url": strings.Join(dir.Config.URLs, " ")})
 	writeData(w, http.StatusOK, ldapTestDTO{At: time.Now(), Report: report})
+}
+
+// Password es GET /api/ldap/password: la contraseña de servicio guardada, para
+// el ojo del formulario (como en Kudawiki). Solo el super admin, y queda en la
+// auditoría cada vez que alguien la mira.
+func (h *LdapHandler) Password(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	c, err := h.Queries.GetLdapConfig(ctx)
+	if err != nil || !c.BindPasswordEncrypted.Valid || c.BindPasswordEncrypted.String == "" {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "no hay contraseña de servicio guardada")
+		return
+	}
+	pass, err := h.Crypto.Decrypt(c.BindPasswordEncrypted.String)
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo descifrar la contraseña de la cuenta de servicio: vuelve a escribirla")
+		return
+	}
+	h.AuditLog.Log(ctx, "config.ldap.password.reveal", audit.LevelWarn, audit.Success(), map[string]any{"bindDn": c.BindDn})
+	w.Header().Set("Cache-Control", "no-store")
+	writeData(w, http.StatusOK, map[string]string{"password": pass})
 }

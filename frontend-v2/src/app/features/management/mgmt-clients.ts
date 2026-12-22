@@ -22,6 +22,7 @@ import { ComplementFrameComponent } from '../../shared/complement-frame/compleme
 import { ExportDialogComponent, ExportDialogData } from './export-dialog';
 import { GoalDialogComponent, GoalDialogData } from './goal-dialog';
 import { MgmtNav } from './management';
+import { DirectoryContact, DirectoryService } from '../../core/directory/directory.service';
 
 /** «Mis cuentas» se recuerda por persona (solo en este navegador). */
 const SCOPE_KEY = 'bitacora.mgmt.scope';
@@ -62,6 +63,7 @@ export class MgmtClientsComponent {
 
   protected readonly i18n = inject(I18nService);
   private readonly api = inject(ManagementService);
+  private readonly directory = inject(DirectoryService);
   private readonly prefs = inject(PreferencesService);
   private readonly dialog = inject(Dialog);
   private readonly features = inject(SystemFeaturesService);
@@ -73,6 +75,8 @@ export class MgmtClientsComponent {
   protected readonly query = signal('');
   protected readonly selected = signal<string | null>(null);
   protected readonly detail = signal<MgmtClientDetail | null>(null);
+  /** Contactos del directorio de esta cuenta (null = cargando o sin permiso). */
+  protected readonly contacts = signal<DirectoryContact[] | null>(null);
   protected readonly tab = signal<'summary' | 'timeline' | 'notes' | `c:${string}`>('summary');
   private readonly complements = inject(ComplementsService);
   /** Pestañas que suman los complementos aprobados (10i). */
@@ -181,8 +185,20 @@ export class MgmtClientsComponent {
       const d = await this.api.client(id);
       if (this.selected() === id) this.detail.set(d);
       this.error.set(null);
+      if (!quiet) void this.loadContacts(id);
     } catch (e) {
       this.error.set(problemDetail(e, this.i18n.t('mg.loadError')));
+    }
+  }
+
+  /** Los contactos son los del Directorio de esa organización; sin permiso de lectura, la sección no aparece. */
+  private async loadContacts(id: string): Promise<void> {
+    this.contacts.set(null);
+    try {
+      const res = await this.directory.list({ organizationId: id, pageSize: 50 });
+      if (this.selected() === id) this.contacts.set(res.contacts);
+    } catch {
+      if (this.selected() === id) this.contacts.set(null);
     }
   }
 

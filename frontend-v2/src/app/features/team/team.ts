@@ -10,6 +10,7 @@ import { AdminGuardsComponent } from '../admin/admin-guards';
 import { AdminEscalationComponent } from '../admin/admin-escalation';
 import { TeamGuardsComponent } from './team-guards';
 import { TeamMonthlyComponent } from './team-monthly';
+import { TeamExecReportComponent } from './team-exec-report';
 import { TeamQualityComponent } from './team-quality';
 import { TeamActivityComponent } from './team-activity';
 import { PersonGoalsComponent } from '../management/person-goals';
@@ -40,7 +41,7 @@ const CONDITION_STYLE: Record<TeamCondition, { icon: string; tone: string }> = {
 @Component({
   selector: 'app-team',
   standalone: true,
-  imports: [RowActionDirective, LdapPendingComponent, FormsModule, RouterLink, MatIconModule, AdminGuardsComponent, AdminEscalationComponent, TeamGuardsComponent, TeamMonthlyComponent, TeamQualityComponent, TeamActivityComponent, PersonGoalsComponent],
+  imports: [RowActionDirective, LdapPendingComponent, FormsModule, RouterLink, MatIconModule, AdminGuardsComponent, AdminEscalationComponent, TeamGuardsComponent, TeamMonthlyComponent, TeamExecReportComponent, TeamQualityComponent, TeamActivityComponent, PersonGoalsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="tm__head no-print">
@@ -106,6 +107,7 @@ const CONDITION_STYLE: Record<TeamCondition, { icon: string; tone: string }> = {
       }
       @if (tab() === 'monthly') {
         <app-team-monthly [area]="area()" [areaName]="v.area.name" />
+        <app-team-exec-report [area]="area()" />
       }
     }
 

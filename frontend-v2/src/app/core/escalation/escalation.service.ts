@@ -290,6 +290,8 @@ export interface SmtpConfig {
   /** Nombre visible del remitente ("Bitácora Ops <noc@empresa.cl>"); vacío = solo la dirección. */
   fromName: string;
   requireTls: boolean;
+  /** Interruptor general: apagado, no sale ningún correo aunque el servidor esté guardado. */
+  enabled: boolean;
   hasPassword: boolean;
   /** Última prueba de envío; null si nunca se probó. */
   lastTest: { at: string; ok: boolean; error?: string } | null;
@@ -504,6 +506,10 @@ export class EscalationService {
 
   async putSmtp(config: { host: string; port: number; username?: string; password?: string; fromAddress: string; fromName: string; requireTls: boolean }): Promise<SmtpConfig> {
     return (await firstValueFrom(this.http.put<ApiEnvelope<SmtpConfig>>('/api/config/smtp', config))).data;
+  }
+
+  async setSmtpEnabled(enabled: boolean): Promise<SmtpConfig> {
+    return (await firstValueFrom(this.http.put<ApiEnvelope<SmtpConfig>>('/api/config/smtp/enabled', { enabled }))).data;
   }
 
   /** El backend responde 502 con el error del servidor de correo en el cuerpo: se devuelve para mostrarlo tal cual. */

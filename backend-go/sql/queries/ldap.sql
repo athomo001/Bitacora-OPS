@@ -64,7 +64,7 @@ RETURNING *;
 
 -- name: CountLocalAdmins :one
 -- Administradores activos que entran sin depender del directorio.
-SELECT count(*) FROM users WHERE role = 'admin' AND active AND auth_source = 'local';
+SELECT count(*) FROM users WHERE role = 'admin' AND active AND auth_source IN ('local', 'both');
 
 -- name: ListLdapRules :many
 SELECT r.*, d.name AS department_name,
@@ -113,3 +113,10 @@ SELECT * FROM users WHERE auth_source = 'ldap' AND active ORDER BY username;
 -- name: ForgetLdapGuids :exec
 -- Cambió el atributo de identidad: se vuelve a guardar en el próximo ingreso.
 UPDATE users SET ldap_guid = NULL WHERE ldap_guid IS NOT NULL;
+
+-- name: SetUserSuperAdmin :exec
+-- Super admin: administrador que ve el directorio y entra con las dos contraseñas.
+UPDATE users SET is_super_admin = sqlc.arg('is_super_admin'), updated_at = now() WHERE id = sqlc.arg('id');
+
+-- name: CountSuperAdmins :one
+SELECT count(*) FROM users WHERE is_super_admin AND active;

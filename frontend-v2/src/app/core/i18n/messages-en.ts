@@ -102,6 +102,7 @@ export const EN: Record<CoreKey, string> = {
   'adminChecklist.delete': 'Delete',
   'adminChecklist.cancel': 'Cancel',
   'access.role.admin': 'Admin',
+  'access.role.super': 'Super admin',
   'access.role.user': 'Analyst',
   'access.role.auditor': 'Auditor',
   'admin.unsaved': 'Unsaved changes',

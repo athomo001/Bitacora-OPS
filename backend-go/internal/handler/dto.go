@@ -28,6 +28,10 @@ type UserDTO struct {
 	Active             bool      `json:"active"`
 	// AuthSource: de dónde sale su contraseña (auto, ldap o local; spec/20).
 	AuthSource  string     `json:"authSource"`
+	// IsSuperAdmin: admin que además ve y configura el directorio (LDAP).
+	IsSuperAdmin bool `json:"isSuperAdmin"`
+	// LdapAccess: lo puede ver esta persona (super admin, o admin si aún no hay ninguno).
+	LdapAccess  bool       `json:"ldapAccess,omitempty"`
 	CreatedAt   time.Time  `json:"createdAt"`
 	LastLoginAt *time.Time `json:"lastLoginAt,omitempty"`
 }
@@ -42,6 +46,7 @@ func toUserDTO(u db.User) UserDTO {
 		MustChangePassword: u.MustChangePassword,
 		Active:             u.Active,
 		AuthSource:         u.AuthSource,
+		IsSuperAdmin:       u.IsSuperAdmin,
 	}
 	if u.FullName.Valid {
 		dto.FullName = &u.FullName.String

@@ -1,5 +1,5 @@
-# Stack de Bitácora Ops 2.0 (Go + Angular + PostgreSQL 18): bitacora-db,
-# bitacora-app y Caddy como único punto de entrada (http://127.0.0.1:8081).
+# Stack de Bitácora Ops 2.0 (Go + Angular + PostgreSQL 18): bitacora-ops-db,
+# bitacora-ops-app y bitacora-ops-proxy (Caddy) como único punto de entrada (http://127.0.0.1:8081).
 # Variables en .env (ver .env.example). El legacy v1.x ya no vive en esta
 # carpeta (../BitacoraSOC-legacy, docs/adr/0012).
 #
@@ -10,9 +10,9 @@
 name: bitacora-rewrite
 
 services:
-  bitacora-db:
+  bitacora-ops-db:
     image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
-    container_name: bitacora-db
+    container_name: bitacora-ops-db
     restart: unless-stopped
     # Deja en el log las consultas de más de 1 s, sin sus valores (pueden traer
     # datos de clientes).
@@ -35,22 +35,22 @@ services:
       timeout: 5s
       retries: 10
     networks:
-      - bitacora-rewrite-network
+      - bitacora-ops-net
 
-  bitacora-app:
+  bitacora-ops-app:
     build:
       # Contexto = raíz del repo (no ./backend-go): el Dockerfile necesita
       # copiar también frontend-v2/ para compilar Angular (Fase 3), y Docker
       # no permite `COPY ../algo` con un contexto más chico que eso.
       context: .
       dockerfile: backend-go/Dockerfile
-    container_name: bitacora-app
+    container_name: bitacora-ops-app
     restart: unless-stopped
     depends_on:
-      bitacora-db:
+      bitacora-ops-db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://bitacora:${POSTGRES_PASSWORD:?falta en .env (copia .env.example a .env)}@bitacora-db:5432/bitacora?sslmode=disable
+      DATABASE_URL: postgres://bitacora:${POSTGRES_PASSWORD:?falta en .env (copia .env.example a .env)}@bitacora-ops-db:5432/bitacora?sslmode=disable
       HTTP_ADDR: ":8080"
       # Sin valor por defecto a propósito: los secretos vienen solo del .env.
       # Los de .env.example sirven únicamente con PUBLIC_BASE_URL local.
@@ -72,14 +72,14 @@ services:
     volumes:
       - bitacora-backups:/backups
     networks:
-      - bitacora-rewrite-network
+      - bitacora-ops-net
 
-  caddy:
+  bitacora-ops-proxy:
     image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-    container_name: bitacora-caddy
+    container_name: bitacora-ops-proxy
     restart: unless-stopped
     depends_on:
-      - bitacora-app
+      - bitacora-ops-app
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
     # CADDY_BIND_ADDR: 127.0.0.1 en local; 0.0.0.0 en QA (el Jenkinsfile lo
@@ -88,10 +88,10 @@ services:
       - "${CADDY_BIND_ADDR:-127.0.0.1}:8081:80"
       - "${CADDY_BIND_ADDR:-127.0.0.1}:8082:8082"
     networks:
-      - bitacora-rewrite-network
+      - bitacora-ops-net
 
 networks:
-  bitacora-rewrite-network:
+  bitacora-ops-net:
     driver: bridge
 
 volumes:

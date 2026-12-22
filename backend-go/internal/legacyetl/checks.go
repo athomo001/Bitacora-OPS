@@ -85,7 +85,7 @@ func (m *Migrator) migrateShiftChecks(ctx context.Context) error {
 
 	services, deduced, archived := 0, 0, 0
 	for _, c := range rows {
-		user, ok := m.users[c.UserID]
+		user, ok := m.authorOf(c.UserID)
 		if !ok {
 			step.skip("de un usuario que no viene en la exportación")
 			continue

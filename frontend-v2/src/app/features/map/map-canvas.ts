@@ -124,6 +124,9 @@ export class MapCanvasComponent {
       return;
     }
     const url = tiles.mode === 'custom' && tiles.url ? tiles.url : OSM_TILES_URL;
-    this.background = L.tileLayer(url, { maxZoom: 19, attribution: tiles.mode === 'osm' ? OSM_ATTRIBUTION : '' }).addTo(map);
+    // OpenStreetMap exige el Referer (su política de uso). La app manda `Referrer-Policy: same-origin`, que lo quita
+    // a todo lo externo: solo los mosaicos de OSM mandan el origen (sin ruta ni parámetros).
+    const referrerPolicy = tiles.mode === 'osm' ? 'strict-origin-when-cross-origin' : false;
+    this.background = L.tileLayer(url, { maxZoom: 19, referrerPolicy, attribution: tiles.mode === 'osm' ? OSM_ATTRIBUTION : '' }).addTo(map);
   }
 }

@@ -45,7 +45,7 @@ En *Respaldos → Respaldos automáticos* se configura:
 | Destino | Disco del servidor, carpeta de red SMB o montaje NFS. |
 | Ejecutar prueba ahora | Hace una copia en el momento para comprobar la configuración. |
 
-**Destinos y Docker.** La copia se escribe en una carpeta **dentro del contenedor** `bitacora-app`:
+**Destinos y Docker.** La copia se escribe en una carpeta **dentro del contenedor** `bitacora-ops-app`:
 
 - **Disco del servidor:** `BACKUP_DIR` (en el compose, `/backups` en el volumen `bitacora-backups`). En producción conviene montar una carpeta del servidor ([instalacion.md](instalacion.md#paso-4-publicar-los-puertos-y-guardar-los-respaldos-fuera-del-contenedor)).
 - **SMB o NFS:** monta el recurso de red en el servidor, móntalo también en el contenedor (`volumes:`) y escribe esa ruta. La aplicación **no crea** carpetas de red: si la ruta no existe, falla a propósito, para no guardar en el disco local creyendo que va al NAS.
@@ -55,7 +55,7 @@ En *Respaldos → Respaldos automáticos* se configura:
 Una copia a nivel de base, independiente de la aplicación:
 
 ```bash
-docker compose exec -T bitacora-db pg_dump -U bitacora -Fc bitacora > respaldo-$(date +%F).dump
+docker compose exec -T bitacora-ops-db pg_dump -U bitacora -Fc bitacora > respaldo-$(date +%F).dump
 ```
 
 Se restaura con `pg_restore` sobre una base vacía. Úsala además de las copias de la aplicación, no en vez de ellas.
@@ -100,7 +100,7 @@ Después vuelve el asistente `/setup`, que pide el **código** que muestra la pa
 
 ## 3. Actualizar a una versión nueva
 
-> **Si vienes de una versión sin el volumen `bitacora-backups`** (anterior al 2026-12-15): las copias antiguas están dentro del contenedor y se pierden al recrearlo. Descárgalas antes desde *Administración → Respaldos*, o con `docker cp bitacora-app:/backups ./respaldos-antiguos` (si no existe, mira `BACKUP_DIR`).
+> **Si vienes de una versión sin el volumen `bitacora-backups`** (anterior al 2026-12-15): las copias antiguas están dentro del contenedor y se pierden al recrearlo. Descárgalas antes desde *Administración → Respaldos*, o con `docker cp bitacora-ops-app:/backups ./respaldos-antiguos` (si no existe, mira `BACKUP_DIR`).
 >
 > Desde esa versión, `docker compose` exige `POSTGRES_PASSWORD`, `JWT_SIGNING_KEY` y `APP_ENCRYPTION_KEY` en el `.env`, y la aplicación no arranca con los valores de ejemplo si `PUBLIC_BASE_URL` no es local. Si tu servidor usaba la `APP_ENCRYPTION_KEY` de ejemplo, al cambiarla hay que volver a escribir lo que estaba cifrado con ella (contraseña SMTP, MFA, tokens, contactos): planifícalo antes de actualizar.
 
@@ -120,14 +120,14 @@ flowchart LR
 git pull
 
 # 3. Construir la imagen nueva (la app sigue funcionando mientras tanto)
-docker compose build bitacora-app
+docker compose build bitacora-ops-app
 
 # 4. Migraciones pendientes
 migrate -path backend-go/sql/migrations \
   -database "postgres://bitacora:<POSTGRES_PASSWORD>@127.0.0.1:25432/bitacora?sslmode=disable" up
 
 # 5. Reemplazar el contenedor y asegurar que Caddy esté arriba
-docker compose up -d bitacora-app
+docker compose up -d bitacora-ops-app
 docker compose up -d
 
 # 6. Verificar
@@ -158,7 +158,7 @@ curl -s -o /dev/null -w "%{http_code}\n" https://bitacora.ejemplo.cl/api/health/
 La aplicación escribe **un JSON por línea** en la salida estándar:
 
 ```bash
-docker compose logs -f --since 30m bitacora-app
+docker compose logs -f --since 30m bitacora-ops-app
 ```
 
 ```json
@@ -169,7 +169,7 @@ docker compose logs -f --since 30m bitacora-app
 Filtra por nivel con `jq`:
 
 ```bash
-docker compose logs --no-log-prefix bitacora-app | jq -c 'select(.level=="ERROR")'
+docker compose logs --no-log-prefix bitacora-ops-app | jq -c 'select(.level=="ERROR")'
 ```
 
 ### Auditoría
@@ -201,7 +201,7 @@ Las causas típicas son SMTP mal configurado o un turno sin destinatarios.
 
 Tras 5 contraseñas malas, esa persona espera de 30 segundos a 15 minutos desde esa red. Tras 20 intentos **fallidos** en 15 minutos, la IP completa queda bloqueada (los ingresos correctos no cuentan). Para levantarlo antes:
 
-1. Define `RATE_LIMIT_RESET_SECRET` en `.env` y ejecuta `docker compose up -d bitacora-app`.
+1. Define `RATE_LIMIT_RESET_SECRET` en `.env` y ejecuta `docker compose up -d bitacora-ops-app`.
 2. Llama a la ruta con el secreto:
 
 ```bash
@@ -237,7 +237,7 @@ Con el secreto vacío la ruta no existe (404). Déjalo vacío cuando no lo neces
 | --- | --- |
 | La app no abre | `docker compose ps`: los tres contenedores deben estar `Up` y la base `healthy`. Si falta Caddy, `docker compose up -d`. |
 | Errores 500 tras actualizar | ¿Se aplicaron las migraciones? `migrate … version` debe dar la última. |
-| `ready` falla pero `live` responde | La app no llega a la base: revisa `bitacora-db` y la contraseña. |
+| `ready` falla pero `live` responde | La app no llega a la base: revisa `bitacora-ops-db` y la contraseña. |
 | Las pantallas no se actualizan solas | El proxy retiene los eventos SSE: `flush_interval -1` en Caddy. |
 | No llegan correos | *Administración → Correo → Enviar prueba* muestra el error del servidor SMTP. |
 | Un reporte de cierre no salió | *Reportes de turno*: suele ser un turno sin destinatarios. Agrégalos en *Turnos → Turnos de trabajo*. |

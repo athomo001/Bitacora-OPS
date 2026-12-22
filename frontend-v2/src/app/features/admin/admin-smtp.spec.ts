@@ -7,7 +7,7 @@ import { SmtpConfig } from '../../core/escalation/escalation.service';
 
 const SAVED: SmtpConfig = {
   host: 'smtp.office365.com', port: 587, username: 'noc@empresa.cl', fromAddress: 'noc@empresa.cl', fromName: 'Bitácora Ops',
-  requireTls: true, hasPassword: true, lastTest: null,
+  requireTls: true, enabled: true, hasPassword: true, lastTest: null,
 };
 
 /** Deja correr las promesas pendientes (la app no usa zone.js). */

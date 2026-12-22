@@ -368,6 +368,18 @@ type ldapUserReport struct {
 	// Account: ya tiene cuenta en la Bitácora; Areas, las que tiene.
 	Account bool     `json:"account"`
 	Areas   []string `json:"areas"`
+	// Como en Kudawiki: si está habilitada, su identificador fijo, los nombres
+	// de sus atributos (no sus valores), los que faltan, el filtro usado, el
+	// servidor que respondió, a quiénes encuentra si hay más de uno, y sus
+	// grupos con su ubicación.
+	Enabled     bool             `json:"enabled"`
+	ID          string           `json:"id,omitempty"`
+	Attributes  []string         `json:"attributes"`
+	Missing     []string         `json:"missing"`
+	Filter      string           `json:"filter"`
+	Server      string           `json:"server"`
+	DNs         []string         `json:"dns,omitempty"`
+	GroupDetail []ldapauth.Group `json:"groupDetail"`
 }
 
 // TestUser es POST /api/ldap/test-user {username}: cómo ve el directorio a
@@ -387,8 +399,10 @@ func (h *LdapHandler) TestUser(w http.ResponseWriter, r *http.Request) {
 	}
 	defer s.Close()
 	h.AuditLog.Log(ctx, "config.ldap.test", audit.LevelInfo, audit.Success(), map[string]any{"username": req.Username})
-	out := ldapUserReport{Groups: []string{}, Areas: []string{}}
-	e, err := s.Find(req.Username)
+	out := ldapUserReport{Groups: []string{}, Areas: []string{}, Attributes: []string{}, Missing: []string{}, GroupDetail: []ldapauth.Group{}}
+	in, err := s.Inspect(req.Username)
+	e := in.Entry
+	out.Filter, out.Server, out.DNs = in.Filter, in.Server, in.DNs
 	switch {
 	case errors.Is(err, ldapauth.ErrNotFound):
 		out.Reason = "not_found"
@@ -403,6 +417,7 @@ func (h *LdapHandler) TestUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out.Found, out.Name, out.Username, out.Email, out.DN = true, e.Name, e.Username, e.Email, e.DN
+	out.Enabled, out.ID, out.Attributes, out.Missing = e.Enabled, in.ID, in.Attributes, in.Missing
 	groups, err := s.Groups(e)
 	if err != nil {
 		writeDirectoryError(w, r, err)
@@ -410,6 +425,7 @@ func (h *LdapHandler) TestUser(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, g := range groups {
 		out.Groups = append(out.Groups, g.Name)
+		out.GroupDetail = append(out.GroupDetail, g)
 	}
 	cfg, cfgErr := h.Queries.GetLdapConfig(ctx)
 	rules, err := h.Queries.ListLdapRules(ctx)
@@ -434,7 +450,7 @@ func (h *LdapHandler) TestUser(w http.ResponseWriter, r *http.Request) {
 		out.Reason = "disabled"
 	case has && !u.Active:
 		out.Reason = "inactive"
-	case has && isEnvAdmin(u):
+	case has && isDualAccount(u):
 	case has && u.AuthSource == authSourceLocal:
 		out.Reason = "local"
 	case rule == nil && cfg.RequireRule:

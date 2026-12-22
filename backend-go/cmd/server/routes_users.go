@@ -90,9 +90,11 @@ func (a *app) usersRoutes(mux *http.ServeMux) {
 
 	// Resumen mensual (spec/16 §6.1, 9.7): se revisa en la app; la jefatura lo envía o lo descarga.
 	mux.Handle("GET /api/team/monthly", a.withCapability(handler.CapAreaLead, a.teamHandler.Monthly))
+	mux.Handle("POST /api/team/report", a.withCapability(handler.CapAreaLead, middleware.LongRunning(a.teamHandler.Report)))
 	mux.Handle("POST /api/team/monthly/send", a.withCapability(handler.CapAreaLead, middleware.LongRunning(a.teamHandler.SendMonthly)))
 	mux.Handle("PATCH /api/permission-groups/{id}", a.admin(a.permissionGroupsHandler.Patch))
-	mux.Handle("GET /api/ldap/config", a.admin(a.ldapHandler.RequireEnabled(a.ldapHandler.GetConfig)))
+	mux.Handle("GET /api/ldap/config", a.admin(a.ldapHandler.RequireSuperAdmin(a.ldapHandler.GetConfig)))
+	mux.Handle("GET /api/ldap/password", a.admin(a.ldapHandler.RequireSuperAdmin(a.ldapHandler.Password)))
 	mux.Handle("PUT /api/ldap/config", a.ldapAdmin(a.ldapHandler.PutConfig))
 	mux.Handle("PUT /api/ldap/options", a.ldapAdmin(a.ldapHandler.SetOptions))
 	mux.Handle("POST /api/ldap/test", a.ldapAdmin(a.ldapHandler.Test))

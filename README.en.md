@@ -146,8 +146,8 @@ To develop with the backend running on your machine (`go run`) and run the tests
 flowchart LR
     U[Browser] -->|"HTTP :8081"| C[Caddy]
     U -->|":8082 add-ons"| C
-    C --> A["bitacora-app<br/>Go + embedded Angular"]
-    A --> D[("PostgreSQL 18<br/>bitacora-db")]
+    C --> A["bitacora-ops-app<br/>Go + embedded Angular"]
+    A --> D[("PostgreSQL 18<br/>bitacora-ops-db")]
     A -->|SMTP| M[Mail server]
     A -.->|"optional, read-only"| G[GLPI]
 ```
@@ -155,7 +155,7 @@ flowchart LR
 There are three containers:
 
 - **Caddy** is the only entry point.
-- **bitacora-app** is a Go binary that serves the API and the compiled Angular frontend from the same file. Scheduled jobs (shift reports, reminders, daily digest, backups, GLPI import) run in the same process.
+- **bitacora-ops-app** is a Go binary that serves the API and the compiled Angular frontend from the same file. Scheduled jobs (shift reports, reminders, daily digest, backups, GLPI import) run in the same process.
 - **PostgreSQL 18** stores the data.
 
 There is no Redis, no message queue and no Kubernetes. Details in **[docs/arquitectura.md](docs/arquitectura.md)**.

@@ -16,7 +16,7 @@ case "$DB_NAME" in
   *) echo "Por seguridad la base de ensayo debe tener 'etl' en el nombre" >&2; exit 1 ;;
 esac
 
-docker compose exec -T bitacora-db psql -U bitacora -d postgres -v ON_ERROR_STOP=1 \
+docker compose exec -T bitacora-ops-db psql -U bitacora -d postgres -v ON_ERROR_STOP=1 \
   -c "DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)" \
   -c "CREATE DATABASE ${DB_NAME} OWNER bitacora"
 

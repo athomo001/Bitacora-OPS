@@ -43,6 +43,11 @@ type Options struct {
 	// DryRun hace toda la carga y al final la deshace: sirve para ver el
 	// reporte sin dejar datos.
 	DryRun bool
+	// ReportHistory dice qué hacer con el historial de informes enviados, que
+	// en el respaldo revisado pesaba 908 MB (97 % imágenes): "skip" (por
+	// defecto) no lo migra; "slim" lo migra con las imágenes reducidas
+	// (slimimages.go); "keep" lo migra tal cual.
+	ReportHistory string
 }
 
 // Migrator carga una exportación en una base 2.0 vacía, dentro de una sola
@@ -55,7 +60,9 @@ type Migrator struct {
 	box    *crypto.Box
 	rep    *Report
 
+	reportMode  string
 	users       map[string]uuid.UUID
+	ghosts      map[string]uuid.UUID // autores borrados en el legacy: usuarios desactivados (ghosts.go)
 	firstAdmin  uuid.UUID
 	orgs        map[string]uuid.UUID // nombre normalizado → organización
 	orgCodes    map[string]bool
@@ -86,7 +93,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, backup *Backup, legacy LegacyK
 	defer func() { _ = tx.Rollback(ctx) }()
 	m := &Migrator{
 		tx: tx, q: db.New(tx), ex: ex, legacy: legacy, box: box, rep: rep,
-		users: map[string]uuid.UUID{}, orgs: map[string]uuid.UUID{}, orgCodes: map[string]bool{}, clientOrgs: map[string]uuid.UUID{},
+		reportMode: opts.ReportHistory, users: map[string]uuid.UUID{}, ghosts: map[string]uuid.UUID{}, orgs: map[string]uuid.UUID{}, orgCodes: map[string]bool{}, clientOrgs: map[string]uuid.UUID{},
 		services: map[string]uuid.UUID{}, shifts: map[string]uuid.UUID{}, contactMail: map[string]uuid.UUID{}, escalationContacts: map[string]uuid.UUID{},
 		teamSlugs: map[string]bool{}, uploads: backup.Uploads, contactPhone: map[string]uuid.UUID{},
 	}
@@ -95,6 +102,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, backup *Backup, legacy LegacyK
 		fn   func(context.Context) error
 	}{
 		{"usuarios", m.migrateUsers},
+		{"autores que ya no existen", m.migrateGhostAuthors},
 		{"organizaciones", m.migrateOrganizations},
 		{"servicios", m.migrateServices},
 		{"contactos del directorio", m.migrateDirectoryContacts},
@@ -283,6 +291,7 @@ func (m *Migrator) migrateUsers(ctx context.Context) error {
 	seenUser, seenMail := map[string]bool{}, map[string]bool{}
 	now := time.Now()
 	var members []groupMember
+	admins := 0
 	for _, u := range rows {
 		username := strings.TrimSpace(u.Username)
 		email := strings.ToLower(strings.TrimSpace(u.Email))
@@ -333,6 +342,14 @@ func (m *Migrator) migrateUsers(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		// Un administrador del sistema anterior entra con su contraseña de la Bitácora; así,
+		// al encender el dominio (LDAP), nadie queda fuera. Se cambia a «Del dominio» después.
+		if role == "admin" {
+			if _, err := m.tx.Exec(ctx, `UPDATE users SET auth_source = 'local' WHERE id = $1`, id); err != nil {
+				return err
+			}
+			admins++
+		}
 		m.users[u.ID] = id
 		if role == "user" || role == "auditor" {
 			members = append(members, groupMember{user: id, cargo: strings.TrimSpace(u.CargoLabel)})
@@ -341,6 +358,9 @@ func (m *Migrator) migrateUsers(ctx context.Context) error {
 			m.firstAdmin = id
 		}
 		step.Loaded++
+	}
+	if admins > 0 {
+		step.note("%d administradores quedan con «contraseña de la Bitácora» (sin dominio): al encender LDAP no se quedan fuera", admins)
 	}
 	if m.firstAdmin == uuid.Nil {
 		return errors.New("la exportación no tiene ningún administrador activo")
@@ -989,7 +1009,7 @@ func (m *Migrator) migrateEntries(ctx context.Context) error {
 	svcRows.Close()
 	linked, ambiguous := 0, 0
 	for _, e := range rows {
-		user, ok := m.users[e.CreatedBy]
+		user, ok := m.authorOf(e.CreatedBy)
 		if !ok {
 			step.skip("su autor no existe en la exportación")
 			continue
@@ -1137,13 +1157,14 @@ func (m *Migrator) migrateSMTP(ctx context.Context) error {
 			}
 			pass = &enc
 		}
-		if _, err := m.tx.Exec(ctx, `INSERT INTO smtp_config (id, host, port, username, password_encrypted, from_address, from_name, require_tls)
-			VALUES (true,$1,$2,$3,$4,$5,$6,$7)
+		if _, err := m.tx.Exec(ctx, `INSERT INTO smtp_config (id, host, port, username, password_encrypted, from_address, from_name, require_tls, enabled)
+			VALUES (true,$1,$2,$3,$4,$5,$6,$7,false)
 			ON CONFLICT (id) DO UPDATE SET host=EXCLUDED.host, port=EXCLUDED.port, username=EXCLUDED.username, password_encrypted=EXCLUDED.password_encrypted,
-			from_address=EXCLUDED.from_address, from_name=EXCLUDED.from_name, require_tls=EXCLUDED.require_tls`,
+			from_address=EXCLUDED.from_address, from_name=EXCLUDED.from_name, require_tls=EXCLUDED.require_tls, enabled=false`,
 			s.Host, s.Port, nz(s.Username), pass, s.SenderEmail, nz(s.SenderName), s.UseTLS); err != nil {
 			return err
 		}
+		step.note("correo APAGADO: enciéndelo en Administración → Correo cuando corresponda")
 		step.Loaded++
 		break
 	}

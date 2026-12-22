@@ -13,7 +13,7 @@
 	# levantar este stack por primera vez (la reposición vía Last-Event-ID
 	# funcionaba porque es una ráfaga corta, pero el streaming en vivo
 	# quedaba completamente bloqueado).
-	reverse_proxy bitacora-app:8080 {
+	reverse_proxy bitacora-ops-app:8080 {
 		flush_interval -1
 	}
 }
@@ -22,5 +22,5 @@
 # complemento no puede leer la sesión de la app (localStorage es por origen).
 # El binario solo sirve ahí archivos publicados y browser-state.
 :8082 {
-	reverse_proxy bitacora-app:8082
+	reverse_proxy bitacora-ops-app:8082
 }

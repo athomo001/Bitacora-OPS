@@ -1,145 +1,219 @@
-<header class="adm-head">
+<header class="adm-head ld-head">
   <div>
-    <h2 class="adm-title">{{ i18n.t('ldap.title') }}</h2>
-    <p class="adm-muted">{{ i18n.t('ldap.subtitle') }}</p>
+    <h2 class="adm-title">{{ i18n.t('ldap.title') }}
+      @if (saved(); as s) {
+        <span class="pill" [class.tone-ok]="s.enabled" [class.tone-neutral]="!s.enabled">{{ i18n.t(s.enabled ? 'ldap.state.on' : 'ldap.state.off') }}</span>
+      }
+    </h2>
+    <p class="adm-muted">{{ i18n.t('ldap.intro') }}</p>
   </div>
-  @if (upServer(); as name) {
-    <span class="ld__state text-ok adm-push"><mat-icon>check_circle</mat-icon>{{ i18n.tf('ldap.upAt', name) }} {{ test()!.at | date: 'dd/MM HH:mm' }}</span>
+  @if (draft() && tab() === 'connection') {
+    <span class="ld__line adm-push">
+      <button type="button" class="adm-btn" [disabled]="!ready() || !!busy()" (click)="runTest()"><mat-icon>bolt</mat-icon>{{ i18n.t(busy() === 'test' ? 'ldap.testing' : 'ldap.test') }}</button>
+      <button type="button" class="adm-btn adm-btn--primary" [disabled]="!changes() || !ready() || !!busy()" (click)="save()">{{ i18n.t(busy() === 'save' ? 'ldap.saving' : 'ldap.save') }}</button>
+    </span>
   }
 </header>
 
-@if (error(); as e) { <p class="adm-error" role="alert">{{ e }}</p> }
-
 @if (draft(); as d) {
-  @if (saved()!.localAdmins === 0) {
-    <p class="ld__state text-warn" role="status"><mat-icon>warning</mat-icon>{{ i18n.t('ldap.noLocalAdmin') }}</p>
-  }
-  <!-- Sin una conexión guardada no hay nada que hacer en las otras pestañas. -->
-  <div class="adm-tabs" role="tablist" [attr.aria-label]="i18n.t('ldap.title')">
+  <nav class="adm-tabs" role="tablist" [attr.aria-label]="i18n.t('ldap.title')">
     @for (t of tabs; track t.id) {
       <button type="button" role="tab" class="adm-tab" [attr.aria-selected]="tab() === t.id" [disabled]="t.id !== 'connection' && !saved()!.hasBindPassword" (click)="tab.set(t.id)">{{ i18n.t(t.key) }}</button>
     }
-  </div>
+  </nav>
+
+  @if (!d.verifyTls) { <p class="adm-error" role="alert">{{ i18n.t('ldap.insecureWarning') }}</p> }
+  @if (saved()!.localAdmins === 0) {
+    <p class="ld__state text-warn" role="status"><mat-icon>warning</mat-icon>{{ i18n.t('ldap.noLocalAdmin') }}</p>
+  }
+  @if (error(); as e) {
+    <div class="adm-error" role="alert">
+      {{ e }}
+      @if (failedSave() && tab() === 'connection') {
+        @if (confirmForce()) {
+          <p class="ld-force">{{ i18n.t('ldap.forceBody') }}</p>
+          <span class="ld__line">
+            <button type="button" class="adm-btn" (click)="confirmForce.set(false)">{{ i18n.t('ldap.cancel') }}</button>
+            <button type="button" class="adm-btn adm-btn--danger" [disabled]="!!busy()" (click)="save(true)">{{ i18n.t('ldap.force') }}</button>
+          </span>
+        } @else {
+          <button type="button" class="adm-btn adm-btn--danger ld-force__open" (click)="confirmForce.set(true)">{{ i18n.t('ldap.force') }}</button>
+        }
+      }
+    </div>
+  }
+  @if (notice(); as n) { <p class="text-ok adm-small" role="status">{{ n }}</p> }
 
   @switch (tab()) {
     @case ('rules') { <app-admin-ldap-rules [config]="saved()!" (configChange)="saved.set($event)" /> }
     @case ('user') { <app-admin-ldap-user /> }
     @case ('sync') { <app-admin-ldap-sync [config]="saved()!" (configChange)="saved.set($event)" /> }
     @default {
-      <div class="ld__cols">
-        <form class="adm-card" (submit)="$event.preventDefault(); save()">
-          <div class="adm-card__body ld__body">
-            <div class="adm-field">
-              <span class="adm-label">{{ i18n.t('ldap.flavor') }}</span>
-              <div class="ld__line" role="group" [attr.aria-label]="i18n.t('ldap.flavor')">
-                @for (f of flavors; track f.id) {
-                  <button type="button" class="seg" [attr.aria-pressed]="d.flavor === f.id" (click)="patch({ flavor: f.id })">{{ f.name || i18n.t('ldap.flavor.other') }}</button>
-                }
-              </div>
-              <span class="adm-hint">{{ i18n.t('ldap.flavorHint') }}</span>
-            </div>
-            <label class="adm-field">
-              <span class="adm-label">{{ i18n.t('ldap.url') }}</span>
-              <textarea class="adm-input mono" name="ldapUrl" rows="2" spellcheck="false" placeholder="ldaps://dc01.empresa.local&#10;ldaps://dc02.empresa.local" [value]="d.url" (input)="text('url', $event)"></textarea>
-              <span class="adm-hint">{{ i18n.t('ldap.urlHint') }}</span>
-            </label>
-            <div class="ld__two">
-              <label class="adm-field">
-                <span class="adm-label">{{ i18n.t('ldap.bindDn') }}</span>
-                <input class="adm-input mono" name="ldapBindDn" autocomplete="off" placeholder="svc-bitacora@empresa.local" [value]="d.bindDn" (input)="text('bindDn', $event)" />
-                <span class="adm-hint">{{ i18n.t('ldap.bindDnHint') }}</span>
-              </label>
-              <div class="adm-field">
-                <span class="adm-label">{{ i18n.t('ldap.bindPassword') }}</span>
-                @if (saved()!.hasBindPassword && !replacing()) {
-                  <span class="ld__line">
-                    <span class="text-ok ld__state"><mat-icon>lock</mat-icon>{{ i18n.t('ldap.passwordSaved') }}</span>
-                    <button type="button" class="adm-btn adm-push" (click)="replacing.set(true)">{{ i18n.t('ldap.replace') }}</button>
-                  </span>
-                } @else {
-                  <span class="ld__line">
-                    <input class="adm-input ld__grow" type="password" autocomplete="new-password" name="ldapBindPassword"
-                      [attr.aria-label]="i18n.t('ldap.bindPassword')" [value]="d.bindPassword" (input)="text('bindPassword', $event)" />
-                    @if (saved()!.hasBindPassword) { <button type="button" class="adm-btn" (click)="keepPassword()">{{ i18n.t('ldap.keep') }}</button> }
-                  </span>
-                }
-              </div>
-            </div>
-            <div class="ld__two">
-              <label class="adm-field">
-                <span class="adm-label">{{ i18n.t('ldap.baseDn') }}</span>
-                <input class="adm-input mono" name="ldapBaseDn" autocomplete="off" placeholder="DC=empresa,DC=local" [value]="d.baseDn" (input)="text('baseDn', $event)" />
-              </label>
-              <label class="adm-field">
-                <span class="adm-label">{{ i18n.t('ldap.groupBaseDn') }}</span>
-                <input class="adm-input mono" name="ldapGroupBaseDn" autocomplete="off" [placeholder]="i18n.t('ldap.groupBaseDnEmpty')" [value]="d.groupBaseDn" (input)="text('groupBaseDn', $event)" />
-              </label>
-            </div>
-            <div>
-              <button type="button" class="adm-btn" [attr.aria-expanded]="advanced()" (click)="advanced.set(!advanced())"><mat-icon>{{ advanced() ? 'expand_less' : 'expand_more' }}</mat-icon>{{ i18n.t('ldap.advanced') }}</button>
-            </div>
-            @if (advanced()) {
-              <label class="adm-switch-row">
-                <span class="switch">
-                  <input class="switch__input" type="checkbox" role="switch" name="ldapVerifyTls" [checked]="d.verifyTls" (change)="patch({ verifyTls: !d.verifyTls })" />
-                  <span class="switch__track" aria-hidden="true"></span>
-                </span>
-                <span>{{ i18n.t('ldap.verifyTls') }}</span>
-              </label>
-              @if (!d.verifyTls) { <span class="adm-hint text-warn">{{ i18n.t('ldap.verifyTlsOff') }}</span> }
-              <label class="adm-field">
-                <span class="adm-label">{{ i18n.t('ldap.ca') }}</span>
-                <textarea class="adm-input mono" name="ldapCa" rows="3" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----" [value]="d.caPem" (input)="text('caPem', $event)"></textarea>
-                <span class="adm-hint">{{ i18n.t('ldap.caHint') }}</span>
-              </label>
-              <span class="adm-hint">{{ i18n.t('ldap.technicalHint') }}</span>
-              <div class="ld__two">
-                @for (f of technical; track f.field) {
-                  <label class="adm-field">
-                    <span class="adm-label">{{ i18n.t(f.key) }}</span>
-                    <input class="adm-input mono" [name]="'ldap-' + f.field" autocomplete="off" [placeholder]="saved()!.defaults[d.flavor][f.field]" [value]="d[f.field]" (input)="text(f.field, $event)" />
-                  </label>
-                }
-                <label class="adm-field">
-                  <span class="adm-label">{{ i18n.t('ldap.timeout') }}</span>
-                  <input class="adm-input mono" type="number" min="2" max="60" name="ldapTimeout" [value]="d.timeoutSeconds" (input)="timeout($event)" />
-                </label>
-              </div>
-              <!-- De antes de las reglas: solo se muestra a quien ya lo usa. -->
-              @if (saved()!.groupDn) {
-                <label class="adm-field">
-                  <span class="adm-label">{{ i18n.t('ldap.groupDn') }}</span>
-                  <input class="adm-input mono" name="ldapGroupDn" autocomplete="off" [value]="d.groupDn" (input)="text('groupDn', $event)" />
-                  <span class="adm-hint">{{ i18n.t('ldap.groupDnHint') }}</span>
-                </label>
-              }
-            }
+      @if (test(); as t) {
+        <section class="adm-card ld-report" aria-labelledby="ldReportTitle" aria-live="polite">
+          <div class="adm-card__head">
+            <h3 id="ldReportTitle" class="adm-card__title" [class.text-ok]="t.ok" [class.text-bad]="!t.ok">{{ i18n.t(t.ok ? 'ldap.report.ok' : 'ldap.report.fail') }}</h3>
+            <span class="adm-muted adm-small adm-push">{{ t.at | date: 'dd/MM HH:mm' }}</span>
           </div>
-          <footer class="adm-foot">
-            <span class="adm-foot__status">
-              @if (notice(); as n) { <span class="text-ok adm-small" role="status">{{ n }}</span> }
-              @else { <span class="adm-muted">{{ i18n.t('ldap.onlyWorking') }}</span> }
-            </span>
-            @if (dirty()) { <button type="button" class="adm-btn adm-push" (click)="discard()">{{ i18n.t('admin.discard') }}</button> }
-            <button type="button" class="adm-btn" [class.adm-push]="!dirty()" [disabled]="!ready() || !!busy()" (click)="runTest()"><mat-icon>bolt</mat-icon>{{ i18n.t(busy() ? 'ldap.testing' : 'ldap.test') }}</button>
-            <button type="submit" class="adm-btn adm-btn--primary" [disabled]="!dirty() || !ready() || !!busy()">{{ i18n.t('ldap.save') }}</button>
-          </footer>
-        </form>
-
-        <section class="adm-card" aria-live="polite">
-          <div class="adm-card__head"><h3 class="adm-card__title">{{ i18n.t('ldap.result') }}</h3></div>
           <div class="adm-card__body">
-            <p class="adm-muted">{{ i18n.t('ldap.resultHint') }}</p>
-            @for (s of steps(); track s.key) {
-              <div class="ld__step">
-                <mat-icon [class]="'text-' + s.tone">{{ stepIcon[s.tone] }}</mat-icon>
-                <strong>{{ i18n.t(s.key) }}</strong>
-                <span class="adm-secondary ld__lines">@for (l of s.lines; track $index) { <span>{{ l }}</span> }</span>
-              </div>
+            @if (t.suggestion; as s) {
+              <p class="ld-suggest">
+                {{ (s.vendor ? i18n.t('ldap.suggestion').replace('{vendor}', s.vendor) : i18n.t('ldap.suggestionType')).replace('{flavor}', flavorName(s.flavor)).replace('{id}', s.idAttr || 'DN') }}
+                @if (suggestionDiffers()) { <button type="button" class="adm-btn" (click)="useSuggestion()">{{ i18n.t('ldap.useSuggestion') }}</button> }
+              </p>
+            }
+            @for (srv of t.servers; track srv.url) {
+              <h4 class="ld-server mono">{{ srv.url }}</h4>
+              <ul class="ld-steps">
+                @for (s of srv.steps; track s.name) {
+                  <li [class]="'ld-steps__' + s.status">
+                    <span class="ld-steps__status">{{ i18n.t(statusKey(s)) }}</span>
+                    <span>
+                      <strong>{{ i18n.t(stepName(s)) }}</strong>
+                      @if (stepExtra(srv, s); as extra) { <span class="adm-secondary"> · {{ extra }}</span> }
+                      @if (codeKey(s); as k) { <small>{{ i18n.t(k) }}</small> }
+                      @if (s.detail) { <pre class="ld-detail"><code>{{ s.detail }}</code></pre> }
+                    </span>
+                  </li>
+                }
+              </ul>
             }
           </div>
         </section>
-      </div>
+      }
+
+      <form class="adm-card ld-settings" (submit)="$event.preventDefault(); save()">
+        <section class="ld-set" aria-labelledby="ldSetEnabled">
+          <header><h3 id="ldSetEnabled">{{ i18n.t('ldap.tab.connection') }}</h3><p>{{ i18n.t('ldap.enabledDesc') }}</p></header>
+          <div class="ld-set__fields">
+            <label class="adm-switch-row">
+              <span class="switch">
+                <input class="switch__input" type="checkbox" role="switch" name="ldapEnabled" [checked]="saved()!.enabled" [disabled]="!!busy() || (!saved()!.enabled && !saved()!.hasBindPassword)" (change)="setEnabled(!saved()!.enabled)" />
+                <span class="switch__track" aria-hidden="true"></span>
+              </span>
+              <span>{{ i18n.t('ldap.enabled') }}</span>
+            </label>
+            <span class="adm-hint">{{ i18n.t(saved()!.hasBindPassword ? 'ldap.enabledHint' : 'ldap.enabledNeedsConfig') }}</span>
+          </div>
+        </section>
+
+        <section class="ld-set" aria-labelledby="ldSetServer">
+          <header><h3 id="ldSetServer">{{ i18n.t('ldap.server') }}</h3><p>{{ i18n.t('ldap.serverDesc') }}</p></header>
+          <div class="ld-set__fields">
+            <fieldset class="adm-field ld-fieldset">
+              <legend class="adm-label">{{ i18n.t('ldap.flavor') }}</legend>
+              <div class="ld-choices">
+                @for (f of flavors; track f.id) {
+                  <label class="ld-choice">
+                    <input type="radio" name="ldapFlavor" [value]="f.id" [checked]="d.flavor === f.id" (change)="patch({ flavor: f.id })" />
+                    <strong>{{ f.name || i18n.t('ldap.flavor.other') }}</strong>
+                  </label>
+                }
+              </div>
+              <span class="adm-hint">{{ i18n.t('ldap.flavorHint') }}</span>
+            </fieldset>
+            <label class="adm-field">
+              <span class="adm-label">{{ i18n.t('ldap.url') }}</span>
+              <textarea class="adm-input mono" name="ldapUrl" rows="2" spellcheck="false" placeholder="ldaps://dc01.empresa.local:636" [value]="d.url" (input)="text('url', $event)"></textarea>
+              <span class="adm-hint">{{ i18n.t('ldap.urlHint') }}</span>
+            </label>
+            <label class="adm-field">
+              <span class="adm-label">{{ i18n.t('ldap.ca') }}</span>
+              <textarea class="adm-input mono" name="ldapCa" rows="3" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----" [value]="d.caPem" (input)="text('caPem', $event)"></textarea>
+              <span class="adm-hint">{{ i18n.t('ldap.caHint') }}</span>
+            </label>
+            <label class="ld-check ld-check--warn">
+              <input type="checkbox" name="ldapInsecure" [checked]="!d.verifyTls" (change)="patch({ verifyTls: !d.verifyTls })" />
+              <span><strong>{{ i18n.t('ldap.insecure') }}</strong><span class="adm-hint">{{ i18n.t('ldap.insecureHint') }}</span></span>
+            </label>
+          </div>
+        </section>
+
+        <section class="ld-set" aria-labelledby="ldSetAccount">
+          <header><h3 id="ldSetAccount">{{ i18n.t('ldap.account') }}</h3><p>{{ i18n.t('ldap.accountDesc') }}</p></header>
+          <div class="ld-set__fields">
+            <label class="adm-field">
+              <span class="adm-label">{{ i18n.t('ldap.bindDn') }}</span>
+              <input class="adm-input mono" name="ldapBindDn" autocomplete="off" spellcheck="false" placeholder="CN=svc-bitacora,OU=Servicios,DC=empresa,DC=local" [value]="d.bindDn" (input)="text('bindDn', $event)" />
+              <span class="adm-hint">{{ i18n.t('ldap.bindDnHint') }}</span>
+            </label>
+            <div class="adm-field">
+              <label class="adm-label" for="ldapBindPassword">{{ i18n.t('ldap.bindPassword') }}</label>
+              <span class="ld-secret">
+                <!-- new-password: que el navegador no ofrezca la contraseña de la Bitácora acá. -->
+                <input id="ldapBindPassword" class="adm-input" [type]="showPassword() ? 'text' : 'password'" name="ldapBindPassword" maxlength="1024" autocomplete="new-password"
+                  [placeholder]="saved()!.hasBindPassword ? '••••••' : ''" [value]="d.bindPassword" (input)="text('bindPassword', $event)" />
+                <button type="button" class="adm-btn ld-secret__eye" [attr.aria-pressed]="showPassword()" [attr.aria-label]="i18n.t(showPassword() ? 'ldap.passwordHide' : 'ldap.passwordShow')"
+                  [attr.title]="i18n.t(showPassword() ? 'ldap.passwordHide' : 'ldap.passwordShow')" [disabled]="!d.bindPassword && !saved()!.hasBindPassword" (click)="togglePassword()">
+                  <mat-icon>{{ showPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+                </button>
+              </span>
+              <span class="adm-hint">{{ i18n.t(saved()!.hasBindPassword ? 'ldap.bindPasswordHint' : 'ldap.bindPasswordNew') }}</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="ld-set" aria-labelledby="ldSetSearch">
+          <header><h3 id="ldSetSearch">{{ i18n.t('ldap.search') }}</h3><p>{{ i18n.t('ldap.searchDesc') }}</p></header>
+          <div class="ld-set__fields">
+            <label class="adm-field">
+              <span class="adm-label">{{ i18n.t('ldap.baseDn') }}</span>
+              <input class="adm-input mono" name="ldapBaseDn" autocomplete="off" spellcheck="false" placeholder="OU=Usuarios,DC=empresa,DC=local" [value]="d.baseDn" (input)="text('baseDn', $event)" />
+              <span class="adm-hint">{{ i18n.t('ldap.baseDnHint') }}</span>
+            </label>
+            <label class="adm-field">
+              <span class="adm-label">{{ i18n.t('ldap.userFilter') }}</span>
+              <input class="adm-input mono" name="ldapUserFilter" autocomplete="off" spellcheck="false" [placeholder]="placeholder('userFilter')" [value]="d.userFilter" (input)="text('userFilter', $event)" />
+              <span class="adm-hint">{{ i18n.t('ldap.userFilterHint') }}</span>
+            </label>
+            <label class="adm-field">
+              <span class="adm-label">{{ i18n.t('ldap.groupBaseDn') }}</span>
+              <input class="adm-input mono" name="ldapGroupBaseDn" autocomplete="off" spellcheck="false" [placeholder]="i18n.t('ldap.groupBaseDnEmpty')" [value]="d.groupBaseDn" (input)="text('groupBaseDn', $event)" />
+              <span class="adm-hint">{{ i18n.t('ldap.groupBaseDnHint') }}</span>
+            </label>
+            <!-- De antes de las reglas: solo se muestra a quien ya lo usa. -->
+            @if (saved()!.groupDn) {
+              <label class="adm-field">
+                <span class="adm-label">{{ i18n.t('ldap.groupDn') }}</span>
+                <input class="adm-input mono" name="ldapGroupDn" autocomplete="off" spellcheck="false" [value]="d.groupDn" (input)="text('groupDn', $event)" />
+                <span class="adm-hint">{{ i18n.t('ldap.groupDnHint') }}</span>
+              </label>
+            }
+          </div>
+        </section>
+
+        <section class="ld-set" aria-labelledby="ldSetAttrs">
+          <header><h3 id="ldSetAttrs">{{ i18n.t('ldap.attrs') }}</h3><p>{{ i18n.t('ldap.attrsDesc') }}</p></header>
+          <div class="ld-set__fields">
+            @for (a of attrs; track a.field) {
+              <label class="adm-field">
+                <span class="adm-label">{{ i18n.t(a.key) }}</span>
+                <input class="adm-input mono ld-attr" [name]="'ldap-' + a.field" autocomplete="off" spellcheck="false" [placeholder]="placeholder(a.field)" [value]="d[a.field]" (input)="text(a.field, $event)" />
+                <span class="adm-hint">{{ i18n.t(a.hint) }}</span>
+              </label>
+            }
+          </div>
+        </section>
+
+        <section class="ld-set" aria-labelledby="ldSetOther">
+          <header><h3 id="ldSetOther">{{ i18n.t('ldap.other') }}</h3><p>{{ i18n.t('ldap.otherDesc') }}</p></header>
+          <div class="ld-set__fields">
+            <label class="adm-field">
+              <span class="adm-label">{{ i18n.t('ldap.timeout') }}</span>
+              <input class="adm-input mono ld-port" type="number" min="2" max="60" name="ldapTimeout" [value]="d.timeoutSeconds" (input)="timeout($event)" />
+              <span class="adm-hint">{{ i18n.t('ldap.timeoutHint') }}</span>
+            </label>
+          </div>
+        </section>
+
+        @if (changes()) {
+          <footer class="adm-foot ld-savebar">
+            <span class="adm-foot__status">{{ i18n.tf('ldap.changes', changes()) }}</span>
+            <button type="button" class="adm-btn adm-push" (click)="discard()">{{ i18n.t('admin.discard') }}</button>
+            <button type="submit" class="adm-btn adm-btn--primary" [disabled]="!ready() || !!busy()">{{ i18n.t(busy() === 'save' ? 'ldap.saving' : 'ldap.save') }}</button>
+          </footer>
+        }
+      </form>
     }
   }
 }

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-ldap/ldap/v3"
 )
@@ -63,6 +64,7 @@ var lastGood atomic.Value
 type Session struct {
 	c    Config
 	conn Conn
+	url  string // el servidor que respondió
 }
 
 func (s *Session) Close() { _ = s.conn.Close() }
@@ -86,7 +88,7 @@ func (d Directory) Open() (*Session, error) {
 		if conn, err = d.dial(u); err != nil {
 			continue
 		}
-		s := &Session{c: d.Config, conn: conn}
+		s := &Session{c: d.Config, conn: conn, url: u}
 		if err = s.serviceBind(); err != nil {
 			s.Close()
 			continue
@@ -498,4 +500,73 @@ func dialTLS(c Config, raw string) (Conn, error) {
 		}
 	}
 	return conn, nil
+}
+
+// Inspection es lo que «Probar un usuario» muestra de una persona: además de
+// lo que se usa al entrar, el filtro, los nombres de sus atributos (nunca sus
+// valores) y los que faltan de los que se usan.
+type Inspection struct {
+	Entry      Entry
+	Filter     string
+	Server     string
+	Attributes []string
+	Missing    []string
+	// ID: su identificador fijo, legible (objectGUID con guiones).
+	ID string
+	// DNs: con ErrAmbiguous, a quiénes encuentra el filtro.
+	DNs []string
+}
+
+// Inspect busca a una persona como al entrar, sin su contraseña.
+func (s *Session) Inspect(login string) (Inspection, error) {
+	login = CleanLogin(login)
+	in := Inspection{Filter: Filter(s.c, login), Server: s.url, Attributes: []string{}, Missing: []string{}}
+	if login == "" || len(login) > maxLogin {
+		return in, ErrNotFound
+	}
+	res, err := s.conn.Search(s.request(s.c.BaseDN, ldap.ScopeWholeSubtree, 2, in.Filter, append([]string{"*"}, s.c.personAttrs()...)...))
+	more := ldap.IsErrorWithCode(err, ldap.LDAPResultSizeLimitExceeded)
+	switch {
+	case ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject):
+		return in, unavailable(errors.New("la base de búsqueda no existe en el directorio"))
+	case err != nil && !more:
+		return in, unavailable(err)
+	case res == nil || len(res.Entries) == 0:
+		return in, ErrNotFound
+	case more || len(res.Entries) > 1:
+		for _, e := range res.Entries {
+			in.DNs = append(in.DNs, e.DN)
+		}
+		return in, ErrAmbiguous
+	}
+	e := res.Entries[0]
+	in.Entry = s.c.person(e)
+	for _, a := range e.Attributes {
+		if !slices.ContainsFunc(in.Attributes, func(n string) bool { return strings.EqualFold(n, a.Name) }) {
+			in.Attributes = append(in.Attributes, a.Name)
+		}
+	}
+	slices.SortFunc(in.Attributes, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+	for _, a := range []string{s.c.UsernameAttr, s.c.NameAttr, s.c.EmailAttr, s.c.IDAttr} {
+		if e.GetEqualFoldAttributeValue(a) == "" && len(e.GetEqualFoldRawAttributeValue(a)) == 0 {
+			in.Missing = append(in.Missing, a)
+		}
+	}
+	in.ID = readableID(s.c.IDAttr, e.GetEqualFoldRawAttributeValue(s.c.IDAttr))
+	return in, nil
+}
+
+// readableID: objectGUID son 16 bytes con los tres primeros grupos al revés;
+// los demás directorios lo guardan como texto.
+func readableID(attr string, v []byte) string {
+	switch {
+	case len(v) == 0:
+		return ""
+	case strings.EqualFold(attr, "objectGUID") && len(v) == 16:
+		return hex.EncodeToString([]byte{v[3], v[2], v[1], v[0]}) + "-" + hex.EncodeToString([]byte{v[5], v[4]}) + "-" +
+			hex.EncodeToString([]byte{v[7], v[6]}) + "-" + hex.EncodeToString(v[8:10]) + "-" + hex.EncodeToString(v[10:])
+	case utf8.Valid(v):
+		return string(v)
+	}
+	return hex.EncodeToString(v)
 }

@@ -2,12 +2,16 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/crypto"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository/db"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/service/mail"
 )
+
+// ErrMailDisabled: el interruptor general de Administración → Correo está apagado.
+var ErrMailDisabled = errors.New("el envío de correo está apagado (Administración → Correo)")
 
 // buildMailSender arma un mail.Sender a partir de smtp_config, descifrando
 // la contraseña en el momento (nunca queda en texto plano fuera de esta
@@ -16,6 +20,9 @@ func buildMailSender(ctx context.Context, queries *db.Queries, box *crypto.Box) 
 	config, err := queries.GetSMTPConfig(ctx)
 	if err != nil {
 		return nil, "", fmt.Errorf("handler: SMTP no configurado: %w", err)
+	}
+	if !config.Enabled {
+		return nil, "", ErrMailDisabled
 	}
 
 	password := ""

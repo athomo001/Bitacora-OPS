@@ -97,7 +97,7 @@ const MONTHS_BACK = 12;
         <div class="mo__foot">
           <span class="adm-small adm-muted">{{ footLine() }}</span>
           <span class="adm-push"></span>
-          <button type="button" class="adm-btn no-print" (click)="print()"><mat-icon>picture_as_pdf</mat-icon>{{ i18n.t('team.mo.pdf') }}</button>
+          <button type="button" class="adm-btn no-print" [disabled]="busy()" (click)="pdf()"><mat-icon>picture_as_pdf</mat-icon>{{ i18n.t('team.mo.pdf') }}</button>
           <button type="button" class="adm-btn adm-btn--primary no-print" (click)="sending.set(!sending())"><mat-icon>send</mat-icon>{{ i18n.t('team.mo.send') }}</button>
         </div>
         @if (sending()) {
@@ -240,8 +240,24 @@ export class TeamMonthlyComponent {
     return cur < 0 || prev < 0 ? '' : cur >= prev ? 'up' : 'down';
   }
 
-  protected print(): void {
-    window.print();
+  /** El PDF del mes es el mismo informe de gestión (mensual), no una impresión de la pantalla. */
+  protected async pdf(): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      const blob = await this.api.executiveReport(this.area(), { period: 'month', to: this.month(), achievements: [], risks: [], nextSteps: [] });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `informe-gestion-month-${this.month()}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      this.error.set(problemDetail(e, this.i18n.t('team.er.error')));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected async send(): Promise<void> {

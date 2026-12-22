@@ -200,7 +200,7 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `GET` | `/api/users` | Admin |
 | `GET` | `/api/users/cargos` | Admin |
 | `POST` | `/api/users` | Admin |
-| `PATCH` | `/api/users/{id}` | Admin — `authSource: auto\|local` cambia de dónde sale la contraseña (no la propia); la respuesta trae `authSource: auto\|ldap\|local` |
+| `PATCH` | `/api/users/{id}` | Admin — `superAdmin: bool` (solo un super admin; no a sí mismo; exige rol admin, bajar el rol lo quita) · `authSource: auto\|local` cambia de dónde sale la contraseña (no la propia); la respuesta trae `authSource: auto\|ldap\|local` |
 | `DELETE` | `/api/users/{id}` | Admin — `200 {deleted}`: borra de verdad (y de todos lados) a quien no tiene historial; si tiene, queda bloqueado (`deleted: false`). No a uno mismo (`409`) |
 | `GET` | `/api/users/{id}/links` | Admin — lo que tiene a su nombre antes de bloquearlo: `[{kind: guard\|escalation\|pool\|shift\|client\|ticket\|task\|goal\|asset, label, detail}]` (en `guard`, `detail` = turnos por venir) |
 | `POST` | `/api/users/{id}/anonymize` | Admin — borra los datos personales de una cuenta **desactivada** (si no, `409 user-active`) y conserva lo que hizo. Responde la cuenta ya sin datos |
@@ -259,6 +259,7 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `POST` | `/api/team/people/{id}/join` | Capacidad `area:lead` — `{area, groupId}`: suma al área a alguien que ya tiene cuenta |
 | `DELETE` | `/api/team/people/{id}?area=` | Capacidad `area:lead` — lo saca del área (sus grupos del área); la cuenta sigue activa |
 | `GET` | `/api/team/monthly?area=&month=YYYY-MM` | Capacidad `area:lead` — resumen mensual del área: por persona y total (tareas, a tiempo, hechas tarde, atrasos abiertos, omitidas, tickets resueltos, dentro del SLA, días ausente), `frozen` y los porcentajes del mes anterior. En áreas con Bitácora, `entries` y `quality` por persona (10f); la respuesta trae `bitacora` y `tickets` (Ticketera encendida) |
+| `POST` | `/api/team/report` | Jefatura de área o departamento — `{area o department, period: month\|semester\|year, to: "YYYY-MM", achievements, risks, nextSteps, skip}`; devuelve el informe de gestión en PDF: portada, índice, resumen, gráficos, hallazgos y puntos de atención calculados con reglas, contra el período anterior de igual duración |
 | `POST` | `/api/team/monthly/send` | Capacidad `area:lead` — `{area, month, to: [correos]}` (1 a 30, dominios válidos de Reportes) |
 | `GET` | `/api/team/quality?area=&days=7\|15\|30` o `&month=YYYY-MM` | Capacidad `area:lead` (sus áreas) o auditor (todas) — puntaje de calidad de registro por persona (10f): entradas, turnos, puntaje, estado, ausencia y las 7 reglas con porcentaje, puntos, si pasa el límite y ejemplos. `404` si el área no usa la Bitácora |
 | `GET` | `/api/team/activity?area=&days=7\|30\|90` o `&month=YYYY-MM` | Capacidad `area:lead` (sus áreas) o auditor — mapa de calor de actividad (10f): acciones de trabajo de la gente del área (Bitácora, correos enviados, escalamiento, tickets, checklist/turno/Agenda) desde la Auditoría, por persona, tipo, día de la semana (1 = lunes) y hora local; incluye los nombres de eventos del legacy migrados. Acepta `?department=` |
@@ -277,6 +278,7 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `PATCH` | `/api/config/territorial-labels` | Admin |
 | `GET` | `/api/config/smtp` | Admin |
 | `PUT` | `/api/config/smtp` | Admin |
+| `PUT` | `/api/config/smtp/enabled` | Admin — `{enabled}`; interruptor general del correo (apagado, no sale nada) |
 | `POST` | `/api/config/smtp/test-send` | Admin |
 | `GET` | `/api/config/smtp/samples` | Admin — los correos de muestra que se pueden enviar (todos los tipos, con datos de ejemplo) y los que no se pudieron armar, con el motivo |
 | `POST` | `/api/config/smtp/samples/{n}` | Admin — `{to: [...]}`; manda la muestra `n` (desde 1). La pantalla los manda de a uno, con una pausa |
@@ -319,11 +321,14 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | --- | --- | --- |
 | `GET` | `/api/branding` | Pública |
 | `GET` | `/api/branding/logo` | Pública |
+| `GET` | `/api/branding/logo-dark` | Pública — logo para fondos oscuros (la app lo usa con el tema Oscuro) |
 | `GET` | `/api/branding/favicon` | Pública |
 | `GET` | `/api/branding/font` | Pública |
 | `PATCH` | `/api/branding` | Admin |
 | `PUT` | `/api/branding/logo` | Admin |
 | `DELETE` | `/api/branding/logo` | Admin |
+| `PUT` | `/api/branding/logo-dark` | Admin — sube el logo para fondos oscuros |
+| `DELETE` | `/api/branding/logo-dark` | Admin |
 | `PUT` | `/api/branding/favicon` | Admin |
 | `DELETE` | `/api/branding/favicon` | Admin |
 | `PUT` | `/api/branding/font` | Admin |
@@ -502,6 +507,8 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `PUT` | `/api/directory/{id}` | Permiso `directory:write` (admin siempre) |
 | `DELETE` | `/api/directory/{id}` | Permiso `directory:delete` (admin siempre) |
 | `POST` | `/api/directory/import-csv` | Permiso `directory:write` (admin siempre) |
+| `POST` | `/api/directory/bulk-delete` | `directory:delete` — `{ids}` (hasta 500); borrado lógico; devuelve `{requested, changed, skipped}` (se saltan los sincronizados desde Usuarios y los ya borrados) |
+| `POST` | `/api/directory/bulk-update` | `directory:write` — `{ids, organizationId?, scope?}`; mueve de organización y/o cambia el ámbito; mismo resultado |
 | `POST` | `/api/directory/merge-duplicates` | Admin |
 | `GET` | `/api/contacts/{id}/channels` | Sesión |
 | `POST` | `/api/contacts/{id}/channels` | Permiso `directory:write` (admin siempre) |
@@ -592,11 +599,12 @@ Entrar con la cuenta del dominio (spec/20). Solo admin (salvo «por ubicar») y 
 
 | Método | Ruta | Notas |
 | --- | --- | --- |
-| `GET` | `/api/ldap/config` | Conexión, opciones, `defaults` por tipo de directorio, la prueba con que se guardó (`lastTest`) y la última sincronización (`lastSync`); la contraseña de servicio nunca vuelve (`hasBindPassword`). `localAdmins`: admins activos «solo local» |
-| `PUT` | `/api/ldap/config` | `{flavor: ad\|openldap\|other, url, verifyTls, caPem, bindDn, bindPassword?, baseDn, groupBaseDn, userFilter, usernameAttr, nameAttr, emailAttr, idAttr, groupDn, timeoutSeconds}`. `url`: un servidor por línea (`ldaps://`, o `ldap://` que va siempre con StartTLS). Un campo técnico vacío usa el de su tipo. Solo guarda si la conexión funciona (`400 ldap-test-failed`); una contraseña vacía conserva la guardada, salvo con un servidor nuevo o al dejar de verificar el certificado (`400 password-required`); `409 rules-exist` si cambia el identificador fijo habiendo reglas |
+| `GET` | `/api/ldap/config` | Super admin (o cualquier admin mientras no haya ninguno), aunque el ingreso con el dominio esté apagado. Conexión, `enabled` (el interruptor de la funcionalidad `ldap`), opciones, `defaults` por tipo de directorio, la prueba con que se guardó (`lastTest`) y la última sincronización (`lastSync`); la contraseña de servicio no viene (`hasBindPassword`). `localAdmins`: admins activos «solo local» |
+| `GET` | `/api/ldap/password` | Super admin — `{password}`: la contraseña de servicio guardada, para el ojo del formulario. `Cache-Control: no-store`; cada vez queda en la auditoría (`config.ldap.password.reveal`) |
+| `PUT` | `/api/ldap/config` | `{flavor: ad\|openldap\|other, url, verifyTls, caPem, bindDn, bindPassword?, baseDn, groupBaseDn, userFilter, usernameAttr, nameAttr, emailAttr, idAttr, groupDn, timeoutSeconds, force?}`. `url`: un servidor por línea (`ldaps://`, o `ldap://` que va siempre con StartTLS). Un campo técnico vacío usa el de su tipo. Solo guarda si la conexión funciona (`400 ldap-test-failed`), salvo con `force: true` («Guardar igual»: queda auditado con `forced`); una contraseña vacía conserva la guardada, salvo con un servidor nuevo o al dejar de verificar el certificado (`400 password-required`); `409 rules-exist` si cambia el identificador fijo habiendo reglas |
 | `PUT` | `/api/ldap/options` | `{requireRule, syncEnabled}`: si solo entra quien está en un grupo con regla (`409 no-rules` sin ninguna) y si se revisa el directorio cada hora |
-| `POST` | `/api/ldap/test` | Mismo cuerpo que guardar: prueba lo escrito sin guardarlo. `{ok, servers: [{url, code, ms, certDays}], bind, people, groups}` con `code`: `ok`, `skipped`, `unreachable`, `tls`, `tls_ca`, `tls_name`, `tls_expired`, `rejected`, `no_base`, `empty`, `error` |
-| `POST` | `/api/ldap/test-user` | `{username}`: cómo la ve el directorio y qué recibiría al entrar (grupos, departamento y por cuál grupo, sus áreas de hoy). `reason` si no puede entrar. No pide su contraseña ni cambia nada |
+| `POST` | `/api/ldap/test` | Mismo cuerpo que guardar: prueba lo escrito sin guardarlo, cada servidor entero. `{ok, servers: [{url, ms, steps: [{name, status, code?, detail?}], cert?: {subject, issuer, notAfter, daysLeft, tlsVersion}, users?, groups?, more?}], suggestion?: {flavor, idAttr, vendor}}`. `name`: `tcp`, `tls`, `bind`, `user_base`, `group_base`, `users`, `groups`; `status`: `ok`, `warn`, `fail`; `code`: `unreachable`, `tls`, `tls_ca`, `tls_name`, `tls_expired`, `tls_insecure`, `cert_expiring`, `rejected`, `base_not_found`, `search_failed`, `no_users`, `no_groups`. `ok` es falso si algún servidor falla un paso. `suggestion` sale del Root DSE |
+| `POST` | `/api/ldap/test-user` | `{username}`: cómo la ve el directorio y qué recibiría al entrar (grupos, departamento y por cuál grupo, sus áreas de hoy). `reason` si no puede entrar. Además `enabled`, `id` (identificador fijo legible), `attributes` (solo los nombres), `missing`, `filter`, `server`, `dns` (si el filtro encuentra a más de uno) y `groupDetail: [{id, dn, name}]`. No pide su contraseña ni cambia nada |
 | `GET` | `/api/ldap/groups` | `?q=` parte del nombre: los primeros 20 grupos del directorio y `more` si hay otros |
 | `GET` | `/api/ldap/rules` | Las reglas: grupo, departamento, dónde queda al entrar (`areaName` vacío = por ubicar) y cuántas personas tiene |
 | `POST` | `/api/ldap/rules` | `{groupId, departmentId, areaCode?, levelId?}`; `409 duplicate-rule` si el grupo ya tiene una |

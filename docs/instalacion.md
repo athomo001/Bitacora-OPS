@@ -17,9 +17,9 @@ Cómo levantar Bitácora Ops en un equipo de desarrollo y en un servidor de prod
 ```mermaid
 flowchart TB
     subgraph host["Servidor (docker compose, proyecto bitacora-rewrite)"]
-        caddy["bitacora-caddy<br/>Caddy 2<br/>:8081 app · :8082 complementos"]
-        app["bitacora-app<br/>binario Go + Angular<br/>:8080 app · :8082 complementos"]
-        db[("bitacora-db<br/>PostgreSQL 18<br/>:25432 solo localhost")]
+        caddy["bitacora-ops-proxy<br/>Caddy 2<br/>:8081 app · :8082 complementos"]
+        app["bitacora-ops-app<br/>binario Go + Angular<br/>:8080 app · :8082 complementos"]
+        db[("bitacora-ops-db<br/>PostgreSQL 18<br/>:25432 solo localhost")]
         caddy --> app --> db
     end
     user[Usuarios] --> caddy
@@ -27,9 +27,9 @@ flowchart TB
 
 | Contenedor | Imagen | Puerto en el servidor | Para qué |
 | --- | --- | --- | --- |
-| `bitacora-caddy` | `caddy:2-alpine` | `127.0.0.1:8081` → app, `127.0.0.1:8082` → complementos | Único punto de entrada. En producción también termina HTTPS. |
-| `bitacora-app` | se construye con `backend-go/Dockerfile` | ninguno (solo red interna) | API + frontend. Corre como usuario sin privilegios en una imagen *distroless*. |
-| `bitacora-db` | `postgres:18` | `127.0.0.1:25432` | Base de datos `bitacora`, usuario `bitacora`. Datos en el volumen `bitacora-rewrite_bitacora-db-data`. |
+| `bitacora-ops-proxy` | `caddy:2-alpine` | `127.0.0.1:8081` → app, `127.0.0.1:8082` → complementos | Único punto de entrada. En producción también termina HTTPS. |
+| `bitacora-ops-app` | se construye con `backend-go/Dockerfile` | ninguno (solo red interna) | API + frontend. Corre como usuario sin privilegios en una imagen *distroless*. |
+| `bitacora-ops-db` | `postgres:18` | `127.0.0.1:25432` | Base de datos `bitacora`, usuario `bitacora`. Datos en el volumen `bitacora-rewrite_bitacora-db-data`. |
 
 > Los puertos se publican **solo en 127.0.0.1** a propósito: desde otra máquina no se llega hasta que configures el acceso en producción (sección 5).
 
@@ -73,9 +73,9 @@ docker compose ps
 
 ```text
 NAME             STATUS                  PORTS
-bitacora-app     Up 20 seconds           8080/tcp
-bitacora-caddy   Up 20 seconds           127.0.0.1:8081->80/tcp, 127.0.0.1:8082->8082/tcp
-bitacora-db      Up 30 seconds (healthy) 127.0.0.1:25432->5432/tcp
+bitacora-ops-app     Up 20 seconds           8080/tcp
+bitacora-ops-proxy   Up 20 seconds           127.0.0.1:8081->80/tcp, 127.0.0.1:8082->8082/tcp
+bitacora-ops-db      Up 30 seconds (healthy) 127.0.0.1:25432->5432/tcp
 ```
 
 ### Paso 3. Crear las tablas
@@ -96,7 +96,7 @@ Si cambiaste `POSTGRES_PASSWORD` en `.env`, usa esa contraseña en la URL. La sa
 Reinicia la aplicación para que arranque con las tablas ya creadas:
 
 ```bash
-docker compose restart bitacora-app
+docker compose restart bitacora-ops-app
 ```
 
 ### Paso 4. Abrir la aplicación
@@ -213,7 +213,7 @@ mkdir -p respaldos-app && sudo chown 65532:65532 respaldos-app
 docker compose up -d --build
 migrate -path backend-go/sql/migrations \
   -database "postgres://bitacora:<POSTGRES_PASSWORD>@127.0.0.1:25432/bitacora?sslmode=disable" up
-docker compose restart bitacora-app
+docker compose restart bitacora-ops-app
 ```
 
 Entra a `https://bitacora.ejemplo.cl` y completa el asistente `/setup`.
@@ -244,10 +244,10 @@ Si vienes del legacy, la mayoría de estos datos se cargan con el ETL: [migracio
 
 | Síntoma | Causa | Solución |
 | --- | --- | --- |
-| `bitacora-app` se reinicia y el log dice `DATABASE_URL no configurada`, `JWT_SIGNING_KEY no configurada` o `APP_ENCRYPTION_KEY no configurada` | Falta la variable. | Defínela en `.env` y ejecuta `docker compose up -d`. |
+| `bitacora-ops-app` se reinicia y el log dice `DATABASE_URL no configurada`, `JWT_SIGNING_KEY no configurada` o `APP_ENCRYPTION_KEY no configurada` | Falta la variable. | Defínela en `.env` y ejecuta `docker compose up -d`. |
 | El log dice que la clave de cifrado es inválida | `APP_ENCRYPTION_KEY` no son 32 bytes en base64. | Genera una con `openssl rand -base64 32`. |
-| La página muestra errores 500 o "relation … does not exist" | No se aplicaron las migraciones. | Ejecuta `migrate … up` (sección 3, paso 3) y reinicia `bitacora-app`. |
-| `migrate: no such host` o `connection refused` | La base no está arriba o el puerto no es el 25432. | `docker compose ps`; espera a que `bitacora-db` diga `healthy`. |
+| La página muestra errores 500 o "relation … does not exist" | No se aplicaron las migraciones. | Ejecuta `migrate … up` (sección 3, paso 3) y reinicia `bitacora-ops-app`. |
+| `migrate: no such host` o `connection refused` | La base no está arriba o el puerto no es el 25432. | `docker compose ps`; espera a que `bitacora-ops-db` diga `healthy`. |
 | `Dirty database version N` | Una migración falló a medias. | Revisa el error, corrige y ejecuta `migrate … force N-1`, luego `up` de nuevo. Haz un respaldo antes. |
 | No llega a `127.0.0.1:8081` | Caddy no está arriba (por ejemplo, después de reconstruir solo la app). | `docker compose up -d` (sin nombre de servicio) para levantar los tres. |
 | La pantalla no se actualiza sola (hay que recargar) | El proxy retiene los eventos en vivo. | Agrega `flush_interval -1` en el `reverse_proxy` de la app. |

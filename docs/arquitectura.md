@@ -24,7 +24,7 @@ flowchart LR
     end
     subgraph servidor[Servidor]
         caddy[Caddy]
-        subgraph app["bitacora-app (un binario)"]
+        subgraph app["bitacora-ops-app (un binario)"]
             api["API REST + SSE<br/>:8080"]
             web["Frontend embebido<br/>(go:embed)"]
             corigin["Origen de complementos<br/>:8082"]

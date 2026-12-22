@@ -15,6 +15,19 @@
   }
 </header>
 
+@if (saved(); as cfg) {
+  <label class="sm__switch-row">
+    <span class="switch">
+      <input class="switch__input" type="checkbox" role="switch" [checked]="cfg.enabled" [disabled]="busy()" (change)="toggleEnabled()" />
+      <span class="switch__track" aria-hidden="true"></span>
+    </span>
+    <span>
+      <span class="sm__strong">{{ i18n.t('smtp.enabled') }}</span>
+      <span class="sm__hint sm__block">{{ i18n.t(cfg.enabled ? 'smtp.enabledOn' : 'smtp.enabledOff') }}</span>
+    </span>
+  </label>
+}
+
 <div class="sm__grid">
   <section class="sm-card">
     <div class="sm-card__head"><mat-icon>dns</mat-icon><span class="sm-card__title">{{ i18n.t('smtp.server') }}</span></div>

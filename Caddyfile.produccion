@@ -11,12 +11,12 @@
 {$PUBLIC_BASE_URL} {
 	encode zstd gzip
 	# Obligatorio para los eventos en vivo: sin él la pantalla no se actualiza sola.
-	reverse_proxy bitacora-app:8080 {
+	reverse_proxy bitacora-ops-app:8080 {
 		flush_interval -1
 	}
 }
 
 # Origen aislado de los complementos: otro puerto u otro subdominio.
 {$COMPLEMENTS_PUBLIC_URL} {
-	reverse_proxy bitacora-app:8082
+	reverse_proxy bitacora-ops-app:8082
 }

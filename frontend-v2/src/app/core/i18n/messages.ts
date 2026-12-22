@@ -124,6 +124,7 @@ const ES = {
   'adminChecklist.delete': 'Borrar',
   'adminChecklist.cancel': 'Cancelar',
   'access.role.admin': 'Admin',
+  'access.role.super': 'Super admin',
   'access.role.user': 'Analista',
   'access.role.auditor': 'Auditor',
   'admin.unsaved': 'Cambios sin guardar',

@@ -80,6 +80,15 @@ export class DirectoryComponent implements OnInit {
   protected readonly confirmMerge = signal(false);
   protected readonly confirmDeleteId = signal<string | null>(null);
 
+  // Selección para acciones masivas (se limpia al cambiar de página o de filtro).
+  protected readonly selected = signal<ReadonlySet<string>>(new Set());
+  protected readonly bulkOrg = signal('');
+  protected readonly bulkScope = signal('');
+  protected readonly confirmBulkDelete = signal(false);
+  protected readonly bulkBusy = signal(false);
+  protected readonly allSelected = computed(() => this.contacts().length > 0 && this.contacts().every((c) => this.selected().has(c.id)));
+  protected readonly canBulk = computed(() => this.perms.canWriteDirectory() || this.perms.canDeleteDirectory());
+
   /** El panel lateral: alta o edición. */
   protected readonly panelOpen = computed(() => this.showCreate() || this.editingId() !== null);
 
@@ -136,6 +145,7 @@ export class DirectoryComponent implements OnInit {
       });
       this.contacts.set(contacts);
       this.meta.set(meta);
+      this.clearSelection();
     } catch (error) {
       this.showError(problemDetail(error, this.i18n.t('dir.loadError')));
     } finally {
@@ -232,6 +242,55 @@ export class DirectoryComponent implements OnInit {
       await this.load();
     } catch (error) {
       this.showError(problemDetail(error, this.i18n.t('dir.deleteError')));
+    }
+  }
+
+  protected clearSelection(): void {
+    this.selected.set(new Set());
+    this.confirmBulkDelete.set(false);
+  }
+
+  protected toggleSelected(id: string): void {
+    this.selected.update((s) => {
+      const next = new Set(s);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  protected toggleAll(): void {
+    this.selected.set(this.allSelected() ? new Set() : new Set(this.contacts().map((c) => c.id)));
+  }
+
+  private bulkDone(result: { changed: number; skipped: number }): void {
+    const skipped = result.skipped ? ' ' + this.i18n.tf('dir.bulkSkipped', result.skipped) : '';
+    this.showOk(this.i18n.tf('dir.bulkDone', result.changed) + skipped);
+  }
+
+  protected async bulkDelete(): Promise<void> {
+    this.bulkBusy.set(true);
+    try {
+      this.bulkDone(await this.directory.bulkDelete([...this.selected()]));
+      await this.load();
+    } catch (error) {
+      this.showError(problemDetail(error, this.i18n.t('dir.bulkError')));
+    } finally {
+      this.bulkBusy.set(false);
+      this.confirmBulkDelete.set(false);
+    }
+  }
+
+  protected async bulkUpdate(change: { organizationId?: string; scope?: 'internal' | 'external' }): Promise<void> {
+    this.bulkBusy.set(true);
+    try {
+      this.bulkDone(await this.directory.bulkUpdate([...this.selected()], change));
+      this.bulkOrg.set('');
+      this.bulkScope.set('');
+      await this.load();
+    } catch (error) {
+      this.showError(problemDetail(error, this.i18n.t('dir.bulkError')));
+    } finally {
+      this.bulkBusy.set(false);
     }
   }
 
