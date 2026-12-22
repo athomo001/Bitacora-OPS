@@ -27,7 +27,7 @@ type UserDTO struct {
 	MustChangePassword bool      `json:"mustChangePassword"`
 	Active             bool      `json:"active"`
 	// AuthSource: de dónde sale su contraseña (auto, ldap o local; spec/20).
-	AuthSource  string     `json:"authSource"`
+	AuthSource string `json:"authSource"`
 	// IsSuperAdmin: admin que además ve y configura el directorio (LDAP).
 	IsSuperAdmin bool `json:"isSuperAdmin"`
 	// LdapAccess: lo puede ver esta persona (super admin, o admin si aún no hay ninguno).
