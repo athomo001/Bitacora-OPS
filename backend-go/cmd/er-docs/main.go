@@ -399,7 +399,6 @@ func render(tables map[string]*table, order []string) (string, error) {
 	b.WriteString("- Las tablas de otros dominios aparecen como cajas sin columnas: son la misma tabla, dibujada donde se une.\n")
 	b.WriteString("- Las columnas de autoría que apuntan a `users` (`created_by`, `closed_by`…) se listan pero no se dibujan, para que los diagramas se puedan leer.\n")
 	b.WriteString("- Los tipos, restricciones e índices exactos están en el esquema.\n\n")
-	b.WriteString("Correspondencia con el legacy (MongoDB): [modelo-er-legacy-2.0.md](modelo-er-legacy-2.0.md).\n\n")
 	b.WriteString("## Índice\n\n")
 	for i, d := range domains {
 		fmt.Fprintf(&b, "%d. [%s](#%d-%s) — %d tablas\n", i+1, d.title, i+1, anchor(d.title), len(d.tables))

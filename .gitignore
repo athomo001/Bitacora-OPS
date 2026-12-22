@@ -126,3 +126,14 @@ Thumbs.db
 .agents/
 .continue/
 skills/
+
+# --- Migración desde el legacy: solo local, código muerto después del corte ---
+/scripts/migrar-legacy.sh
+/scripts/migrar-legacy.ps1
+/scripts/etl-reset.sh
+/backend-go/cmd/legacy-etl/
+/backend-go/internal/legacyetl/
+/backend-go/cmd/escalation-shadow-diff/
+/backend-go/internal/shadowdiff/
+/docs/migracion-legacy.md
+/docs/modelo-er-legacy-2.0.md

@@ -34,7 +34,7 @@
 
 Para centros **SOC** (ciberseguridad) y **NOC** (red), y para las áreas que trabajan con ellos: **TI**, **Infraestructura** y **CSM**. Se instala en tu servidor con Docker y está hecha en **Go, Angular y PostgreSQL**.
 
-> **Estado (diciembre de 2026):** en desarrollo, todavía sin una versión publicada. Lo hecho y lo que falta está en **[TAREAS.md](TAREAS.md)**. Reemplaza a BitacoraSOC 1.x; cómo pasar los datos se explica en [Migración desde el legacy](docs/migracion-legacy.md).
+> **Estado (diciembre de 2026):** en desarrollo, todavía sin una versión publicada. Lo hecho y lo que falta está en **[TAREAS.md](TAREAS.md)**.
 
 ---
 
@@ -232,7 +232,6 @@ No hay Redis, ni colas, ni Kubernetes. Detalle en **[docs/arquitectura.md](docs/
 | [API](docs/api.md) | Desarrolladores e integraciones | Todas las rutas, quién puede usarlas y el formato de errores |
 | [Modelo de datos](docs/modelo-de-datos.md) | Desarrolladores | Las tablas por dominio y cómo se relacionan (se genera desde el esquema) |
 | [Desarrollo](docs/desarrollo.md) | Desarrolladores | Entorno local, pruebas, convenciones y cómo agregar cosas |
-| [Migración desde el legacy](docs/migracion-legacy.md) | Quien hace el corte | ETL, verificación y comparador de escalamiento |
 | [Decisiones (ADR)](docs/adr/) | Todos | Por qué se eligió cada cosa |
 | [Changelog](docs/history/CHANGELOG.md) | Todos | Qué se construyó y cuándo |
 
