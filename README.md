@@ -25,7 +25,7 @@
 <p align="center">
   <a href="#pantallas">Pantallas</a> ·
   <a href="#qué-hace">Qué hace</a> ·
-  <a href="#inicio-rápido-desarrollo">Inicio rápido</a> ·
+  <a href="#instalar"><strong>Instalar</strong></a> ·
   <a href="#documentación">Documentación</a> ·
   <a href="#licencia">Licencia</a>
 </p>
@@ -117,28 +117,57 @@ Guía completa por pantalla: **[docs/guia-de-uso.md](docs/guia-de-uso.md)**.
 
 ---
 
-## Inicio rápido (desarrollo)
+## Instalar
 
-Necesitas Docker, y para migrar la base, [`golang-migrate`](https://github.com/golang-migrate/migrate).
+> [!IMPORTANT]
+> **¿Vas a instalarla en un servidor?** Sigue la **[guía de instalación](docs/instalacion.md#5-instalación-en-producción)**. Ahí están los secretos propios, los puertos, la dirección pública, HTTPS y los respaldos. Lo de abajo resume los pasos; la guía explica cada uno y qué hacer si algo falla.
+
+Necesitas **Docker con Docker Compose v2**. Las migraciones de la base se aplican con [`golang-migrate`](https://github.com/golang-migrate/migrate) o con su imagen de Docker, sin instalar nada.
+
+### En un servidor
 
 ```bash
-# 1. Variables (solo la primera vez). Los valores de ejemplo sirven para desarrollo.
+# 1. Variables: copia el ejemplo y cambia TODOS los secretos (la app no arranca con los de ejemplo)
 cp .env.example .env
+openssl rand -hex 24      # POSTGRES_PASSWORD (solo letras y números: va dentro de una URL)
+openssl rand -base64 48   # JWT_SIGNING_KEY
+openssl rand -base64 32   # APP_ENCRYPTION_KEY  ← guárdala fuera del servidor
 
-# 2. Levantar base de datos, aplicación y proxy
+# 2. En .env, la dirección con la que entra la gente (no 127.0.0.1) y los puertos:
+#    PUBLIC_BASE_URL=http://10.0.0.5:4400       APP_PORT=4400
+#    COMPLEMENTS_PUBLIC_URL=http://10.0.0.5:4401 COMPLEMENTS_PORT=4401
+#    CADDY_BIND_ADDR=0.0.0.0
+#    Con dominio y HTTPS: guía, sección 5, paso 3.
+
+# 3. Levantar
 docker compose up -d --build
 
-# 3. Crear las tablas (la aplicación NO migra sola)
-migrate -path backend-go/sql/migrations \
-  -database "postgres://bitacora:bitacora_dev_local@127.0.0.1:25432/bitacora?sslmode=disable" up
+# 4. Crear las tablas: la aplicación NO migra sola (sin esto no se puede entrar)
+PGPASS=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
+docker run --rm --network bitacora-rewrite_bitacora-ops-net \
+  -v "$PWD/backend-go/sql/migrations:/migrations:ro" migrate/migrate:v4.18.3 \
+  -path=/migrations \
+  -database "postgres://bitacora:${PGPASS}@bitacora-ops-db:5432/bitacora?sslmode=disable" up
+docker compose restart bitacora-ops-app
 
-# 4. Abrir la aplicación
-#    http://127.0.0.1:8081  → la primera vez abre el asistente /setup
+# 5. Abrir la dirección de PUBLIC_BASE_URL → asistente /setup (módulos y primer administrador)
 ```
 
-El **asistente de configuración** (`/setup`) aparece mientras la base está vacía. Ahí eliges los módulos y creas el primer administrador.
+**Para actualizar** a una versión nueva: respaldo de la base, `git pull`, `docker compose up -d --build` y otra vez el paso 4. Detalle en [docs/operacion.md](docs/operacion.md).
 
-Para programar con el backend corriendo en tu máquina (`go run`) y correr las pruebas como las corre el CI, ver **[docs/desarrollo.md](docs/desarrollo.md)**. Instalación paso a paso, producción con HTTPS y solución de problemas: **[docs/instalacion.md](docs/instalacion.md)**.
+### En tu equipo (desarrollo)
+
+```bash
+cp .env.example .env        # los valores de ejemplo sirven tal cual
+docker compose up -d --build
+PGPASS=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
+migrate -path backend-go/sql/migrations \
+  -database "postgres://bitacora:${PGPASS}@127.0.0.1:25432/bitacora?sslmode=disable" up
+docker compose restart bitacora-ops-app
+# http://127.0.0.1:8081 → asistente /setup
+```
+
+Para programar con el backend en tu máquina (`go run`) y correr las pruebas como el CI: **[docs/desarrollo.md](docs/desarrollo.md)**.
 
 ---
 

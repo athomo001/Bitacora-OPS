@@ -22,7 +22,7 @@ Sin estas, el servidor no arranca y escribe en el log cuál falta.
 
 | Variable | Tipo | Descripción |
 | --- | --- | --- |
-| `POSTGRES_PASSWORD` | texto | Contraseña del usuario `bitacora` de PostgreSQL. Compose arma con ella `DATABASE_URL`. |
+| `POSTGRES_PASSWORD` | texto | Contraseña del usuario `bitacora` de PostgreSQL. Compose arma con ella `DATABASE_URL`. Va dentro de una URL: solo letras y números (`openssl rand -hex 24`). |
 | `JWT_SIGNING_KEY` | texto largo aleatorio | Firma las sesiones (JWT) y los accesos de los complementos. Si la cambias, todas las sesiones abiertas se cierran. |
 | `APP_ENCRYPTION_KEY` | 32 bytes en base64 | Clave AES-256-GCM para los secretos guardados en la base: contraseña SMTP, secretos MFA y frase de los respaldos automáticos. Genérala con `openssl rand -base64 32`. **Cambiarla con datos cargados deja esos secretos ilegibles.** |
 
@@ -32,6 +32,9 @@ Sin estas, el servidor no arranca y escribe en el log cuál falta.
 | --- | --- | --- |
 | `PUBLIC_BASE_URL` | `http://localhost` (en el compose: `http://127.0.0.1:8081`) | Dirección pública de la aplicación. Se usa en los enlaces de los correos (restablecer contraseña, enlace público de tickets, dotación compartida). |
 | `COMPLEMENTS_PUBLIC_URL` | `http://127.0.0.1:8082` | Dirección pública del origen aislado de los complementos. Debe ser **otro origen** que la app (otro puerto u otro subdominio). |
+| `APP_PORT` | `8081` | Puerto del servidor por el que se entra a la app. Debe ser el de `PUBLIC_BASE_URL`. |
+| `COMPLEMENTS_PORT` | `8082` | Puerto del servidor para los complementos. Debe ser el de `COMPLEMENTS_PUBLIC_URL`. |
+| `CADDY_BIND_ADDR` | `127.0.0.1` | Dónde escucha el proxy: `127.0.0.1` solo el propio equipo; `0.0.0.0` toda la red. |
 | `BACKUP_DIR` | En el compose: `/backups`, en el volumen `bitacora-backups` | Carpeta de las copias de seguridad. Sobrevive al recrear el contenedor; en producción conviene además una carpeta del servidor (ver [instalacion.md](instalacion.md#paso-4-publicar-los-puertos-y-guardar-los-respaldos-fuera-del-contenedor)). |
 
 ### Opcionales

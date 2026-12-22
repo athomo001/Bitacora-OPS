@@ -80,17 +80,30 @@ bitacora-ops-db      Up 30 seconds (healthy) 127.0.0.1:25432->5432/tcp
 
 ### Paso 3. Crear las tablas
 
-La aplicación **no migra la base sola**: hay que aplicar las migraciones con `migrate`.
+La aplicación **no migra la base sola**: hay que aplicar las migraciones. Sin ellas la app no puede crear el admin y el log dice `BOOTSTRAP_ADMIN_* rechazado` o `relation "users" does not exist`.
+
+Desde la carpeta del repositorio. La contraseña se toma del `.env`, así que el comando sirve igual en desarrollo y en un servidor:
 
 ```bash
+PGPASS=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
 migrate -path backend-go/sql/migrations \
-  -database "postgres://bitacora:bitacora_dev_local@127.0.0.1:25432/bitacora?sslmode=disable" up
+  -database "postgres://bitacora:${PGPASS}@127.0.0.1:25432/bitacora?sslmode=disable" up
 ```
 
-Si cambiaste `POSTGRES_PASSWORD` en `.env`, usa esa contraseña en la URL. La salida termina con la última migración aplicada:
+**Sin `migrate` instalado** (por ejemplo, en un servidor), usa su imagen de Docker en la red de los contenedores; no hay que instalar nada:
+
+```bash
+PGPASS=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
+docker run --rm --network bitacora-rewrite_bitacora-ops-net \
+  -v "$PWD/backend-go/sql/migrations:/migrations:ro" migrate/migrate:v4.18.3 \
+  -path=/migrations \
+  -database "postgres://bitacora:${PGPASS}@bitacora-ops-db:5432/bitacora?sslmode=disable" up
+```
+
+La contraseña va dentro de una URL: si tiene `@`, `/`, `:`, `+` o `#`, la conexión falla. Por eso conviene generarla con `openssl rand -hex 24` (solo letras y números). La salida termina con la última migración aplicada:
 
 ```text
-30/u step_teams (141.7ms)
+76/u sponsor (12.3ms)
 ```
 
 Reinicia la aplicación para que arranque con las tablas ya creadas:
@@ -156,7 +169,7 @@ Es la misma composición de desarrollo con cinco cambios: secretos propios, HTTP
 Genera valores nuevos. **Nunca** uses los del ejemplo.
 
 ```bash
-openssl rand -base64 24   # POSTGRES_PASSWORD
+openssl rand -hex 24      # POSTGRES_PASSWORD (hex: va dentro de una URL)
 openssl rand -base64 48   # JWT_SIGNING_KEY
 openssl rand -base64 32   # APP_ENCRYPTION_KEY (exactamente 32 bytes en base64)
 ```
@@ -197,6 +210,18 @@ En Windows el separador es `;` en vez de `:`.
 
 Si ya tenías tu propio `Caddyfile` y un `docker-compose.override.yml`, pueden seguir igual: este paso es para instalaciones nuevas.
 
+**Sin dominio ni HTTPS** (por ejemplo, un servidor interno al que se entra por IP): no uses `docker-compose.produccion.yml`. Elige los puertos en el `.env`; tienen que coincidir con los de las URLs:
+
+```dotenv
+PUBLIC_BASE_URL=http://10.0.0.5:4400
+COMPLEMENTS_PUBLIC_URL=http://10.0.0.5:4401
+APP_PORT=4400
+COMPLEMENTS_PORT=4401
+CADDY_BIND_ADDR=0.0.0.0     # 127.0.0.1 = solo se entra desde el propio servidor
+```
+
+Pon la dirección con la que entra la gente, no `127.0.0.1`. Con ella se arman los enlaces de los correos, los enlaces públicos y el calendario, y desde ella se cargan los complementos. Con `127.0.0.1`, además, la app se comporta como en un equipo de desarrollo: acepta los secretos de ejemplo.
+
 ### Paso 4. Carpeta de respaldos
 
 En producción las copias quedan en `respaldos-app/`, junto al `docker-compose.yml`. La aplicación corre con el usuario sin privilegios `65532`. Dale la carpeta antes de arrancar:
@@ -211,10 +236,13 @@ mkdir -p respaldos-app && sudo chown 65532:65532 respaldos-app
 
 ```bash
 docker compose up -d --build
+PGPASS=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
 migrate -path backend-go/sql/migrations \
-  -database "postgres://bitacora:<POSTGRES_PASSWORD>@127.0.0.1:25432/bitacora?sslmode=disable" up
+  -database "postgres://bitacora:${PGPASS}@127.0.0.1:25432/bitacora?sslmode=disable" up
 docker compose restart bitacora-ops-app
 ```
+
+Sin `migrate` en el servidor, usa la variante con Docker del [paso 3 de la sección 3](#paso-3-crear-las-tablas).
 
 Entra a `https://bitacora.ejemplo.cl` y completa el asistente `/setup`.
 
