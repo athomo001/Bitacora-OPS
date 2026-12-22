@@ -91,8 +91,6 @@ Así, con leer una línea se sabe quién puede usar una ruta. Detalle en [api.md
 backend-go/
 ├── cmd/
 │   ├── server/                 # el servidor: lee el entorno, arma dependencias y registra las rutas
-│   ├── legacy-etl/             # migración de datos del legacy
-│   ├── escalation-shadow-diff/ # compara el escalamiento del legacy con el nuevo
 │   └── territorial-seed/       # genera la semilla territorial de un país
 ├── internal/                   # el código de la aplicación (ver tabla)
 ├── sql/
@@ -123,7 +121,6 @@ backend-go/
 | `complements` | Firma de accesos, estado y aislamiento de los complementos. |
 | `branding` | Marca de la instalación. |
 | `scheduler` | Ejecuta una tarea cada cierto intervalo. |
-| `legacyetl`, `shadowdiff` | Migración desde el legacy y comparador de escalamiento. |
 | `web` | Sirve el frontend embebido y redirige las rutas de la SPA a `index.html`. |
 | `problemdetails` | Errores en formato RFC 7807. |
 

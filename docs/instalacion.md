@@ -267,8 +267,6 @@ Orden recomendado. Todo se hace desde **Administración**:
 | 8 | **Escalamiento** | Políticas y grupos de contacto. |
 | 9 | **Respaldos** | Copia automática diaria y su destino. |
 
-Si vienes del legacy, la mayoría de estos datos se cargan con el ETL: [migracion-legacy.md](migracion-legacy.md).
-
 ---
 
 ## 7. Problemas comunes

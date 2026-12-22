@@ -15,9 +15,7 @@ Servidor de Bitácora Ops: API REST + eventos en vivo (SSE), frontend embebido, 
 | Ruta | Qué hay |
 | --- | --- |
 | `cmd/server/` | El servidor. `main.go` arranca y apaga; `app.go` lee el entorno y arma las dependencias; `routes_*.go` registran **todas las rutas** por tema, con su nivel de acceso (`access.go`); `tasks.go` lanza las tareas programadas. |
-| `cmd/legacy-etl/` | Migración de datos del legacy ([guía](../docs/migracion-legacy.md#3-etl-legacy-etl)). |
-| `cmd/escalation-shadow-diff/` | Comparador de escalamiento legacy vs. 2.0 ([guía](../docs/migracion-legacy.md#4-comparador-de-escalamiento-escalation-shadow-diff)). |
-| `cmd/territorial-seed/` | Genera la semilla territorial de un país ([guía](../docs/migracion-legacy.md#5-semilla-territorial-territorial-seed)). |
+| `cmd/territorial-seed/` | Genera la semilla territorial de un país ([guía](#semilla-territorial-territorial-seed)). |
 | `internal/handler/` | Controladores HTTP por área. |
 | `internal/<área>/` | Reglas puras (escalation, rotation, tickets…), seguridad (auth, crypto, ratelimit), correo (mailtpl), respaldos y más. Ver [arquitectura](../docs/arquitectura.md#3-backend-go). |
 | `internal/repository/db/` | Código **generado** por `sqlc`. No se edita a mano. |
@@ -55,3 +53,14 @@ Variables de entorno: [configuracion.md](../docs/configuracion.md). Rutas: [api.
 1. compila Angular,
 2. compila Go con el frontend embebido (`CGO_ENABLED=0`, binario estático),
 3. lo copia a `gcr.io/distroless/static-debian13:nonroot`, sin shell y con usuario sin privilegios.
+
+## Semilla territorial: `territorial-seed`
+
+Genera el archivo de territorio (país → regiones → zonas) de cualquier país a partir del dataset abierto [dr5hn/countries-states-cities-database](https://github.com/dr5hn/countries-states-cities-database). El de Chile ya viene en `seed/territorial_units_chile.json`.
+
+```bash
+go run ./cmd/territorial-seed -in countries+states+cities.json -country CL -out ../seed/territorial_units_chile.json
+```
+
+| Parámetro | Requerido | Descripción |
+|

@@ -82,20 +82,6 @@ BOOTSTRAP_MODULES=both
 
 ---
 
-## 2. Variables de las herramientas de línea de comandos
-
-Las leen las herramientas de `backend-go/cmd/`, no el servidor. Detalle en [migracion-legacy.md](migracion-legacy.md).
-
-| Variable | Herramienta | Descripción |
-| --- | --- | --- |
-| `ETL_DATABASE_URL` | `legacy-etl` | Base destino del ETL. Es el valor por defecto de `-database-url`. |
-| `LEGACY_BACKUP_PASSPHRASE` | `legacy-etl` | Frase del respaldo del legacy, si viene cifrado. Va como variable y no como parámetro para que no quede en el historial de la terminal. |
-| `ETL_OUTPUT_PASSPHRASE` | `legacy-etl` | Frase opcional del respaldo 2.0 que genera `-output-dir`. |
-| `ETL_DB_NAME` | `scripts/etl-reset.sh` | Nombre de la base de ensayo (por defecto `bitacora_etl`; debe contener "etl"). |
-| `SHADOW_DIFF_TOKEN` | `escalation-shadow-diff` | JWT de un usuario de la 2.0 para consultar el motor de escalamiento. |
-
----
-
 ## 3. Lo que se configura desde la aplicación
 
 Todo esto está en **Administración** (solo administradores) y queda registrado en la Auditoría.

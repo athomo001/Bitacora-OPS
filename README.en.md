@@ -32,7 +32,7 @@
 
 Built for **SOC** (security) and **NOC** (network) teams, and for the areas that work with them: **IT**, **Infrastructure** and **CSM** (customer success). It runs on your own server with Docker and is written in **Go, Angular and PostgreSQL**. *Bitácora* is Spanish for "logbook".
 
-> **Status (December 2026):** in development, with no published release yet. [TAREAS.md](TAREAS.md) lists what is done and what is left. It replaces BitacoraSOC 1.x; see [Migrating from the legacy version](docs/migracion-legacy.md) to bring your data over.
+> **Status (December 2026):** in development, with no published release yet. [TAREAS.md](TAREAS.md) lists what is done and what is left.
 
 ---
 
@@ -232,7 +232,6 @@ The detailed documentation is in Spanish.
 | [API](docs/api.md) | Developers and integrators | Every route, who can use it and the error format |
 | [Data model](docs/modelo-de-datos.md) | Developers | Tables by domain and how they relate (generated from the schema) |
 | [Development](docs/desarrollo.md) | Developers | Local environment, tests, conventions and how to add things |
-| [Migrating from the legacy version](docs/migracion-legacy.md) | Whoever runs the cutover | ETL, verification and escalation comparator |
 | [Decisions (ADR)](docs/adr/) | Everyone | Why each choice was made |
 | [Changelog](docs/history/CHANGELOG.md) | Everyone | What was built and when |
 

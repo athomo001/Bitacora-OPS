@@ -19,7 +19,6 @@ Lo hecho, lo que está en revisión y lo que falta hasta el corte. Marca con `[x
 - [ ] Revisar en la app las Notificaciones (9.5) — Dueño
 - [ ] Probar la importación desde GLPI contra el GLPI real (9.6) — Dueño
 - [ ] Probar los tickets de GLPI contra el GLPI real (10d.1): `migrate … up` para la 000050, darle al usuario de solo lectura permiso para ver tickets, grupos y usuarios, marcar tus entidades y grupos en Administración → GLPI y «Sincronizar ahora» — Dueño
-- [ ] Revisión humana del shadow-diff del escalamiento — Equipo SOC
 - [ ] Revisar en la app la segunda etapa (9.7): flujos, calendario en Outlook, resumen mensual y ventanas que se repiten — Dueño
 - [ ] Tema Rosa con efecto 8-bit (construido el 2026-10-19, ver CHANGELOG): revisarlo en la app — Dueño
 - [ ] Probar la 10d.2 con el GLPI de pruebas: `migrate … up` para la 000054; un usuario de GLPI con permiso para crear tickets y seguimientos y su User-Token en Administración → GLPI → Escribir en GLPI («Probar»); comentar un GLPI-…, «Crear en GLPI» desde un ticket y desde una entrada, y escribir en GLPI sobre la copia para ver que vuelve — Dueño
