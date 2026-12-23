@@ -168,9 +168,10 @@ UPDATE contacts SET active = false, updated_at = now()
 WHERE id = ANY(sqlc.arg('ids')::uuid[]) AND active AND source <> 'user_sync';
 
 -- name: BulkUpdateContacts :execrows
--- Mueve de organización y/o cambia el ámbito de varios contactos a la vez; lo que viene NULL no cambia.
+-- Mueve de organización y/o cambia el ámbito o el tipo de varios contactos a la vez; lo que viene NULL no cambia.
 UPDATE contacts SET
   organization_id = COALESCE(sqlc.narg('organization_id')::uuid, organization_id),
   scope = COALESCE(sqlc.narg('scope')::contact_scope, scope),
+  kind = COALESCE(sqlc.narg('kind')::text, kind),
   updated_at = now()
 WHERE id = ANY(sqlc.arg('ids')::uuid[]) AND active AND source <> 'user_sync';
