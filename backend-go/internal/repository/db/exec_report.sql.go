@@ -12,75 +12,41 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const reportEntryMix = `-- name: ReportEntryMix :many
-SELECT to_char(created_at AT TIME ZONE $1::text, 'YYYY-MM') AS month, entry_type::text AS entry_type, count(*)::int AS n
-FROM entries
-WHERE user_id = ANY($2::uuid[]) AND created_at >= $3 AND created_at < $4
-GROUP BY 1, 2
+const reportCheckHealth = `-- name: ReportCheckHealth :many
+SELECT to_char(check_date AT TIME ZONE $1::text, 'YYYY-MM') AS month, count(*)::int AS checks, (count(*) FILTER (WHERE has_red_services))::int AS with_red
+FROM shift_checks
+WHERE user_id = ANY($2::uuid[]) AND check_date >= $3 AND check_date < $4
+GROUP BY 1
 `
 
-type ReportEntryMixParams struct {
+type ReportCheckHealthParams struct {
 	Tz      string             `json:"tz"`
 	UserIds []uuid.UUID        `json:"user_ids"`
 	FromAt  pgtype.Timestamptz `json:"from_at"`
 	ToAt    pgtype.Timestamptz `json:"to_at"`
 }
 
-type ReportEntryMixRow struct {
-	Month     string `json:"month"`
-	EntryType string `json:"entry_type"`
-	N         int32  `json:"n"`
+type ReportCheckHealthRow struct {
+	Month   string `json:"month"`
+	Checks  int32  `json:"checks"`
+	WithRed int32  `json:"with_red"`
 }
 
-func (q *Queries) ReportEntryMix(ctx context.Context, arg ReportEntryMixParams) ([]ReportEntryMixRow, error) {
-	rows, err := q.db.Query(ctx, reportEntryMix, arg.Tz, arg.UserIds, arg.FromAt, arg.ToAt)
+func (q *Queries) ReportCheckHealth(ctx context.Context, arg ReportCheckHealthParams) ([]ReportCheckHealthRow, error) {
+	rows, err := q.db.Query(ctx, reportCheckHealth,
+		arg.Tz,
+		arg.UserIds,
+		arg.FromAt,
+		arg.ToAt,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ReportEntryMixRow
+	var items []ReportCheckHealthRow
 	for rows.Next() {
-		var i ReportEntryMixRow
-		if err := rows.Scan(&i.Month, &i.EntryType, &i.N); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const reportEntryTopTags = `-- name: ReportEntryTopTags :many
-SELECT t AS tag, count(*)::int AS n
-FROM entries, unnest(tags) AS t
-WHERE user_id = ANY($1::uuid[]) AND created_at >= $2 AND created_at < $3
-  AND t !~ '^[0-9]+$' AND lower(t) NOT IN ('iniciodeturno', 'cierredeturno')
-GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 8
-`
-
-type ReportEntryTopTagsParams struct {
-	UserIds []uuid.UUID        `json:"user_ids"`
-	FromAt  pgtype.Timestamptz `json:"from_at"`
-	ToAt    pgtype.Timestamptz `json:"to_at"`
-}
-
-type ReportEntryTopTagsRow struct {
-	Tag string `json:"tag"`
-	N   int32  `json:"n"`
-}
-
-func (q *Queries) ReportEntryTopTags(ctx context.Context, arg ReportEntryTopTagsParams) ([]ReportEntryTopTagsRow, error) {
-	rows, err := q.db.Query(ctx, reportEntryTopTags, arg.UserIds, arg.FromAt, arg.ToAt)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ReportEntryTopTagsRow
-	for rows.Next() {
-		var i ReportEntryTopTagsRow
-		if err := rows.Scan(&i.Tag, &i.N); err != nil {
+		var i ReportCheckHealthRow
+		if err := rows.Scan(&i.Month, &i.Checks, &i.WithRed); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -112,7 +78,12 @@ type ReportEntryLoadRow struct {
 }
 
 func (q *Queries) ReportEntryLoad(ctx context.Context, arg ReportEntryLoadParams) ([]ReportEntryLoadRow, error) {
-	rows, err := q.db.Query(ctx, reportEntryLoad, arg.Tz, arg.UserIds, arg.FromAt, arg.ToAt)
+	rows, err := q.db.Query(ctx, reportEntryLoad,
+		arg.Tz,
+		arg.UserIds,
+		arg.FromAt,
+		arg.ToAt,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -131,36 +102,84 @@ func (q *Queries) ReportEntryLoad(ctx context.Context, arg ReportEntryLoadParams
 	return items, nil
 }
 
-const reportCheckHealth = `-- name: ReportCheckHealth :many
-SELECT to_char(check_date AT TIME ZONE $1::text, 'YYYY-MM') AS month, count(*)::int AS checks, (count(*) FILTER (WHERE has_red_services))::int AS with_red
-FROM shift_checks
-WHERE user_id = ANY($2::uuid[]) AND check_date >= $3 AND check_date < $4
-GROUP BY 1
+const reportEntryMix = `-- name: ReportEntryMix :many
+
+SELECT to_char(created_at AT TIME ZONE $1::text, 'YYYY-MM') AS month, entry_type::text AS entry_type, count(*)::int AS n
+FROM entries
+WHERE user_id = ANY($2::uuid[]) AND created_at >= $3 AND created_at < $4
+GROUP BY 1, 2
 `
 
-type ReportCheckHealthParams struct {
+type ReportEntryMixParams struct {
 	Tz      string             `json:"tz"`
 	UserIds []uuid.UUID        `json:"user_ids"`
 	FromAt  pgtype.Timestamptz `json:"from_at"`
 	ToAt    pgtype.Timestamptz `json:"to_at"`
 }
 
-type ReportCheckHealthRow struct {
-	Month   string `json:"month"`
-	Checks  int32  `json:"checks"`
-	WithRed int32  `json:"with_red"`
+type ReportEntryMixRow struct {
+	Month     string `json:"month"`
+	EntryType string `json:"entry_type"`
+	N         int32  `json:"n"`
 }
 
-func (q *Queries) ReportCheckHealth(ctx context.Context, arg ReportCheckHealthParams) ([]ReportCheckHealthRow, error) {
-	rows, err := q.db.Query(ctx, reportCheckHealth, arg.Tz, arg.UserIds, arg.FromAt, arg.ToAt)
+// Informe gerencial (team_report.go): agregados sobre las entradas y los
+// chequeos del turno de la gente de un área o departamento en un período.
+func (q *Queries) ReportEntryMix(ctx context.Context, arg ReportEntryMixParams) ([]ReportEntryMixRow, error) {
+	rows, err := q.db.Query(ctx, reportEntryMix,
+		arg.Tz,
+		arg.UserIds,
+		arg.FromAt,
+		arg.ToAt,
+	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ReportCheckHealthRow
+	var items []ReportEntryMixRow
 	for rows.Next() {
-		var i ReportCheckHealthRow
-		if err := rows.Scan(&i.Month, &i.Checks, &i.WithRed); err != nil {
+		var i ReportEntryMixRow
+		if err := rows.Scan(&i.Month, &i.EntryType, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const reportEntryTopTags = `-- name: ReportEntryTopTags :many
+SELECT t::text AS tag, count(*)::int AS n
+FROM entries, unnest(tags) AS t
+WHERE user_id = ANY($1::uuid[]) AND created_at >= $2 AND created_at < $3
+  AND t !~ '^[0-9]+$' AND lower(t) NOT IN ('iniciodeturno', 'cierredeturno')
+GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 8
+`
+
+type ReportEntryTopTagsParams struct {
+	UserIds []uuid.UUID        `json:"user_ids"`
+	FromAt  pgtype.Timestamptz `json:"from_at"`
+	ToAt    pgtype.Timestamptz `json:"to_at"`
+}
+
+type ReportEntryTopTagsRow struct {
+	Tag string `json:"tag"`
+	N   int32  `json:"n"`
+}
+
+// Temas: se dejan fuera las etiquetas de rutina de turno y las que son solo números.
+func (q *Queries) ReportEntryTopTags(ctx context.Context, arg ReportEntryTopTagsParams) ([]ReportEntryTopTagsRow, error) {
+	rows, err := q.db.Query(ctx, reportEntryTopTags, arg.UserIds, arg.FromAt, arg.ToAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReportEntryTopTagsRow
+	for rows.Next() {
+		var i ReportEntryTopTagsRow
+		if err := rows.Scan(&i.Tag, &i.N); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

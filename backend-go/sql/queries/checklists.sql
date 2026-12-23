@@ -227,5 +227,5 @@ SELECT id FROM shift_checks WHERE id = $1 FOR NO KEY UPDATE;
 -- name: GetShiftCheckForEntry :one
 -- El checklist que originó una entrada de bitácora: mismo turno y tipo, el más cercano en el tiempo.
 SELECT * FROM shift_checks
-WHERE work_shift_id = $1 AND check_type = $2::checklist_check_type
-ORDER BY abs(extract(epoch FROM check_date - $3::timestamptz)) LIMIT 1;
+WHERE work_shift_id = sqlc.arg('work_shift_id') AND check_type = sqlc.arg('check_type')::checklist_check_type
+ORDER BY abs(extract(epoch FROM check_date - sqlc.arg('at')::timestamptz)) LIMIT 1;

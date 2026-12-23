@@ -59,6 +59,10 @@ type Querier interface {
 	// PATCH /api/entries/bulk (admin, HU-7g) — reclasificación masiva. Devuelve lo
 	// que había antes, para la auditoría.
 	BulkPatchEntries(ctx context.Context, arg BulkPatchEntriesParams) ([]BulkPatchEntriesRow, error)
+	// Borrado lógico masivo. Los contactos sincronizados desde Usuarios no se tocan.
+	BulkSoftDeleteContacts(ctx context.Context, ids []uuid.UUID) (int64, error)
+	// Mueve de organización y/o cambia el ámbito o el tipo de varios contactos a la vez; lo que viene NULL no cambia.
+	BulkUpdateContacts(ctx context.Context, arg BulkUpdateContactsParams) (int64, error)
 	// Solo reclama un adjunto todavía huérfano — evita que dos entradas
 	// terminen apuntando a la misma imagen si el cliente reenvía el mismo
 	// imageUrl dos veces.
@@ -142,6 +146,7 @@ type Querier interface {
 	CountShiftChecksForTemplate(ctx context.Context, checklistTemplateID uuid.UUID) (int64, error)
 	// Checklists de inicio hechos en el día (cualquier turno).
 	CountStartChecksBetween(ctx context.Context, arg CountStartChecksBetweenParams) (int64, error)
+	CountSuperAdmins(ctx context.Context) (int64, error)
 	CountTerritorialUnits(ctx context.Context, arg CountTerritorialUnitsParams) (int64, error)
 	CountTicketChildren(ctx context.Context, parentID pgtype.UUID) (int64, error)
 	CountTicketsView(ctx context.Context, arg CountTicketsViewParams) (int64, error)
@@ -184,8 +189,6 @@ type Querier interface {
 	CreateEntry(ctx context.Context, arg CreateEntryParams) (Entry, error)
 	// Un seguimiento deja la entrada «En seguimiento» (10j), también los de
 	// sistema que deja Escalamiento.
-	GetShiftCheckForEntry(ctx context.Context, arg GetShiftCheckForEntryParams) (ShiftCheck, error)
-	ListEntryEdits(ctx context.Context, entryID uuid.UUID) ([]ListEntryEditsRow, error)
 	CreateEntryComment(ctx context.Context, arg CreateEntryCommentParams) (CreateEntryCommentRow, error)
 	CreateEscalationIncident(ctx context.Context, arg CreateEscalationIncidentParams) (EscalationIncident, error)
 	CreateEscalationPool(ctx context.Context, arg CreateEscalationPoolParams) (EscalationPool, error)
@@ -473,6 +476,7 @@ type Querier interface {
 	GetBrandingFavicon(ctx context.Context) (GetBrandingFaviconRow, error)
 	GetBrandingFont(ctx context.Context) (GetBrandingFontRow, error)
 	GetBrandingLogo(ctx context.Context) (GetBrandingLogoRow, error)
+	GetBrandingLogoDark(ctx context.Context) (GetBrandingLogoDarkRow, error)
 	// Calendario en Outlook (spec/16 §6.1, 9.7, 000044): suscripción ICS propia.
 	GetCalendarFeed(ctx context.Context, userID uuid.UUID) (GetCalendarFeedRow, error)
 	// Solo responde mientras la persona siga activa.
@@ -545,12 +549,16 @@ type Querier interface {
 	// Avisos del legacy: checklist no realizado y guardia sin cubrir (000045).
 	GetShiftAlertsConfig(ctx context.Context) (GetShiftAlertsConfigRow, error)
 	GetShiftCheck(ctx context.Context, id uuid.UUID) (ShiftCheck, error)
+	// El checklist que originó una entrada de bitácora: mismo turno y tipo, el más cercano en el tiempo.
+	GetShiftCheckForEntry(ctx context.Context, arg GetShiftCheckForEntryParams) (ShiftCheck, error)
 	// ===== Reporte de Turno por correo (formato legacy, utils/shift-report.js) =====
 	GetShiftCheckForReport(ctx context.Context, id uuid.UUID) (GetShiftCheckForReportRow, error)
 	GetShiftClosure(ctx context.Context, id uuid.UUID) (ShiftClosure, error)
 	// Un check de cierre se cierra una sola vez: un segundo POST no duplica el cierre ni el reporte.
 	GetShiftClosureByCheck(ctx context.Context, closureCheckID uuid.UUID) (ShiftClosure, error)
 	GetShiftReminder(ctx context.Context, id uuid.UUID) (ShiftReminder, error)
+	// Botón de patrocinio (000076).
+	GetSponsor(ctx context.Context) (Sponsor, error)
 	GetSystemFeature(ctx context.Context, code string) (SystemFeature, error)
 	GetTeam(ctx context.Context, id uuid.UUID) (Team, error)
 	GetTeamMemberDisplay(ctx context.Context, id uuid.UUID) (GetTeamMemberDisplayRow, error)
@@ -804,6 +812,8 @@ type Querier interface {
 	// en Go.
 	ListEmailDomainSources(ctx context.Context) ([]ListEmailDomainSourcesRow, error)
 	ListEnabledShiftReminders(ctx context.Context) ([]ShiftReminder, error)
+	// Conteo y último seguimiento solo para la página ya cortada (antes: para todas las filas saltadas, 0,6 s en la página 2000 de 200 mil).
+	// Texto: dos búsquedas con índice unidas con UNION; un OR con EXISTS obligaba a recorrer todas las entradas (2,5 s con 200 mil).
 	// Filtros (todos opcionales): ámbito, tipo, etiqueta, fechas, texto (también
 	// en los seguimientos), autor, cliente y «En seguimiento». El cliente sale del
 	// servicio o del activo de la entrada, o de la etiqueta cliente:X que dejó el
@@ -823,6 +833,7 @@ type Querier interface {
 	// Quienes escribieron en la Bitácora (filtro por autor).
 	ListEntryAuthors(ctx context.Context) ([]ListEntryAuthorsRow, error)
 	ListEntryComments(ctx context.Context, entryID uuid.UUID) ([]ListEntryCommentsRow, error)
+	ListEntryEdits(ctx context.Context, entryID uuid.UUID) ([]ListEntryEditsRow, error)
 	// Todas, con cuántas entradas las usan y cuándo se usó por última vez.
 	ListEntryTagStats(ctx context.Context) ([]ListEntryTagStatsRow, error)
 	// Para/CC propuestos: los correos de los integrantes del primer paso del
@@ -1261,6 +1272,9 @@ type Querier interface {
 	NextPolicyStepOrder(ctx context.Context, policyID uuid.UUID) (int32, error)
 	// Atrasos abiertos: tickets abiertos fuera de SLA, por cliente o por área.
 	OpenBreachedTickets(ctx context.Context, arg OpenBreachedTicketsParams) ([]OpenBreachedTicketsRow, error)
+	// Edita una entrada en una sola sentencia: con la fila bloqueada comprueba el
+	// tope de ediciones (sin tope si unlimited), guarda lo que decía antes en
+	// entry_edits y aplica el cambio. Sin filas = tope alcanzado.
 	PatchEntry(ctx context.Context, arg PatchEntryParams) (Entry, error)
 	PatchNotificationSchedule(ctx context.Context, arg PatchNotificationScheduleParams) (WorkShiftNotificationSchedule, error)
 	// HU-5: pausar sin borrar la fila (conserva el historial del rol).
@@ -1285,6 +1299,9 @@ type Querier interface {
 	PurgeOldEntries(ctx context.Context, years int32) (int64, error)
 	PurgeOldLoginRateLimits(ctx context.Context) error
 	PurgeOldNotifications(ctx context.Context, days int32) (int64, error)
+	// Cómo salió cada corrida de GLPI y cada recordatorio de turno: a los 90 días
+	// ya no sirven y crecen sin parar (E-49).
+	PurgeOldRunLogs(ctx context.Context) error
 	// Solo sirven para reponer lo que se perdió una pantalla al reconectarse.
 	PurgeOldSystemEvents(ctx context.Context) (int64, error)
 	// Solo los terminados: uno abierto no se borra por viejo que sea.
@@ -1344,6 +1361,17 @@ type Querier interface {
 	// (p. ej. antes de las entradas de la Bitácora, 10f).
 	ReplaceMonthlySummary(ctx context.Context, arg ReplaceMonthlySummaryParams) error
 	ReplaceUserPermissionGroups(ctx context.Context, userID uuid.UUID) error
+	ReportCheckHealth(ctx context.Context, arg ReportCheckHealthParams) ([]ReportCheckHealthRow, error)
+	ReportEntryLoad(ctx context.Context, arg ReportEntryLoadParams) ([]ReportEntryLoadRow, error)
+	// Informe gerencial (team_report.go): agregados sobre las entradas y los
+	// chequeos del turno de la gente de un área o departamento en un período.
+	ReportEntryMix(ctx context.Context, arg ReportEntryMixParams) ([]ReportEntryMixRow, error)
+	// Temas: se dejan fuera las etiquetas de rutina de turno y las que son solo números.
+	ReportEntryTopTags(ctx context.Context, arg ReportEntryTopTagsParams) ([]ReportEntryTopTagsRow, error)
+	ReportRedServices(ctx context.Context, arg ReportRedServicesParams) ([]ReportRedServicesRow, error)
+	// Quienes registraron en el período sin pertenecer a ningún área (por ejemplo, administradores
+	// que operaron o personas que ya salieron): el informe los suma cuando hay una sola área operativa.
+	ReportUnassignedAuthors(ctx context.Context, arg ReportUnassignedAuthorsParams) ([]ReportUnassignedAuthorsRow, error)
 	// Cuenta el intento de código ANTES de revisarlo y bloquea al llegar al tope,
 	// en una sola sentencia: pedidos en paralelo esperan el candado de la fila y
 	// ven el bloqueo, en vez de pasar todos antes de que se escriba (S-39). Sin
@@ -1366,6 +1394,7 @@ type Querier interface {
 	RotatePublicShareLink(ctx context.Context, arg RotatePublicShareLinkParams) (PublicShareLink, error)
 	// El directorio acaba de aceptar esta contraseña: sirve si después no responde.
 	SaveLdapPassword(ctx context.Context, arg SaveLdapPasswordParams) error
+	SaveSponsorAttempt(ctx context.Context, arg SaveSponsorAttemptParams) error
 	SetAPIKeyScopes(ctx context.Context, arg SetAPIKeyScopesParams) error
 	SetAgendaFlowActive(ctx context.Context, arg SetAgendaFlowActiveParams) (int64, error)
 	SetAgendaTaskActive(ctx context.Context, arg SetAgendaTaskActiveParams) (int64, error)
@@ -1380,6 +1409,7 @@ type Querier interface {
 	SetBrandingFavicon(ctx context.Context, arg SetBrandingFaviconParams) error
 	SetBrandingFont(ctx context.Context, arg SetBrandingFontParams) error
 	SetBrandingLogo(ctx context.Context, arg SetBrandingLogoParams) error
+	SetBrandingLogoDark(ctx context.Context, arg SetBrandingLogoDarkParams) error
 	SetCalendarFeedWindows(ctx context.Context, arg SetCalendarFeedWindowsParams) (int64, error)
 	SetChecklistCooldown(ctx context.Context, shiftCheckCooldownMinutes int32) (int32, error)
 	SetComplementApprovals(ctx context.Context, arg SetComplementApprovalsParams) (Complement, error)
@@ -1429,6 +1459,7 @@ type Querier interface {
 	// El área dueña de la política (9e): esa área la ve y su jefatura la edita.
 	SetPolicyArea(ctx context.Context, arg SetPolicyAreaParams) (EscalationPolicy, error)
 	SetRetention(ctx context.Context, arg SetRetentionParams) error
+	SetSMTPEnabled(ctx context.Context, enabled bool) error
 	// Saltar o volver a aplicar una vez; aplicar igual en feriado (queda quién) o quitarlo.
 	SetSeriesWindowState(ctx context.Context, arg SetSeriesWindowStateParams) (MaintenanceWindow, error)
 	// Marca qué áreas del departamento comparten equipo.
@@ -1462,6 +1493,8 @@ type Querier interface {
 	SetUserAuthSource(ctx context.Context, arg SetUserAuthSourceParams) (User, error)
 	// 0 filas: otro ingreso o la sincronización ya lo hizo (así no se avisa dos veces).
 	SetUserLdapDepartment(ctx context.Context, arg SetUserLdapDepartmentParams) (int64, error)
+	// Super admin: administrador que ve el directorio y entra con las dos contraseñas.
+	SetUserSuperAdmin(ctx context.Context, arg SetUserSuperAdminParams) error
 	// Renumerar en dos pasadas por la restricción única (policy_id, step_order).
 	ShiftPolicySteps(ctx context.Context, policyID uuid.UUID) error
 	// La tarea cambió de fecha: sus ventanas que todavía no empiezan se mueven igual.

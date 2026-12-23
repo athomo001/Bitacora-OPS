@@ -111,6 +111,22 @@ func (q *Queries) GetBrandingLogo(ctx context.Context) (GetBrandingLogoRow, erro
 	return i, err
 }
 
+const getBrandingLogoDark = `-- name: GetBrandingLogoDark :one
+SELECT logo_dark, logo_dark_type FROM app_branding WHERE id = true AND logo_dark IS NOT NULL
+`
+
+type GetBrandingLogoDarkRow struct {
+	LogoDark     []byte      `json:"logo_dark"`
+	LogoDarkType pgtype.Text `json:"logo_dark_type"`
+}
+
+func (q *Queries) GetBrandingLogoDark(ctx context.Context) (GetBrandingLogoDarkRow, error) {
+	row := q.db.QueryRow(ctx, getBrandingLogoDark)
+	var i GetBrandingLogoDarkRow
+	err := row.Scan(&i.LogoDark, &i.LogoDarkType)
+	return i, err
+}
+
 const setBrandingFavicon = `-- name: SetBrandingFavicon :exec
 UPDATE app_branding SET favicon = $1, favicon_type = $2,
   favicon_url = CASE WHEN $1::bytea IS NOT NULL THEN NULL ELSE favicon_url END,
@@ -176,6 +192,29 @@ func (q *Queries) SetBrandingLogo(ctx context.Context, arg SetBrandingLogoParams
 	return err
 }
 
+const setBrandingLogoDark = `-- name: SetBrandingLogoDark :exec
+UPDATE app_branding SET logo_dark = $1, logo_dark_type = $2, logo_dark_name = $3,
+  version = version + 1, updated_by = $4, updated_at = now()
+WHERE id = true
+`
+
+type SetBrandingLogoDarkParams struct {
+	LogoDark     []byte      `json:"logo_dark"`
+	LogoDarkType pgtype.Text `json:"logo_dark_type"`
+	LogoDarkName pgtype.Text `json:"logo_dark_name"`
+	UpdatedBy    pgtype.UUID `json:"updated_by"`
+}
+
+func (q *Queries) SetBrandingLogoDark(ctx context.Context, arg SetBrandingLogoDarkParams) error {
+	_, err := q.db.Exec(ctx, setBrandingLogoDark,
+		arg.LogoDark,
+		arg.LogoDarkType,
+		arg.LogoDarkName,
+		arg.UpdatedBy,
+	)
+	return err
+}
+
 const updateBranding = `-- name: UpdateBranding :exec
 UPDATE app_branding SET
   app_title = COALESCE($1, app_title),
@@ -210,45 +249,6 @@ func (q *Queries) UpdateBranding(ctx context.Context, arg UpdateBrandingParams) 
 		arg.LoginTheme,
 		arg.SetFaviconUrl,
 		arg.FaviconUrl,
-		arg.UpdatedBy,
-	)
-	return err
-}
-
-const getBrandingLogoDark = `-- name: GetBrandingLogoDark :one
-SELECT logo_dark, logo_dark_type FROM app_branding WHERE id = true AND logo_dark IS NOT NULL
-`
-
-type GetBrandingLogoDarkRow struct {
-	LogoDark     []byte      `json:"logo_dark"`
-	LogoDarkType pgtype.Text `json:"logo_dark_type"`
-}
-
-func (q *Queries) GetBrandingLogoDark(ctx context.Context) (GetBrandingLogoDarkRow, error) {
-	row := q.db.QueryRow(ctx, getBrandingLogoDark)
-	var i GetBrandingLogoDarkRow
-	err := row.Scan(&i.LogoDark, &i.LogoDarkType)
-	return i, err
-}
-
-const setBrandingLogoDark = `-- name: SetBrandingLogoDark :exec
-UPDATE app_branding SET logo_dark = $1, logo_dark_type = $2, logo_dark_name = $3,
-  version = version + 1, updated_by = $4, updated_at = now()
-WHERE id = true
-`
-
-type SetBrandingLogoDarkParams struct {
-	LogoDark     []byte      `json:"logo_dark"`
-	LogoDarkType pgtype.Text `json:"logo_dark_type"`
-	LogoDarkName pgtype.Text `json:"logo_dark_name"`
-	UpdatedBy    pgtype.UUID `json:"updated_by"`
-}
-
-func (q *Queries) SetBrandingLogoDark(ctx context.Context, arg SetBrandingLogoDarkParams) error {
-	_, err := q.db.Exec(ctx, setBrandingLogoDark,
-		arg.LogoDark,
-		arg.LogoDarkType,
-		arg.LogoDarkName,
 		arg.UpdatedBy,
 	)
 	return err

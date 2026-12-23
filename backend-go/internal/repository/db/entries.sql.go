@@ -432,7 +432,7 @@ type ListEntriesRow struct {
 	LastFollowUpAt      pgtype.Timestamptz `json:"last_follow_up_at"`
 }
 
-// Conteo y último seguimiento se calculan solo para la página ya cortada (antes, para todas las filas saltadas: 0,6 s en la página 2000 de 200 mil).
+// Conteo y último seguimiento solo para la página ya cortada (antes: para todas las filas saltadas, 0,6 s en la página 2000 de 200 mil).
 // Texto: dos búsquedas con índice unidas con UNION; un OR con EXISTS obligaba a recorrer todas las entradas (2,5 s con 200 mil).
 // Filtros (todos opcionales): ámbito, tipo, etiqueta, fechas, texto (también
 // en los seguimientos), autor, cliente y «En seguimiento». El cliente sale del
@@ -653,23 +653,63 @@ func (q *Queries) ListEntryAuthors(ctx context.Context) ([]ListEntryAuthorsRow, 
 	return items, nil
 }
 
+const listEntryEdits = `-- name: ListEntryEdits :many
+SELECT ed.id, ed.by_super_admin, ed.content_before, ed.created_at, u.username AS editor_username
+FROM entry_edits ed JOIN users u ON u.id = ed.editor_id
+WHERE ed.entry_id = $1 ORDER BY ed.created_at ASC
+`
+
+type ListEntryEditsRow struct {
+	ID             uuid.UUID          `json:"id"`
+	BySuperAdmin   bool               `json:"by_super_admin"`
+	ContentBefore  string             `json:"content_before"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	EditorUsername string             `json:"editor_username"`
+}
+
+func (q *Queries) ListEntryEdits(ctx context.Context, entryID uuid.UUID) ([]ListEntryEditsRow, error) {
+	rows, err := q.db.Query(ctx, listEntryEdits, entryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEntryEditsRow
+	for rows.Next() {
+		var i ListEntryEditsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.BySuperAdmin,
+			&i.ContentBefore,
+			&i.CreatedAt,
+			&i.EditorUsername,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const patchEntry = `-- name: PatchEntry :one
 WITH target AS (
   SELECT e.id, e.content FROM entries e WHERE e.id = $1 FOR UPDATE
 ), allowed AS (
   SELECT t.id, t.content FROM target t
-  WHERE $2::boolean
-     OR (SELECT count(*) FROM entry_edits ed WHERE ed.entry_id = t.id) < $3::int
+  WHERE $9::boolean
+     OR (SELECT count(*) FROM entry_edits ed WHERE ed.entry_id = t.id) < $10::int
 ), history AS (
   INSERT INTO entry_edits (entry_id, editor_id, by_super_admin, content_before, created_at)
-  SELECT a.id, $4::uuid, $5::boolean, a.content, clock_timestamp() FROM allowed a
+  SELECT a.id, $11::uuid, $12::boolean, a.content, clock_timestamp() FROM allowed a
 )
 UPDATE entries SET
-  scope = COALESCE($6, scope),
-  content = COALESCE($7, content),
-  tags = COALESCE($8::text[], tags),
-  service_id = CASE WHEN $9::boolean THEN $10::uuid ELSE service_id END,
-  asset_id = CASE WHEN $11::boolean THEN $12::uuid ELSE asset_id END,
+  scope = COALESCE($2, scope),
+  content = COALESCE($3, content),
+  tags = COALESCE($4::text[], tags),
+  service_id = CASE WHEN $5::boolean THEN $6::uuid ELSE service_id END,
+  asset_id = CASE WHEN $7::boolean THEN $8::uuid ELSE asset_id END,
   updated_at = now()
 WHERE id IN (SELECT id FROM allowed)
 RETURNING id, user_id, entry_type, scope, content, tags, service_id, asset_id, work_shift_id, glpi_ticket_id, glpi_linked_at, ticket_id, image_url, image_hash, image_size_bytes, created_at, updated_at, owner_complement_id, owner_complement_name, api_key_id, api_key_name, follow_up_open, follow_up_closed_at, follow_up_closed_by, follow_up_close_note
@@ -677,10 +717,6 @@ RETURNING id, user_id, entry_type, scope, content, tags, service_id, asset_id, w
 
 type PatchEntryParams struct {
 	ID           uuid.UUID      `json:"id"`
-	Unlimited    bool           `json:"unlimited"`
-	MaxEdits     int32          `json:"max_edits"`
-	EditorID     uuid.UUID      `json:"editor_id"`
-	BySuperAdmin bool           `json:"by_super_admin"`
 	Scope        NullEntryScope `json:"scope"`
 	Content      pgtype.Text    `json:"content"`
 	Tags         []string       `json:"tags"`
@@ -688,6 +724,10 @@ type PatchEntryParams struct {
 	ServiceID    pgtype.UUID    `json:"service_id"`
 	SetAsset     bool           `json:"set_asset"`
 	AssetID      pgtype.UUID    `json:"asset_id"`
+	Unlimited    bool           `json:"unlimited"`
+	MaxEdits     int32          `json:"max_edits"`
+	EditorID     uuid.UUID      `json:"editor_id"`
+	BySuperAdmin bool           `json:"by_super_admin"`
 }
 
 // Edita una entrada en una sola sentencia: con la fila bloqueada comprueba el
@@ -696,10 +736,6 @@ type PatchEntryParams struct {
 func (q *Queries) PatchEntry(ctx context.Context, arg PatchEntryParams) (Entry, error) {
 	row := q.db.QueryRow(ctx, patchEntry,
 		arg.ID,
-		arg.Unlimited,
-		arg.MaxEdits,
-		arg.EditorID,
-		arg.BySuperAdmin,
 		arg.Scope,
 		arg.Content,
 		arg.Tags,
@@ -707,6 +743,10 @@ func (q *Queries) PatchEntry(ctx context.Context, arg PatchEntryParams) (Entry, 
 		arg.ServiceID,
 		arg.SetAsset,
 		arg.AssetID,
+		arg.Unlimited,
+		arg.MaxEdits,
+		arg.EditorID,
+		arg.BySuperAdmin,
 	)
 	var i Entry
 	err := row.Scan(
@@ -834,44 +874,4 @@ func (q *Queries) UpdateEntryTicket(ctx context.Context, arg UpdateEntryTicketPa
 		&i.FollowUpCloseNote,
 	)
 	return i, err
-}
-
-const listEntryEdits = `-- name: ListEntryEdits :many
-SELECT ed.id, ed.by_super_admin, ed.content_before, ed.created_at, u.username AS editor_username
-FROM entry_edits ed JOIN users u ON u.id = ed.editor_id
-WHERE ed.entry_id = $1 ORDER BY ed.created_at ASC
-`
-
-type ListEntryEditsRow struct {
-	ID             uuid.UUID          `json:"id"`
-	BySuperAdmin   bool               `json:"by_super_admin"`
-	ContentBefore  string             `json:"content_before"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
-	EditorUsername string             `json:"editor_username"`
-}
-
-func (q *Queries) ListEntryEdits(ctx context.Context, entryID uuid.UUID) ([]ListEntryEditsRow, error) {
-	rows, err := q.db.Query(ctx, listEntryEdits, entryID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListEntryEditsRow
-	for rows.Next() {
-		var i ListEntryEditsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.BySuperAdmin,
-			&i.ContentBefore,
-			&i.CreatedAt,
-			&i.EditorUsername,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }

@@ -229,7 +229,7 @@ func (q *Queries) CreateChecklistEntry(ctx context.Context, arg CreateChecklistE
 
 const createChecklistTemplate = `-- name: CreateChecklistTemplate :one
 INSERT INTO checklist_templates (name, is_active, alert_nok_enabled, alert_nok_cargos)
-VALUES ($1, $2, $3, $4) RETURNING id, name, is_active, alert_nok_enabled, created_at, alert_nok_cargos
+VALUES ($1, $2, $3, $4) RETURNING id, name, is_active, created_at, alert_nok_enabled, alert_nok_cargos
 `
 
 type CreateChecklistTemplateParams struct {
@@ -251,8 +251,8 @@ func (q *Queries) CreateChecklistTemplate(ctx context.Context, arg CreateCheckli
 		&i.ID,
 		&i.Name,
 		&i.IsActive,
-		&i.AlertNokEnabled,
 		&i.CreatedAt,
+		&i.AlertNokEnabled,
 		&i.AlertNokCargos,
 	)
 	return i, err
@@ -433,7 +433,7 @@ func (q *Queries) DeleteShiftCheck(ctx context.Context, id uuid.UUID) (int64, er
 }
 
 const getActiveChecklistTemplate = `-- name: GetActiveChecklistTemplate :one
-SELECT id, name, is_active, alert_nok_enabled, created_at, alert_nok_cargos FROM checklist_templates WHERE id = $1 AND is_active = true
+SELECT id, name, is_active, created_at, alert_nok_enabled, alert_nok_cargos FROM checklist_templates WHERE id = $1 AND is_active = true
 `
 
 func (q *Queries) GetActiveChecklistTemplate(ctx context.Context, id uuid.UUID) (ChecklistTemplate, error) {
@@ -443,8 +443,8 @@ func (q *Queries) GetActiveChecklistTemplate(ctx context.Context, id uuid.UUID) 
 		&i.ID,
 		&i.Name,
 		&i.IsActive,
-		&i.AlertNokEnabled,
 		&i.CreatedAt,
+		&i.AlertNokEnabled,
 		&i.AlertNokCargos,
 	)
 	return i, err
@@ -462,7 +462,7 @@ func (q *Queries) GetChecklistCooldown(ctx context.Context) (int32, error) {
 }
 
 const getChecklistTemplate = `-- name: GetChecklistTemplate :one
-SELECT id, name, is_active, alert_nok_enabled, created_at, alert_nok_cargos FROM checklist_templates WHERE id = $1
+SELECT id, name, is_active, created_at, alert_nok_enabled, alert_nok_cargos FROM checklist_templates WHERE id = $1
 `
 
 func (q *Queries) GetChecklistTemplate(ctx context.Context, id uuid.UUID) (ChecklistTemplate, error) {
@@ -472,8 +472,8 @@ func (q *Queries) GetChecklistTemplate(ctx context.Context, id uuid.UUID) (Check
 		&i.ID,
 		&i.Name,
 		&i.IsActive,
-		&i.AlertNokEnabled,
 		&i.CreatedAt,
+		&i.AlertNokEnabled,
 		&i.AlertNokCargos,
 	)
 	return i, err
@@ -578,6 +578,34 @@ SELECT id, checklist_template_id, user_id, work_shift_id, check_type, check_date
 
 func (q *Queries) GetShiftCheck(ctx context.Context, id uuid.UUID) (ShiftCheck, error) {
 	row := q.db.QueryRow(ctx, getShiftCheck, id)
+	var i ShiftCheck
+	err := row.Scan(
+		&i.ID,
+		&i.ChecklistTemplateID,
+		&i.UserID,
+		&i.WorkShiftID,
+		&i.CheckType,
+		&i.CheckDate,
+		&i.HasRedServices,
+	)
+	return i, err
+}
+
+const getShiftCheckForEntry = `-- name: GetShiftCheckForEntry :one
+SELECT id, checklist_template_id, user_id, work_shift_id, check_type, check_date, has_red_services FROM shift_checks
+WHERE work_shift_id = $1 AND check_type = $2::checklist_check_type
+ORDER BY abs(extract(epoch FROM check_date - $3::timestamptz)) LIMIT 1
+`
+
+type GetShiftCheckForEntryParams struct {
+	WorkShiftID uuid.UUID          `json:"work_shift_id"`
+	CheckType   ChecklistCheckType `json:"check_type"`
+	At          pgtype.Timestamptz `json:"at"`
+}
+
+// El checklist que originó una entrada de bitácora: mismo turno y tipo, el más cercano en el tiempo.
+func (q *Queries) GetShiftCheckForEntry(ctx context.Context, arg GetShiftCheckForEntryParams) (ShiftCheck, error) {
+	row := q.db.QueryRow(ctx, getShiftCheckForEntry, arg.WorkShiftID, arg.CheckType, arg.At)
 	var i ShiftCheck
 	err := row.Scan(
 		&i.ID,
@@ -824,7 +852,7 @@ func (q *Queries) LinkCorrelatedShiftCheckService(ctx context.Context, arg LinkC
 }
 
 const listActiveChecklistTemplates = `-- name: ListActiveChecklistTemplates :many
-SELECT id, name, is_active, alert_nok_enabled, created_at, alert_nok_cargos FROM checklist_templates WHERE is_active = true ORDER BY name
+SELECT id, name, is_active, created_at, alert_nok_enabled, alert_nok_cargos FROM checklist_templates WHERE is_active = true ORDER BY name
 `
 
 func (q *Queries) ListActiveChecklistTemplates(ctx context.Context) ([]ChecklistTemplate, error) {
@@ -840,8 +868,8 @@ func (q *Queries) ListActiveChecklistTemplates(ctx context.Context) ([]Checklist
 			&i.ID,
 			&i.Name,
 			&i.IsActive,
-			&i.AlertNokEnabled,
 			&i.CreatedAt,
+			&i.AlertNokEnabled,
 			&i.AlertNokCargos,
 		); err != nil {
 			return nil, err
@@ -886,7 +914,7 @@ func (q *Queries) ListChecklistItems(ctx context.Context, templateID uuid.UUID) 
 
 const listChecklistTemplates = `-- name: ListChecklistTemplates :many
 
-SELECT id, name, is_active, alert_nok_enabled, created_at, alert_nok_cargos FROM checklist_templates ORDER BY is_active DESC, name
+SELECT id, name, is_active, created_at, alert_nok_enabled, alert_nok_cargos FROM checklist_templates ORDER BY is_active DESC, name
 `
 
 // ===== Administración de plantillas (pantalla aprobada "Administración: Checklist") =====
@@ -903,8 +931,8 @@ func (q *Queries) ListChecklistTemplates(ctx context.Context) ([]ChecklistTempla
 			&i.ID,
 			&i.Name,
 			&i.IsActive,
-			&i.AlertNokEnabled,
 			&i.CreatedAt,
+			&i.AlertNokEnabled,
 			&i.AlertNokCargos,
 		); err != nil {
 			return nil, err
@@ -1372,7 +1400,7 @@ func (q *Queries) UpdateChecklistItem(ctx context.Context, arg UpdateChecklistIt
 
 const updateChecklistTemplate = `-- name: UpdateChecklistTemplate :one
 UPDATE checklist_templates SET name = $2, is_active = $3, alert_nok_enabled = $4, alert_nok_cargos = $5
-WHERE id = $1 RETURNING id, name, is_active, alert_nok_enabled, created_at, alert_nok_cargos
+WHERE id = $1 RETURNING id, name, is_active, created_at, alert_nok_enabled, alert_nok_cargos
 `
 
 type UpdateChecklistTemplateParams struct {
@@ -1396,37 +1424,9 @@ func (q *Queries) UpdateChecklistTemplate(ctx context.Context, arg UpdateCheckli
 		&i.ID,
 		&i.Name,
 		&i.IsActive,
-		&i.AlertNokEnabled,
 		&i.CreatedAt,
+		&i.AlertNokEnabled,
 		&i.AlertNokCargos,
-	)
-	return i, err
-}
-
-const getShiftCheckForEntry = `-- name: GetShiftCheckForEntry :one
-SELECT id, checklist_template_id, user_id, work_shift_id, check_type, check_date, has_red_services FROM shift_checks
-WHERE work_shift_id = $1 AND check_type = $2::checklist_check_type
-ORDER BY abs(extract(epoch FROM check_date - $3::timestamptz)) LIMIT 1
-`
-
-type GetShiftCheckForEntryParams struct {
-	WorkShiftID uuid.UUID          `json:"work_shift_id"`
-	CheckType   ChecklistCheckType `json:"check_type"`
-	At          pgtype.Timestamptz `json:"at"`
-}
-
-// El checklist que originó una entrada de bitácora: mismo turno y tipo, el más cercano en el tiempo.
-func (q *Queries) GetShiftCheckForEntry(ctx context.Context, arg GetShiftCheckForEntryParams) (ShiftCheck, error) {
-	row := q.db.QueryRow(ctx, getShiftCheckForEntry, arg.WorkShiftID, arg.CheckType, arg.At)
-	var i ShiftCheck
-	err := row.Scan(
-		&i.ID,
-		&i.ChecklistTemplateID,
-		&i.UserID,
-		&i.WorkShiftID,
-		&i.CheckType,
-		&i.CheckDate,
-		&i.HasRedServices,
 	)
 	return i, err
 }

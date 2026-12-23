@@ -2086,7 +2086,12 @@ type UpdateServiceParams struct {
 }
 
 func (q *Queries) UpdateService(ctx context.Context, arg UpdateServiceParams) (Service, error) {
-	row := q.db.QueryRow(ctx, updateService, arg.ID, arg.Name, arg.Code, arg.Active)
+	row := q.db.QueryRow(ctx, updateService,
+		arg.ID,
+		arg.Name,
+		arg.Code,
+		arg.Active,
+	)
 	var i Service
 	err := row.Scan(
 		&i.ID,

@@ -22,7 +22,7 @@ Servidor de Bitácora Ops: API REST + eventos en vivo (SSE), frontend embebido, 
 | `internal/web/dist/browser/` | Frontend compilado que se embebe (lo llena el Dockerfile o `scripts/sync-frontend.sh`). |
 | `sql/migrations/` | Migraciones `NNNNNN_nombre.up.sql` / `.down.sql`. |
 | `sql/queries/` | Consultas con anotaciones `sqlc`, una por área. |
-| `sql/schema/0001_init_schema.sql` | Esquema completo (espejo de las migraciones) para que `sqlc` tipe. |
+| `sql/schema/0001_init_schema.sql` | Esquema completo (espejo de las migraciones) del que sale `docs/modelo-de-datos.md` (`cmd/er-docs`). `sqlc` tipa directo desde `sql/migrations`. |
 
 ## Comandos
 
@@ -30,7 +30,7 @@ Servidor de Bitácora Ops: API REST + eventos en vivo (SSE), frontend embebido, 
 go test ./...                      # pruebas
 go vet ./...                       # análisis estático
 gofmt -l .                         # archivos sin formatear
-sqlc generate                      # regenerar internal/repository/db tras tocar sql/
+sqlc generate                      # regenerar internal/repository/db tras tocar sql/ (sqlc v1.31.1; sin instalarlo: imagen docker sqlc/sqlc:1.31.1)
 go run ./cmd/server                # servidor (requiere variables, ver abajo)
 ```
 

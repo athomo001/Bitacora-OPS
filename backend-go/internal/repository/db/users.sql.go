@@ -34,7 +34,7 @@ func (q *Queries) ClaimMfaStep(ctx context.Context, arg ClaimMfaStepParams) (int
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (username, email, password_hash, role, must_change_password)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin
+RETURNING id, username, email, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, full_name, phone, birthday, avatar_url, last_login_at, auth_source, ldap_dn, sessions_valid_from, mfa_last_step, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin
 `
 
 type CreateUserParams struct {
@@ -58,10 +58,6 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.ID,
 		&i.Username,
 		&i.Email,
-		&i.FullName,
-		&i.Phone,
-		&i.Birthday,
-		&i.AvatarUrl,
 		&i.PasswordHash,
 		&i.Role,
 		&i.CargoLabel,
@@ -77,11 +73,15 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Active,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SessionsValidFrom,
-		&i.MfaLastStep,
+		&i.FullName,
+		&i.Phone,
+		&i.Birthday,
+		&i.AvatarUrl,
 		&i.LastLoginAt,
 		&i.AuthSource,
 		&i.LdapDn,
+		&i.SessionsValidFrom,
+		&i.MfaLastStep,
 		&i.LdapPasswordHash,
 		&i.LdapPasswordVerifiedAt,
 		&i.LdapGuid,
@@ -127,7 +127,7 @@ func (q *Queries) EnableMFA(ctx context.Context, id uuid.UUID) error {
 const forceResetAllActivePasswords = `-- name: ForceResetAllActivePasswords :many
 UPDATE users SET must_change_password = true, sessions_valid_from = now(), updated_at = now()
 WHERE active = true AND is_guest = false AND auth_source <> 'ldap'
-RETURNING id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin
+RETURNING id, username, email, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, full_name, phone, birthday, avatar_url, last_login_at, auth_source, ldap_dn, sessions_valid_from, mfa_last_step, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin
 `
 
 // POST /api/users/force-reset-all — usuarios internos = no invitados
@@ -147,10 +147,6 @@ func (q *Queries) ForceResetAllActivePasswords(ctx context.Context) ([]User, err
 			&i.ID,
 			&i.Username,
 			&i.Email,
-			&i.FullName,
-			&i.Phone,
-			&i.Birthday,
-			&i.AvatarUrl,
 			&i.PasswordHash,
 			&i.Role,
 			&i.CargoLabel,
@@ -166,11 +162,15 @@ func (q *Queries) ForceResetAllActivePasswords(ctx context.Context) ([]User, err
 			&i.Active,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.SessionsValidFrom,
-			&i.MfaLastStep,
+			&i.FullName,
+			&i.Phone,
+			&i.Birthday,
+			&i.AvatarUrl,
 			&i.LastLoginAt,
 			&i.AuthSource,
 			&i.LdapDn,
+			&i.SessionsValidFrom,
+			&i.MfaLastStep,
 			&i.LdapPasswordHash,
 			&i.LdapPasswordVerifiedAt,
 			&i.LdapGuid,
@@ -189,7 +189,7 @@ func (q *Queries) ForceResetAllActivePasswords(ctx context.Context) ([]User, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin FROM users WHERE email = $1
+SELECT id, username, email, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, full_name, phone, birthday, avatar_url, last_login_at, auth_source, ldap_dn, sessions_valid_from, mfa_last_step, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin FROM users WHERE email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -199,10 +199,6 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.ID,
 		&i.Username,
 		&i.Email,
-		&i.FullName,
-		&i.Phone,
-		&i.Birthday,
-		&i.AvatarUrl,
 		&i.PasswordHash,
 		&i.Role,
 		&i.CargoLabel,
@@ -218,11 +214,15 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Active,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SessionsValidFrom,
-		&i.MfaLastStep,
+		&i.FullName,
+		&i.Phone,
+		&i.Birthday,
+		&i.AvatarUrl,
 		&i.LastLoginAt,
 		&i.AuthSource,
 		&i.LdapDn,
+		&i.SessionsValidFrom,
+		&i.MfaLastStep,
 		&i.LdapPasswordHash,
 		&i.LdapPasswordVerifiedAt,
 		&i.LdapGuid,
@@ -234,7 +234,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin FROM users WHERE id = $1
+SELECT id, username, email, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, full_name, phone, birthday, avatar_url, last_login_at, auth_source, ldap_dn, sessions_valid_from, mfa_last_step, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -244,10 +244,6 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.ID,
 		&i.Username,
 		&i.Email,
-		&i.FullName,
-		&i.Phone,
-		&i.Birthday,
-		&i.AvatarUrl,
 		&i.PasswordHash,
 		&i.Role,
 		&i.CargoLabel,
@@ -263,11 +259,15 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Active,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SessionsValidFrom,
-		&i.MfaLastStep,
+		&i.FullName,
+		&i.Phone,
+		&i.Birthday,
+		&i.AvatarUrl,
 		&i.LastLoginAt,
 		&i.AuthSource,
 		&i.LdapDn,
+		&i.SessionsValidFrom,
+		&i.MfaLastStep,
 		&i.LdapPasswordHash,
 		&i.LdapPasswordVerifiedAt,
 		&i.LdapGuid,
@@ -279,7 +279,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 }
 
 const getUserByUsername = `-- name: GetUserByUsername :one
-SELECT id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin FROM users WHERE username = $1
+SELECT id, username, email, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, full_name, phone, birthday, avatar_url, last_login_at, auth_source, ldap_dn, sessions_valid_from, mfa_last_step, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin FROM users WHERE username = $1
 `
 
 func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
@@ -289,10 +289,6 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.ID,
 		&i.Username,
 		&i.Email,
-		&i.FullName,
-		&i.Phone,
-		&i.Birthday,
-		&i.AvatarUrl,
 		&i.PasswordHash,
 		&i.Role,
 		&i.CargoLabel,
@@ -308,11 +304,15 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 		&i.Active,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SessionsValidFrom,
-		&i.MfaLastStep,
+		&i.FullName,
+		&i.Phone,
+		&i.Birthday,
+		&i.AvatarUrl,
 		&i.LastLoginAt,
 		&i.AuthSource,
 		&i.LdapDn,
+		&i.SessionsValidFrom,
+		&i.MfaLastStep,
 		&i.LdapPasswordHash,
 		&i.LdapPasswordVerifiedAt,
 		&i.LdapGuid,
@@ -324,7 +324,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 }
 
 const getUserForLogin = `-- name: GetUserForLogin :one
-SELECT id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin FROM users
+SELECT id, username, email, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, full_name, phone, birthday, avatar_url, last_login_at, auth_source, ldap_dn, sessions_valid_from, mfa_last_step, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin FROM users
 WHERE username = $1 OR lower(email) = lower($1)
 ORDER BY (username = $1) DESC
 LIMIT 1
@@ -339,10 +339,6 @@ func (q *Queries) GetUserForLogin(ctx context.Context, login string) (User, erro
 		&i.ID,
 		&i.Username,
 		&i.Email,
-		&i.FullName,
-		&i.Phone,
-		&i.Birthday,
-		&i.AvatarUrl,
 		&i.PasswordHash,
 		&i.Role,
 		&i.CargoLabel,
@@ -358,11 +354,15 @@ func (q *Queries) GetUserForLogin(ctx context.Context, login string) (User, erro
 		&i.Active,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SessionsValidFrom,
-		&i.MfaLastStep,
+		&i.FullName,
+		&i.Phone,
+		&i.Birthday,
+		&i.AvatarUrl,
 		&i.LastLoginAt,
 		&i.AuthSource,
 		&i.LdapDn,
+		&i.SessionsValidFrom,
+		&i.MfaLastStep,
 		&i.LdapPasswordHash,
 		&i.LdapPasswordVerifiedAt,
 		&i.LdapGuid,
@@ -436,7 +436,7 @@ func (q *Queries) ListCargoLabelCounts(ctx context.Context) ([]ListCargoLabelCou
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin FROM users
+SELECT id, username, email, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, full_name, phone, birthday, avatar_url, last_login_at, auth_source, ldap_dn, sessions_valid_from, mfa_last_step, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin FROM users
 WHERE ($1::user_role IS NULL OR role = $1)
   AND ($2::boolean IS NULL OR active = $2)
 ORDER BY username
@@ -462,10 +462,6 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 			&i.ID,
 			&i.Username,
 			&i.Email,
-			&i.FullName,
-			&i.Phone,
-			&i.Birthday,
-			&i.AvatarUrl,
 			&i.PasswordHash,
 			&i.Role,
 			&i.CargoLabel,
@@ -481,11 +477,15 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 			&i.Active,
 			&i.CreatedAt,
 			&i.UpdatedAt,
-			&i.SessionsValidFrom,
-			&i.MfaLastStep,
+			&i.FullName,
+			&i.Phone,
+			&i.Birthday,
+			&i.AvatarUrl,
 			&i.LastLoginAt,
 			&i.AuthSource,
 			&i.LdapDn,
+			&i.SessionsValidFrom,
+			&i.MfaLastStep,
 			&i.LdapPasswordHash,
 			&i.LdapPasswordVerifiedAt,
 			&i.LdapGuid,
@@ -501,6 +501,23 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]User, e
 		return nil, err
 	}
 	return items, nil
+}
+
+const rehashPassword = `-- name: RehashPassword :exec
+UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1
+`
+
+type RehashPasswordParams struct {
+	ID           uuid.UUID `json:"id"`
+	PasswordHash string    `json:"password_hash"`
+}
+
+// Re-hash oportunista en login (spec/07-backend-arquitectura-go.md sección
+// 6.5) — a diferencia de UpdateUserPassword, NO toca must_change_password:
+// esto es transparente para el usuario, no un cambio de contraseña real.
+func (q *Queries) RehashPassword(ctx context.Context, arg RehashPasswordParams) error {
+	_, err := q.db.Exec(ctx, rehashPassword, arg.ID, arg.PasswordHash)
+	return err
 }
 
 const reserveMfaAttempt = `-- name: ReserveMfaAttempt :one
@@ -527,23 +544,6 @@ func (q *Queries) ReserveMfaAttempt(ctx context.Context, arg ReserveMfaAttemptPa
 	var failed_login_attempts int32
 	err := row.Scan(&failed_login_attempts)
 	return failed_login_attempts, err
-}
-
-const rehashPassword = `-- name: RehashPassword :exec
-UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1
-`
-
-type RehashPasswordParams struct {
-	ID           uuid.UUID `json:"id"`
-	PasswordHash string    `json:"password_hash"`
-}
-
-// Re-hash oportunista en login (spec/07-backend-arquitectura-go.md sección
-// 6.5) — a diferencia de UpdateUserPassword, NO toca must_change_password:
-// esto es transparente para el usuario, no un cambio de contraseña real.
-func (q *Queries) RehashPassword(ctx context.Context, arg RehashPasswordParams) error {
-	_, err := q.db.Exec(ctx, rehashPassword, arg.ID, arg.PasswordHash)
-	return err
 }
 
 const resetFailedLoginAttempts = `-- name: ResetFailedLoginAttempts :exec
@@ -586,7 +586,7 @@ UPDATE users SET
   avatar_url = COALESCE($5, avatar_url),
   updated_at = now()
 WHERE id = $1
-RETURNING id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin
+RETURNING id, username, email, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, full_name, phone, birthday, avatar_url, last_login_at, auth_source, ldap_dn, sessions_valid_from, mfa_last_step, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin
 `
 
 type UpdateMyProfileParams struct {
@@ -610,10 +610,6 @@ func (q *Queries) UpdateMyProfile(ctx context.Context, arg UpdateMyProfileParams
 		&i.ID,
 		&i.Username,
 		&i.Email,
-		&i.FullName,
-		&i.Phone,
-		&i.Birthday,
-		&i.AvatarUrl,
 		&i.PasswordHash,
 		&i.Role,
 		&i.CargoLabel,
@@ -629,11 +625,15 @@ func (q *Queries) UpdateMyProfile(ctx context.Context, arg UpdateMyProfileParams
 		&i.Active,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SessionsValidFrom,
-		&i.MfaLastStep,
+		&i.FullName,
+		&i.Phone,
+		&i.Birthday,
+		&i.AvatarUrl,
 		&i.LastLoginAt,
 		&i.AuthSource,
 		&i.LdapDn,
+		&i.SessionsValidFrom,
+		&i.MfaLastStep,
 		&i.LdapPasswordHash,
 		&i.LdapPasswordVerifiedAt,
 		&i.LdapGuid,
@@ -656,7 +656,7 @@ UPDATE users SET
   birthday = CASE WHEN $8::boolean THEN $9::date ELSE birthday END,
   updated_at = now()
 WHERE id = $1
-RETURNING id, username, email, full_name, phone, birthday, avatar_url, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, sessions_valid_from, mfa_last_step, last_login_at, auth_source, ldap_dn, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin
+RETURNING id, username, email, password_hash, role, cargo_label, mfa_enabled, mfa_secret_encrypted, is_guest, guest_expires_at, must_change_password, failed_login_attempts, locked_until, reset_password_token_hash, reset_password_expires_at, active, created_at, updated_at, full_name, phone, birthday, avatar_url, last_login_at, auth_source, ldap_dn, sessions_valid_from, mfa_last_step, ldap_password_hash, ldap_password_verified_at, ldap_guid, ldap_department_id, ldap_pending, is_super_admin
 `
 
 type UpdateUserAdminParams struct {
@@ -690,10 +690,6 @@ func (q *Queries) UpdateUserAdmin(ctx context.Context, arg UpdateUserAdminParams
 		&i.ID,
 		&i.Username,
 		&i.Email,
-		&i.FullName,
-		&i.Phone,
-		&i.Birthday,
-		&i.AvatarUrl,
 		&i.PasswordHash,
 		&i.Role,
 		&i.CargoLabel,
@@ -709,11 +705,15 @@ func (q *Queries) UpdateUserAdmin(ctx context.Context, arg UpdateUserAdminParams
 		&i.Active,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-		&i.SessionsValidFrom,
-		&i.MfaLastStep,
+		&i.FullName,
+		&i.Phone,
+		&i.Birthday,
+		&i.AvatarUrl,
 		&i.LastLoginAt,
 		&i.AuthSource,
 		&i.LdapDn,
+		&i.SessionsValidFrom,
+		&i.MfaLastStep,
 		&i.LdapPasswordHash,
 		&i.LdapPasswordVerifiedAt,
 		&i.LdapGuid,
