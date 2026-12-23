@@ -93,6 +93,19 @@ WHERE (sqlc.narg('scope')::entry_scope IS NULL OR e.scope = sqlc.narg('scope'))
 ORDER BY e.created_at DESC;
 
 -- name: PatchEntry :one
+-- Edita una entrada en una sola sentencia: con la fila bloqueada comprueba el
+-- tope de ediciones (sin tope si unlimited), guarda lo que decía antes en
+-- entry_edits y aplica el cambio. Sin filas = tope alcanzado.
+WITH target AS (
+  SELECT e.id, e.content FROM entries e WHERE e.id = $1 FOR UPDATE
+), allowed AS (
+  SELECT t.id, t.content FROM target t
+  WHERE sqlc.arg('unlimited')::boolean
+     OR (SELECT count(*) FROM entry_edits ed WHERE ed.entry_id = t.id) < sqlc.arg('max_edits')::int
+), history AS (
+  INSERT INTO entry_edits (entry_id, editor_id, by_super_admin, content_before, created_at)
+  SELECT a.id, sqlc.arg('editor_id')::uuid, sqlc.arg('by_super_admin')::boolean, a.content, clock_timestamp() FROM allowed a
+)
 UPDATE entries SET
   scope = COALESCE(sqlc.narg('scope'), scope),
   content = COALESCE(sqlc.narg('content'), content),
@@ -100,7 +113,7 @@ UPDATE entries SET
   service_id = CASE WHEN sqlc.arg('set_service')::boolean THEN sqlc.narg('service_id')::uuid ELSE service_id END,
   asset_id = CASE WHEN sqlc.arg('set_asset')::boolean THEN sqlc.narg('asset_id')::uuid ELSE asset_id END,
   updated_at = now()
-WHERE id = $1
+WHERE id IN (SELECT id FROM allowed)
 RETURNING *;
 
 -- name: DeleteStaleEntryAttachments :exec
@@ -163,14 +176,7 @@ SELECT EXISTS (
     AND content = sqlc.arg('content')
 )::boolean;
 
--- name: CreateEntryEdit :exec
--- Antes del UPDATE: guarda lo que decía la entrada.
-INSERT INTO entry_edits (entry_id, editor_id, by_super_admin, content_before) VALUES ($1, $2, $3, $4);
-
 -- name: ListEntryEdits :many
 SELECT ed.id, ed.by_super_admin, ed.content_before, ed.created_at, u.username AS editor_username
 FROM entry_edits ed JOIN users u ON u.id = ed.editor_id
 WHERE ed.entry_id = $1 ORDER BY ed.created_at ASC;
-
--- name: CountEntryEdits :one
-SELECT count(*)::int FROM entry_edits WHERE entry_id = $1;

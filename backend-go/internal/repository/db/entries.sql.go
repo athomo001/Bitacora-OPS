@@ -654,31 +654,52 @@ func (q *Queries) ListEntryAuthors(ctx context.Context) ([]ListEntryAuthorsRow, 
 }
 
 const patchEntry = `-- name: PatchEntry :one
+WITH target AS (
+  SELECT e.id, e.content FROM entries e WHERE e.id = $1 FOR UPDATE
+), allowed AS (
+  SELECT t.id, t.content FROM target t
+  WHERE $2::boolean
+     OR (SELECT count(*) FROM entry_edits ed WHERE ed.entry_id = t.id) < $3::int
+), history AS (
+  INSERT INTO entry_edits (entry_id, editor_id, by_super_admin, content_before, created_at)
+  SELECT a.id, $4::uuid, $5::boolean, a.content, clock_timestamp() FROM allowed a
+)
 UPDATE entries SET
-  scope = COALESCE($2, scope),
-  content = COALESCE($3, content),
-  tags = COALESCE($4::text[], tags),
-  service_id = CASE WHEN $5::boolean THEN $6::uuid ELSE service_id END,
-  asset_id = CASE WHEN $7::boolean THEN $8::uuid ELSE asset_id END,
+  scope = COALESCE($6, scope),
+  content = COALESCE($7, content),
+  tags = COALESCE($8::text[], tags),
+  service_id = CASE WHEN $9::boolean THEN $10::uuid ELSE service_id END,
+  asset_id = CASE WHEN $11::boolean THEN $12::uuid ELSE asset_id END,
   updated_at = now()
-WHERE id = $1
+WHERE id IN (SELECT id FROM allowed)
 RETURNING id, user_id, entry_type, scope, content, tags, service_id, asset_id, work_shift_id, glpi_ticket_id, glpi_linked_at, ticket_id, image_url, image_hash, image_size_bytes, created_at, updated_at, owner_complement_id, owner_complement_name, api_key_id, api_key_name, follow_up_open, follow_up_closed_at, follow_up_closed_by, follow_up_close_note
 `
 
 type PatchEntryParams struct {
-	ID         uuid.UUID      `json:"id"`
-	Scope      NullEntryScope `json:"scope"`
-	Content    pgtype.Text    `json:"content"`
-	Tags       []string       `json:"tags"`
-	SetService bool           `json:"set_service"`
-	ServiceID  pgtype.UUID    `json:"service_id"`
-	SetAsset   bool           `json:"set_asset"`
-	AssetID    pgtype.UUID    `json:"asset_id"`
+	ID           uuid.UUID      `json:"id"`
+	Unlimited    bool           `json:"unlimited"`
+	MaxEdits     int32          `json:"max_edits"`
+	EditorID     uuid.UUID      `json:"editor_id"`
+	BySuperAdmin bool           `json:"by_super_admin"`
+	Scope        NullEntryScope `json:"scope"`
+	Content      pgtype.Text    `json:"content"`
+	Tags         []string       `json:"tags"`
+	SetService   bool           `json:"set_service"`
+	ServiceID    pgtype.UUID    `json:"service_id"`
+	SetAsset     bool           `json:"set_asset"`
+	AssetID      pgtype.UUID    `json:"asset_id"`
 }
 
+// Edita una entrada en una sola sentencia: con la fila bloqueada comprueba el
+// tope de ediciones (sin tope si unlimited), guarda lo que decía antes en
+// entry_edits y aplica el cambio. Sin filas = tope alcanzado.
 func (q *Queries) PatchEntry(ctx context.Context, arg PatchEntryParams) (Entry, error) {
 	row := q.db.QueryRow(ctx, patchEntry,
 		arg.ID,
+		arg.Unlimited,
+		arg.MaxEdits,
+		arg.EditorID,
+		arg.BySuperAdmin,
 		arg.Scope,
 		arg.Content,
 		arg.Tags,
@@ -813,39 +834,6 @@ func (q *Queries) UpdateEntryTicket(ctx context.Context, arg UpdateEntryTicketPa
 		&i.FollowUpCloseNote,
 	)
 	return i, err
-}
-
-const countEntryEdits = `-- name: CountEntryEdits :one
-SELECT count(*)::int FROM entry_edits WHERE entry_id = $1
-`
-
-func (q *Queries) CountEntryEdits(ctx context.Context, entryID uuid.UUID) (int32, error) {
-	row := q.db.QueryRow(ctx, countEntryEdits, entryID)
-	var column_1 int32
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
-const createEntryEdit = `-- name: CreateEntryEdit :exec
-INSERT INTO entry_edits (entry_id, editor_id, by_super_admin, content_before) VALUES ($1, $2, $3, $4)
-`
-
-type CreateEntryEditParams struct {
-	EntryID       uuid.UUID `json:"entry_id"`
-	EditorID      uuid.UUID `json:"editor_id"`
-	BySuperAdmin  bool      `json:"by_super_admin"`
-	ContentBefore string    `json:"content_before"`
-}
-
-// Antes del UPDATE: guarda lo que decía la entrada.
-func (q *Queries) CreateEntryEdit(ctx context.Context, arg CreateEntryEditParams) error {
-	_, err := q.db.Exec(ctx, createEntryEdit,
-		arg.EntryID,
-		arg.EditorID,
-		arg.BySuperAdmin,
-		arg.ContentBefore,
-	)
-	return err
 }
 
 const listEntryEdits = `-- name: ListEntryEdits :many
