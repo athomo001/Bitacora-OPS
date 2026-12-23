@@ -310,7 +310,7 @@ const DEFAULT_NAMES: Record<string, string> = { client: 'Cliente', mandante: 'Ma
     .org__editing td { vertical-align: middle; }
     .org__name { display: inline-flex; align-items: center; gap: 8px; }
     /* Placa blanca: los logos suelen venir hechos para fondo claro. */
-    .org__logo { height: 24px; width: auto; max-width: 72px; object-fit: contain; padding: 2px; border-radius: 4px; background: #fff; }
+    .org__logo { height: 24px; width: auto; max-width: 72px; object-fit: contain; padding: 2px; border-radius: 4px; background: white; }
     .org__logo-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
     .org__logo-edit label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
     .org__file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

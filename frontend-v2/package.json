@@ -12,7 +12,7 @@
     "lint:css": "stylelint \"src/**/*.css\" && node scripts/check-css-vars.mjs"
   },
   "private": true,
-  "packageManager": "pnpm@12.4.2",
+  "packageManager": "pnpm@12.30.1",
   "dependencies": {
     "@angular/cdk": "^22.3.4",
     "@angular/common": "^22.3.4",

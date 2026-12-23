@@ -213,7 +213,7 @@ mat-icon {
 .hero__icon--logo {
   padding: 4px;
   border: 1px solid var(--status-warning);
-  background: #fff;
+  background: white;
 }
 
 .hero__icon--logo img {
