@@ -123,12 +123,17 @@ func (h *EscalationHandler) RecordAction(w http.ResponseWriter, r *http.Request)
 	}
 	if req.IncidentID != nil {
 		inc, err := h.Queries.GetEscalationIncident(ctx, *req.IncidentID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			problemdetails.Write(w, r, http.StatusNotFound, "incident-not-found", "el incidente no existe")
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer el incidente")
 			return
 		}
-		if err != nil {
-			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer el incidente")
+		acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+		if !ok {
+			return
+		}
+		// Uno de otro departamento es como si no existiera (000081).
+		if err != nil || !acc.seesArea(inc.AreaID) {
+			problemdetails.Write(w, r, http.StatusNotFound, "incident-not-found", "el incidente no existe")
 			return
 		}
 		if inc.ClosedAt.Valid {
@@ -255,7 +260,13 @@ func (h *EscalationHandler) ListActions(w http.ResponseWriter, r *http.Request) 
 		}
 		since = pgtype.Timestamptz{Time: t, Valid: true}
 	}
-	rows, err := h.Queries.ListActionLogs(r.Context(), db.ListActionLogsParams{PolicyID: policy, EntryID: entry, IncidentID: incident, Since: since, MaxRows: 200})
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
+	// De políticas que ve y de incidentes de su departamento (000081).
+	rows, err := h.Queries.ListActionLogs(r.Context(), db.ListActionLogsParams{PolicyID: policy, EntryID: entry, IncidentID: incident, Since: since, MaxRows: 200,
+		PolicyAreas: acc.ownAreas(), VisibleAreas: acc.deptAreas()})
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer los intentos")
 		return

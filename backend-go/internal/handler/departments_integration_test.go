@@ -214,15 +214,15 @@ func TestDepartments_DePuntaAPunta(t *testing.T) {
 		t.Fatalf("la jefa de CDC ya no dirige QA: %+v", l)
 	}
 
-	// CSM: se marca en el panel de la persona (ve todo mientras no tenga
-	// departamento) y se asigna en el departamento, a todas sus áreas o a algunas.
+	// CSM: se marca en el panel de la persona (sin alcance no ve nada, spec/16
+	// §3.7.3) y se asigna en el departamento, a todas sus áreas o a algunas.
 	csm := person("csm")
 	placeIn(csm)
 	if w := call(asAdmin, place.Put, "PUT", "/", placementDTO{Areas: []placementArea{}, Extras: []string{CapCSM}}, map[string]string{"id": csm.String()}); w.Code != http.StatusOK {
 		t.Fatalf("marcar CSM: %d %s", w.Code, w.Body)
 	}
-	if u, err := agendaUserFor(ctx, q, csm, false); err != nil || !u.gestion || u.limited() {
-		t.Fatalf("la CSM tiene Gestión y, sin departamento, ve todo: %+v %v", u, err)
+	if u, err := agendaUserFor(ctx, q, csm, false); err != nil || !u.gestion || !u.limited() || len(u.scope) != 0 || u.viewAll {
+		t.Fatalf("la CSM tiene Gestión y, sin alcance, no ve nada: %+v %v", u, err)
 	}
 	w = call(asAdmin, deps.CSMPeople, "GET", "/", nil, nil)
 	if !bytes.Contains(w.Body.Bytes(), []byte(csm.String())) {

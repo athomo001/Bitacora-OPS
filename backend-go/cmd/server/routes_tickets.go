@@ -12,29 +12,29 @@ func (a *app) ticketsRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/entries/import/template", a.admin(a.bulkImport.EntriesTemplate))
 	mux.Handle("POST /api/entries/import", a.admin(middleware.LongRunning(a.bulkImport.Entries)))
 
-	// Bitácora (Fase 9, HU-7 y siguientes) — núcleo siempre activo, sin gate
-	// SOC/NOC (`scope` es un dato, no un permiso).
-	mux.Handle("GET /api/entries", a.authed(a.entriesHandler.List))
-	mux.Handle("POST /api/entries", a.authed(a.entriesHandler.Create))
-	mux.Handle("GET /api/entries/export", a.authed(middleware.LongRunning(a.entriesHandler.Export)))
-	mux.Handle("GET /api/entries/authors", a.authed(a.entriesHandler.Authors))
+	// Bitácora (Fase 9, HU-7 y siguientes) — núcleo siempre activo; solo para el
+	// Operativo de SOC/NOC, y cada uno ve su ámbito y General (spec/16 §3.7).
+	mux.Handle("GET /api/entries", a.logbook(a.entriesHandler.List))
+	mux.Handle("POST /api/entries", a.logbook(a.entriesHandler.Create))
+	mux.Handle("GET /api/entries/export", a.logbook(middleware.LongRunning(a.entriesHandler.Export)))
+	mux.Handle("GET /api/entries/authors", a.logbook(a.entriesHandler.Authors))
 
 	// Etiquetas (paridad con el legacy): sugerencias para todos; uso, renombrar y borrar, el admin.
-	mux.Handle("GET /api/entries/tags", a.authed(a.entriesHandler.SuggestTags))
+	mux.Handle("GET /api/entries/tags", a.logbook(a.entriesHandler.SuggestTags))
 	mux.Handle("GET /api/admin/entry-tags", a.admin(a.entriesHandler.TagStats))
 	mux.Handle("POST /api/admin/entry-tags/rename", a.admin(a.entriesHandler.RenameTag))
 	mux.Handle("POST /api/admin/entry-tags/delete", a.admin(a.entriesHandler.DeleteTag))
-	mux.Handle("POST /api/entries/upload-image", a.authed(middleware.LongRunning(a.entriesHandler.UploadImage)))
+	mux.Handle("POST /api/entries/upload-image", a.logbook(middleware.LongRunning(a.entriesHandler.UploadImage)))
 	mux.Handle("PATCH /api/entries/bulk", a.admin(a.entriesHandler.BulkPatch))
-	mux.Handle("GET /api/entries/{id}", a.authed(a.entriesHandler.Get))
-	mux.Handle("PATCH /api/entries/{id}", a.authed(a.entriesHandler.Patch))
-	mux.Handle("DELETE /api/entries/{id}", a.authed(a.entriesHandler.Delete))
-	mux.Handle("POST /api/entries/{id}/comments", a.authed(a.entriesHandler.AddComment))
-	mux.Handle("PUT /api/entries/{id}/follow-up", a.authed(a.entriesHandler.SetFollowUp))
-	mux.Handle("GET /api/entries/{id}/glpi-create", a.operator(a.entriesHandler.GlpiCreatePreview))
-	mux.Handle("POST /api/entries/{id}/glpi-create", a.operator(a.entriesHandler.CreateInGlpi))
-	mux.Handle("PUT /api/entries/{id}/glpi-ticket", a.authed(a.entriesHandler.SetGlpiTicket))
-	mux.Handle("GET /api/attachments/{id}", a.authed(a.entriesHandler.ServeAttachment))
+	mux.Handle("GET /api/entries/{id}", a.logbook(a.entriesHandler.Get))
+	mux.Handle("PATCH /api/entries/{id}", a.logbook(a.entriesHandler.Patch))
+	mux.Handle("DELETE /api/entries/{id}", a.logbook(a.entriesHandler.Delete))
+	mux.Handle("POST /api/entries/{id}/comments", a.logbook(a.entriesHandler.AddComment))
+	mux.Handle("PUT /api/entries/{id}/follow-up", a.logbook(a.entriesHandler.SetFollowUp))
+	mux.Handle("GET /api/entries/{id}/glpi-create", a.operatorLogbook(a.entriesHandler.GlpiCreatePreview))
+	mux.Handle("POST /api/entries/{id}/glpi-create", a.operatorLogbook(a.entriesHandler.CreateInGlpi))
+	mux.Handle("PUT /api/entries/{id}/glpi-ticket", a.logbook(a.entriesHandler.SetGlpiTicket))
+	mux.Handle("GET /api/attachments/{id}", a.logbook(a.entriesHandler.ServeAttachment))
 
 	// Ticketera nativa ITIL (Fase 10). El feature gate se evalúa por request:
 	// apagar native_tickets revoca inmediatamente todas las rutas privadas.
@@ -61,10 +61,10 @@ func (a *app) ticketsRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/tickets/{id}/tasks", a.ticketAuthed(a.ticketsHandler.ListTasks))
 	mux.Handle("POST /api/tickets/{id}/tasks", a.ticketAuthed(a.ticketsHandler.AddTask))
 	mux.Handle("PATCH /api/tickets/{id}/tasks/{taskId}", a.ticketAuthed(a.ticketsHandler.PatchTask))
-	mux.Handle("POST /api/entries/{id}/ticket-link", a.ticketAuthed(a.ticketsHandler.LinkEntry))
-	mux.Handle("DELETE /api/entries/{id}/ticket-link", a.ticketAuthed(a.ticketsHandler.UnlinkEntry))
-	mux.Handle("POST /api/entries/{id}/convert-to-ticket", a.ticketAuthed(a.ticketsHandler.ConvertEntry))
-	mux.Handle("POST /api/entries/{id}/resolve", a.ticketAuthed(a.ticketsHandler.ResolveEntry))
+	mux.Handle("POST /api/entries/{id}/ticket-link", a.ticketLogbook(a.ticketsHandler.LinkEntry))
+	mux.Handle("DELETE /api/entries/{id}/ticket-link", a.ticketLogbook(a.ticketsHandler.UnlinkEntry))
+	mux.Handle("POST /api/entries/{id}/convert-to-ticket", a.ticketLogbook(a.ticketsHandler.ConvertEntry))
+	mux.Handle("POST /api/entries/{id}/resolve", a.ticketLogbook(a.ticketsHandler.ResolveEntry))
 	mux.Handle("POST /api/tickets/{id}/public-pin", a.ticketAuthed(a.ticketsHandler.RegeneratePublicPin))
 	mux.Handle("GET /api/tickets/{id}/mails", a.ticketAuthed(a.ticketsHandler.Mails))
 	mux.Handle("PUT /api/tickets/{id}/notify", a.ticketAuthed(a.ticketsHandler.SetNotify))
@@ -87,7 +87,8 @@ func (a *app) ticketsRoutes(mux *http.ServeMux) {
 
 	// Notas Operativas (Fase 9): pizarrón admin + libreta personal.
 	mux.Handle("GET /api/notes/admin", a.authed(a.notesHandler.GetAdmin))
-	mux.Handle("PUT /api/notes/admin", a.admin(a.notesHandler.PutAdmin))
+	// El pizarrón de cada departamento: el admin o el admin del departamento.
+	mux.Handle("PUT /api/notes/admin", a.operator(a.notesHandler.PutAdmin))
 	mux.Handle("GET /api/notes/personal", a.authed(a.notesHandler.GetPersonal))
 	mux.Handle("PUT /api/notes/personal", a.selfService(a.notesHandler.PutPersonal))
 

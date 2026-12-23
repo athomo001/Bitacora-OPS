@@ -8,6 +8,7 @@ import { DirectoryContact, DirectoryService } from '../../core/directory/directo
 import { Organization, OrganizationsService, TeamSummary } from '../../core/organizations/organizations.service';
 import { RACI_ROLES, RaciActivity, RaciForm, RaciRole, RaciService } from '../../core/raci/raci.service';
 import { RaciTableComponent } from '../../shared/raci/raci-table';
+import { Area, AreasService } from '../../core/areas/areas.service';
 
 import '../../core/i18n/packs/raci';
 
@@ -23,6 +24,7 @@ interface Draft {
   activity: string;
   notes: string;
   letters: Record<RaciRole, Pick[]>;
+  area: string;
 }
 
 const emptyLetters = (): Record<RaciRole, Pick[]> => ({ responsible: [], accountable: [], consulted: [], informed: [] });
@@ -46,7 +48,10 @@ export class AdminRaciComponent implements OnInit {
   private readonly api = inject(RaciService);
   private readonly orgs = inject(OrganizationsService);
   private readonly directory = inject(DirectoryService);
+  private readonly areasApi = inject(AreasService);
   protected readonly roles = RACI_ROLES;
+  /** Área dueña de cada actividad: se ve dentro de su departamento. */
+  protected readonly areaList = signal<Area[]>([]);
 
   private readonly all = signal<RaciActivity[]>([]);
   protected readonly clients = signal<Organization[]>([]);
@@ -108,10 +113,12 @@ export class AdminRaciComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     try {
-      const [all, clients, teams] = await Promise.all([this.api.list(), this.orgs.list({ clients: true, active: true }), this.orgs.listTeams()]);
+      const [all, clients, teams, areas] = await Promise.all([this.api.list(), this.orgs.list({ clients: true, active: true }), this.orgs.listTeams(),
+        this.areasApi.areas().catch(() => [] as Area[])]);
       this.all.set(all);
       this.clients.set(clients);
       this.teams.set(teams);
+      this.areaList.set(areas.filter((a) => a.active));
     } catch (error) {
       this.error.set(problemDetail(error, this.i18n.t('raci.error')));
     }
@@ -131,7 +138,7 @@ export class AdminRaciComponent implements OnInit {
 
   protected startNew(): void {
     const clientId = this.filterClient() || this.clients()[0]?.id || '';
-    this.draft.set({ id: null, clientId, topic: '', activity: '', notes: '', letters: emptyLetters() });
+    this.draft.set({ id: null, clientId, topic: '', activity: '', notes: '', letters: emptyLetters(), area: 'soc' });
     this.closePicker();
     this.flash.set(null);
   }
@@ -139,7 +146,7 @@ export class AdminRaciComponent implements OnInit {
   protected startEdit(a: RaciActivity): void {
     const letters = emptyLetters();
     for (const role of RACI_ROLES) letters[role] = a.letters[role].map((t) => ({ id: t.id, name: t.name }));
-    this.draft.set({ id: a.id, clientId: a.clientId, topic: a.topic, activity: a.activity, notes: a.notes, letters });
+    this.draft.set({ id: a.id, clientId: a.clientId, topic: a.topic, activity: a.activity, notes: a.notes, letters, area: a.area ?? 'soc' });
     this.closePicker();
     this.flash.set(null);
   }
@@ -214,7 +221,7 @@ export class AdminRaciComponent implements OnInit {
   protected async save(): Promise<void> {
     const d = this.draft();
     if (!d || this.problems().length || !d.activity.trim()) return;
-    const form: RaciForm = { clientId: d.clientId, topic: d.topic, activity: d.activity, notes: d.notes,
+    const form: RaciForm = { clientId: d.clientId, topic: d.topic, activity: d.activity, notes: d.notes, area: d.area,
       responsible: d.letters.responsible.map((p) => p.id), accountable: d.letters.accountable.map((p) => p.id),
       consulted: d.letters.consulted.map((p) => p.id), informed: d.letters.informed.map((p) => p.id) };
     this.saving.set(true);

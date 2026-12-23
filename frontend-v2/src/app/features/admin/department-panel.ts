@@ -11,8 +11,8 @@ import { MessageKey } from '../../core/i18n/messages';
 
 import '../../core/i18n/packs/departments';
 
-type DeptTab = 'areas' | 'leads' | 'shared' | 'csm';
-interface UserOption { id: string; username: string; fullName?: string; active: boolean; }
+type DeptTab = 'areas' | 'leads' | 'admins' | 'shared' | 'csm';
+interface UserOption { id: string; username: string; fullName?: string; active: boolean; role?: string; }
 
 /**
  * Administración → Departamentos y áreas → un departamento (spec/16 §3.5.1,
@@ -89,6 +89,24 @@ interface UserOption { id: string; username: string; fullName?: string; active: 
             @for (u of leadCandidates(); track u.id) { <option [value]="u.id">{{ u.fullName || u.username }}</option> }
           </select>
           <button type="button" class="adm-btn" [disabled]="busy() || !newLead()" (click)="addLead()"><mat-icon>add</mat-icon>{{ i18n.t('dep.addLead') }}</button>
+        </div>
+      } @else if (tab() === 'admins') {
+        <p class="dp__pad dp__sec">{{ i18n.t('dep.adminsHint') }}</p>
+        @for (a of d.admins ?? []; track a.id) {
+          <div class="dp__row">
+            <mat-icon class="dp__lead">admin_panel_settings</mat-icon>
+            <strong class="dp__grow">{{ a.name }}</strong>
+            <button type="button" class="adm-icon-btn" [disabled]="busy()" [attr.aria-label]="i18n.tf('dep.removeAdmin', a.name)" (click)="setAdmins(withoutId(d.admins ?? [], a.id))"><mat-icon>close</mat-icon></button>
+          </div>
+        } @empty {
+          <p class="adm-empty">{{ i18n.t('dep.noAdmins') }}</p>
+        }
+        <div class="dp__add">
+          <select class="adm-input dp__select" name="newAdmin" [attr.aria-label]="i18n.t('dep.addAdmin')" [ngModel]="newAdmin()" (ngModelChange)="newAdmin.set($event)">
+            <option value="">{{ i18n.t('dep.pickAdmin') }}</option>
+            @for (u of adminCandidates(); track u.id) { <option [value]="u.id">{{ u.fullName || u.username }}</option> }
+          </select>
+          <button type="button" class="adm-btn" [disabled]="busy() || !newAdmin()" (click)="addAdmin()"><mat-icon>add</mat-icon>{{ i18n.t('dep.addAdmin') }}</button>
         </div>
       } @else if (tab() === 'csm') {
         <p class="dp__pad dp__sec">{{ i18n.t('dep.csmHint2') }}</p>
@@ -184,6 +202,7 @@ export class DepartmentPanelComponent {
   protected readonly tabs: { id: DeptTab; icon: string; label: MessageKey }[] = [
     { id: 'areas', icon: 'lan', label: 'dep.tab.areas' },
     { id: 'leads', icon: 'workspace_premium', label: 'dep.tab.leads' },
+    { id: 'admins', icon: 'admin_panel_settings', label: 'dep.tab.admins' },
     { id: 'shared', icon: 'link', label: 'dep.tab.shared' },
     { id: 'csm', icon: 'support_agent', label: 'dep.tab.csm' },
   ];
@@ -194,6 +213,7 @@ export class DepartmentPanelComponent {
   protected readonly renameTo = signal('');
   protected readonly confirmDelete = signal(false);
   protected readonly newLead = signal('');
+  protected readonly newAdmin = signal('');
   protected readonly users = signal<UserOption[]>([]);
   protected readonly csmPeople = signal<{ id: string; name: string }[]>([]);
   protected readonly newCsm = signal('');
@@ -205,6 +225,8 @@ export class DepartmentPanelComponent {
   protected readonly deptAreas = computed(() => this.areas().filter((a) => this.department().areas.includes(a.code)));
   protected readonly looseAreas = computed(() => this.areas().filter((a) => !a.departmentId && a.active));
   protected readonly leadCandidates = computed(() => this.users().filter((u) => u.active && !this.department().leads.some((l) => l.id === u.id)));
+  /** Admin de departamento: rol usuario (el admin ya administra todo; el auditor solo lee). */
+  protected readonly adminCandidates = computed(() => this.users().filter((u) => u.active && u.role === 'user' && !(this.department().admins ?? []).some((a) => a.id === u.id)));
   protected readonly summary = computed(() => {
     const ids = new Set(this.department().areas.flatMap((c) => (this.people()[c] ?? []).map((p) => p.id)));
     return this.i18n.t('dep.summary').replace('{a}', String(this.department().areas.length)).replace('{b}', String(ids.size));
@@ -306,6 +328,16 @@ export class DepartmentPanelComponent {
     const id = this.newLead();
     this.newLead.set('');
     return this.setLeads([...this.department().leads.map((l) => l.id), id]);
+  }
+
+  protected setAdmins(ids: string[]): Promise<void> {
+    return this.save(() => this.api.setDepartmentAdmins(this.department().id, ids));
+  }
+
+  protected addAdmin(): Promise<void> {
+    const id = this.newAdmin();
+    this.newAdmin.set('');
+    return this.setAdmins([...(this.department().admins ?? []).map((a) => a.id), id]);
   }
 
   private csmList(): { id: string; areas: string[] }[] {

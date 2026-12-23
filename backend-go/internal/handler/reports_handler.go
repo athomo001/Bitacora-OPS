@@ -400,6 +400,11 @@ func (h *ReportsHandler) Send(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// Antes de enviar: el historial queda en el área de quien envía (000082).
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
 	to, bad := cleanRecipientList(req.To)
 	if bad == "" && len(to) == 0 {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "se requiere al menos un destinatario válido en Para")
@@ -507,7 +512,7 @@ func (h *ReportsHandler) Send(w http.ResponseWriter, r *http.Request) {
 	saved, histErr := h.Queries.InsertReportHistory(ctx, db.InsertReportHistoryParams{
 		Kind: kind, Title: rep.title, Subject: subject, OrganizationID: orgID, ServiceID: svcID, Recipients: to, CcRecipients: nonNilStrings(cc),
 		Html: rep.viewHTML, Payload: rep.payload, Status: status, Error: pgtype.Text{String: errText, Valid: errText != ""},
-		SentBy: pgtype.UUID{Bytes: user.ID, Valid: true}, SentByUsername: user.Username,
+		SentBy: pgtype.UUID{Bytes: user.ID, Valid: true}, SentByUsername: user.Username, AreaID: acc.defaultArea(uuid.MustParse(areaSOCID)),
 	})
 	level, result := audit.LevelInfo, audit.Success()
 	if status != "sent" {
@@ -635,12 +640,18 @@ func (h *ReportsHandler) History(w http.ResponseWriter, r *http.Request) {
 	page, _ := strconv.Atoi(q.Get("page"))
 	page = max(page, 1)
 	const size = 50
-	rows, err := h.Queries.ListReportHistory(r.Context(), db.ListReportHistoryParams{Kind: kind, MaxRows: size, SkipRows: int32((page - 1) * size)})
+	// Cada departamento ve los reportes que enviaron sus áreas (000082).
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
+	visible := acc.deptAreas()
+	rows, err := h.Queries.ListReportHistory(r.Context(), db.ListReportHistoryParams{Kind: kind, MaxRows: size, SkipRows: int32((page - 1) * size), VisibleAreas: visible})
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer el historial")
 		return
 	}
-	total, _ := h.Queries.CountReportHistory(r.Context(), kind)
+	total, _ := h.Queries.CountReportHistory(r.Context(), db.CountReportHistoryParams{Kind: kind, VisibleAreas: visible})
 	out := make([]reportHistoryDTO, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, reportHistoryDTO{ID: row.ID, Kind: row.Kind, Title: row.Title, Subject: row.Subject, OrganizationID: uuidPtr(row.OrganizationID),
@@ -657,8 +668,12 @@ func (h *ReportsHandler) HistoryItem(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "no encontrado")
 		return
 	}
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
 	row, err := h.Queries.GetReportHistory(r.Context(), id)
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !acc.seesArea(row.AreaID)) {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "no encontrado")
 		return
 	}

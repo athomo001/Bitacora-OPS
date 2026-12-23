@@ -49,7 +49,8 @@ func TestEntryTicketLinks(t *testing.T) {
 	}
 	user := id(`INSERT INTO users (username, email, password_hash) VALUES ($1, $1||'@t.local', 'x') RETURNING id`, n)
 	org := id(`INSERT INTO organizations (name, code) VALUES ('Cliente '||$1, $1) RETURNING id`, n)
-	ticket := id(`INSERT INTO tickets (ticket_number, client_id, title, description) VALUES ($1, $2, 'Sin internet', 'x') RETURNING id`, "TKT-"+n, org)
+	// Lo creó el mismo usuario: sin áreas, solo ve sus propios tickets.
+	ticket := id(`INSERT INTO tickets (ticket_number, client_id, title, description, created_by) VALUES ($1, $2, 'Sin internet', 'x', $3) RETURNING id`, "TKT-"+n, org, user)
 	entry := id(`INSERT INTO entries (user_id, entry_type, scope, content, ticket_id) VALUES ($1, 'incidente', 'general', 'cayó el enlace', $2) RETURNING id`, user, ticket)
 	if _, err := tx.Exec(ctx, `UPDATE glpi_config SET api_url = 'https://glpi.empresa.cl/apirest.php'`); err != nil {
 		t.Fatal(err)

@@ -68,6 +68,15 @@ func (q *Queries) RecordSMTPTest(ctx context.Context, arg RecordSMTPTestParams) 
 	return err
 }
 
+const setSMTPEnabled = `-- name: SetSMTPEnabled :exec
+UPDATE smtp_config SET enabled = $1 WHERE id = true
+`
+
+func (q *Queries) SetSMTPEnabled(ctx context.Context, enabled bool) error {
+	_, err := q.db.Exec(ctx, setSMTPEnabled, enabled)
+	return err
+}
+
 const upsertSMTPConfig = `-- name: UpsertSMTPConfig :exec
 INSERT INTO smtp_config (id, host, port, username, password_encrypted, from_address, from_name, require_tls)
 VALUES (true, $1, $2, $3, $4, $5, $6, $7)
@@ -103,14 +112,5 @@ func (q *Queries) UpsertSMTPConfig(ctx context.Context, arg UpsertSMTPConfigPara
 		arg.FromName,
 		arg.RequireTls,
 	)
-	return err
-}
-
-const setSMTPEnabled = `-- name: SetSMTPEnabled :exec
-UPDATE smtp_config SET enabled = $1 WHERE id = true
-`
-
-func (q *Queries) SetSMTPEnabled(ctx context.Context, enabled bool) error {
-	_, err := q.db.Exec(ctx, setSMTPEnabled, enabled)
 	return err
 }

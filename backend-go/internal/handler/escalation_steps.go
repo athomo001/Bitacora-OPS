@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -51,6 +52,10 @@ func (h *EscalationHandler) policiesWithSteps(ctx context.Context, policies []db
 	ids := make([]uuid.UUID, 0, len(policies))
 	for _, p := range policies {
 		ids = append(ids, p.ID)
+	}
+	areas, err := h.policyAreaCodes(ctx, acc, policies)
+	if err != nil {
+		return nil, err
 	}
 	steps := map[uuid.UUID][]policyStepDTO{}
 	if len(ids) > 0 {
@@ -106,7 +111,7 @@ func (h *EscalationHandler) policiesWithSteps(ctx context.Context, policies []db
 	dtos := make([]policyDTO, 0, len(policies))
 	for _, p := range policies {
 		d := policyDTO{ID: p.ID, ServiceID: uuidPtr(p.ServiceID), AssetID: uuidPtr(p.AssetID), TerritorialUnitID: uuidPtr(p.TerritorialUnitID), Active: p.Active, Steps: steps[p.ID], Reminder: textPtr(p.Reminder),
-			Area: acc.codeOf[p.AreaID], Editable: acc.canManage(acc.codeOf[p.AreaID])}
+			Area: acc.codeOf[p.AreaID], Areas: areas[p.ID], Editable: acc.canManage(acc.codeOf[p.AreaID])}
 		if d.Steps == nil {
 			d.Steps = []policyStepDTO{}
 		}
@@ -231,8 +236,8 @@ func (h *EscalationHandler) policyFromPath(w http.ResponseWriter, r *http.Reques
 	return id, true
 }
 
-// managePolicy: la política existe y el usuario edita el escalamiento de su
-// área (jefatura, N2 o más, admin). Escribe el 404 o el 403.
+// managePolicy: la política existe y el usuario edita el escalamiento de
+// alguna de sus áreas (jefatura, N2 o más, admin). Escribe el 404 o el 403.
 func (h *EscalationHandler) managePolicy(w http.ResponseWriter, r *http.Request, id uuid.UUID) bool {
 	p, err := h.Queries.GetPolicy(r.Context(), id)
 	if err != nil {
@@ -243,7 +248,53 @@ func (h *EscalationHandler) managePolicy(w http.ResponseWriter, r *http.Request,
 	if !ok {
 		return false
 	}
-	return requireEscalationEdit(w, r, acc, acc.codeOf[p.AreaID])
+	codes, err := h.policyAreaCodes(r.Context(), acc, []db.EscalationPolicy{p})
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer las áreas de la política")
+		return false
+	}
+	if !acc.editsAny(codes[p.ID]) {
+		problemdetails.Write(w, r, http.StatusForbidden, "area-not-managed", "solo N2, N3, la jefatura de esa área o un administrador puede cambiar su escalamiento")
+		return false
+	}
+	return true
+}
+
+// policyAreaCodes: las áreas que ven cada política (000081): la dueña primero
+// y después las marcadas.
+func (h *EscalationHandler) policyAreaCodes(ctx context.Context, acc areaAccess, policies []db.EscalationPolicy) (map[uuid.UUID][]string, error) {
+	out := map[uuid.UUID][]string{}
+	ids := make([]uuid.UUID, 0, len(policies))
+	for _, p := range policies {
+		ids = append(ids, p.ID)
+		out[p.ID] = []string{acc.codeOf[p.AreaID]}
+	}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := h.Queries.ListPolicyAreas(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if c := acc.codeOf[r.AreaID]; !slices.Contains(out[r.PolicyID], c) {
+			out[r.PolicyID] = append(out[r.PolicyID], c)
+		}
+	}
+	for id, codes := range out {
+		slices.Sort(codes[1:])
+		out[id] = codes
+	}
+	return out, nil
+}
+
+// seesAny / editsAny: ve o edita una política si ve o edita alguna de sus áreas.
+func (a areaAccess) seesAny(codes []string) bool {
+	return slices.ContainsFunc(codes, a.canView)
+}
+
+func (a areaAccess) editsAny(codes []string) bool {
+	return slices.ContainsFunc(codes, a.canEditEscalation)
 }
 
 // writePolicy responde la política completa (con sus llamados ya renumerados).

@@ -216,6 +216,12 @@ func TestTablaRolPorRuta(t *testing.T) {
 			}
 		}
 	}
+	// La Bitácora es del Operativo de SOC/NOC: alguien sin esas áreas (p. ej. TI) no entra.
+	for _, path := range []string{"/api/entries", "/api/entries/" + uuid.NewString(), "/api/attachments/" + uuid.NewString()} {
+		if code, _, problem := s.do(t, "GET", path, tokens["user"], ""); code != http.StatusForbidden || problem != "module-not-in-scope" {
+			t.Errorf("%s sin área SOC/NOC: %d %s", path, code, problem)
+		}
+	}
 	if denied < 300 {
 		t.Fatalf("se probaron solo %d escrituras", denied)
 	}

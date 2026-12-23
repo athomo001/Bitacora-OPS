@@ -378,8 +378,8 @@ func (h *InventoryHandler) Import(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if existing == uuid.Nil {
-			if !acc.canEdit(append([]uuid.UUID{ri.areaID}, ri.respArea...)) {
-				fail("solo cargas equipos de tus áreas")
+			if !acc.canEdit(ri.areaID) {
+				fail("solo cargas equipos de las áreas de tu departamento")
 				continue
 			}
 			row.Action, row.Detail = "create", fmt.Sprintf("%d IP · %d responsables", len(ri.in.IPs), len(ri.in.Responsibles))
@@ -399,8 +399,12 @@ func (h *InventoryHandler) Import(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		areas, _ := h.Queries.ListAssetResponsibleAreas(ctx, existing)
-		if !acc.canEdit(areas) {
-			fail("ese equipo es de otra área")
+		if !acc.canEdit(a.AreaID) {
+			fail("ese equipo es de otro departamento")
+			continue
+		}
+		if !acc.canEdit(ri.areaID) {
+			fail("el equipo tiene que quedar en un área de tu departamento")
 			continue
 		}
 		before, err := h.detail(ctx, a, areas, acc)

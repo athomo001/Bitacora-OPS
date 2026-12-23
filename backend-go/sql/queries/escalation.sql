@@ -4,6 +4,9 @@
 SELECT s.*, o.name AS organization_name, o.active AS organization_active FROM services s JOIN organizations o ON o.id = s.organization_id
 WHERE (sqlc.narg('organization_id')::uuid IS NULL OR s.organization_id = sqlc.narg('organization_id'))
   AND (sqlc.narg('active')::boolean IS NULL OR s.active = sqlc.narg('active'))
+  -- Solo los clientes de los departamentos de quien mira (spec/16 §3.7.1); NULL = todos.
+  AND (sqlc.narg('department_ids')::uuid[] IS NULL OR o.all_departments
+    OR EXISTS (SELECT 1 FROM organization_departments od WHERE od.organization_id = o.id AND od.department_id = ANY(sqlc.narg('department_ids')::uuid[])))
 ORDER BY o.name, s.name;
 
 -- name: GetService :one
@@ -18,6 +21,18 @@ UPDATE services SET
   code = COALESCE(sqlc.narg('code'), code),
   active = COALESCE(sqlc.narg('active'), active)
 WHERE id = $1 RETURNING *;
+
+-- name: DeleteUnusedService :execrows
+-- Borra un servicio creado por error: solo si nada lo usa. Con historia se
+-- desactiva, para no perder a qué servicio pertenecía cada registro.
+DELETE FROM services s WHERE s.id = $1
+  AND NOT EXISTS (SELECT 1 FROM entries x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM tickets x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM escalation_policies x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM escalation_incidents x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM maintenance_windows x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM maintenance_window_series x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM report_history x WHERE x.service_id = s.id);
 
 -- ===== Políticas y pasos =====
 
@@ -37,6 +52,19 @@ INSERT INTO escalation_policies (service_id, asset_id, territorial_unit_id, area
 -- name: SetPolicyArea :one
 -- El área dueña de la política (9e): esa área la ve y su jefatura la edita.
 UPDATE escalation_policies SET area_id = sqlc.arg('area_id') WHERE id = sqlc.arg('id') RETURNING *;
+
+-- name: ListPolicyAreas :many
+-- Las áreas marcadas de cada política (000081): la ven además de su área dueña.
+SELECT policy_id, area_id FROM escalation_policy_areas WHERE policy_id = ANY(sqlc.arg('policy_ids')::uuid[]);
+
+-- name: SetPolicyAreas :exec
+WITH del AS (
+  DELETE FROM escalation_policy_areas
+  WHERE policy_id = sqlc.arg('policy_id')::uuid AND NOT area_id = ANY(sqlc.arg('area_ids')::uuid[])
+)
+INSERT INTO escalation_policy_areas (policy_id, area_id)
+SELECT sqlc.arg('policy_id')::uuid, unnest(sqlc.arg('area_ids')::uuid[])
+ON CONFLICT DO NOTHING;
 
 -- name: DeletePolicy :execrows
 DELETE FROM escalation_policies WHERE id = $1;
@@ -123,6 +151,13 @@ WHERE (sqlc.narg('policy_id')::uuid IS NULL OR l.policy_id = sqlc.narg('policy_i
   AND (sqlc.narg('entry_id')::uuid IS NULL OR l.entry_id = sqlc.narg('entry_id'))
   AND (sqlc.narg('incident_id')::uuid IS NULL OR l.incident_id = sqlc.narg('incident_id'))
   AND (sqlc.narg('since')::timestamptz IS NULL OR l.created_at >= sqlc.narg('since'))
+  -- 000081: de una política que vale para las áreas de quien mira y de un
+  -- incidente de su departamento; NULL = sin restricción.
+  AND (sqlc.narg('policy_areas')::uuid[] IS NULL OR l.policy_id IS NULL
+    OR EXISTS (SELECT 1 FROM escalation_policies p WHERE p.id = l.policy_id AND p.area_id = ANY(sqlc.narg('policy_areas')::uuid[]))
+    OR EXISTS (SELECT 1 FROM escalation_policy_areas pa WHERE pa.policy_id = l.policy_id AND pa.area_id = ANY(sqlc.narg('policy_areas')::uuid[])))
+  AND (sqlc.narg('visible_areas')::uuid[] IS NULL OR l.incident_id IS NULL
+    OR EXISTS (SELECT 1 FROM escalation_incidents i WHERE i.id = l.incident_id AND i.area_id = ANY(sqlc.narg('visible_areas')::uuid[])))
 ORDER BY l.created_at DESC
 LIMIT sqlc.arg('max_rows');
 
@@ -175,9 +210,11 @@ WHERE mw.active AND mw.ends_at > now()
 
 -- name: ListRaciActivities :many
 -- Actividades de un cliente (o de todos), con el nombre del cliente.
-SELECT a.id, a.client_id, a.topic, a.activity, a.notes, o.name AS client_name
+SELECT a.id, a.client_id, a.topic, a.activity, a.notes, o.name AS client_name, a.area_id
 FROM raci_activities a JOIN organizations o ON o.id = a.client_id
 WHERE a.active AND (sqlc.narg('client_id')::uuid IS NULL OR a.client_id = sqlc.narg('client_id'))
+  -- 000081: las de los departamentos de quien mira; NULL = todas.
+  AND (sqlc.narg('visible_areas')::uuid[] IS NULL OR a.area_id = ANY(sqlc.narg('visible_areas')::uuid[]))
 ORDER BY o.name, a.topic, a.activity;
 
 -- name: ListRaciLetters :many
@@ -188,10 +225,10 @@ WHERE ra.activity_id = ANY(sqlc.arg('activity_ids')::uuid[])
 ORDER BY ra.activity_id, ra.role, t.name;
 
 -- name: CreateRaciActivity :one
-INSERT INTO raci_activities (client_id, topic, activity, notes) VALUES ($1, $2, $3, $4) RETURNING id;
+INSERT INTO raci_activities (client_id, topic, activity, notes, area_id) VALUES ($1, $2, $3, $4, sqlc.arg('area_id')) RETURNING id;
 
 -- name: UpdateRaciActivity :execrows
-UPDATE raci_activities SET client_id = $2, topic = $3, activity = $4, notes = $5, updated_at = now()
+UPDATE raci_activities SET client_id = $2, topic = $3, activity = $4, notes = $5, area_id = COALESCE(sqlc.narg('area_id'), area_id), updated_at = now()
 WHERE id = $1 AND active;
 
 -- name: DeleteRaciActivity :execrows
@@ -239,18 +276,21 @@ SELECT p.*, o.name AS organization_name,
   (SELECT count(*) FROM escalation_pool_members pm WHERE pm.pool_id = p.id)::bigint AS members,
   (SELECT count(*) FROM team_members tm WHERE tm.pool_id = p.id AND tm.active)::bigint AS used_in
 FROM escalation_pools p LEFT JOIN organizations o ON o.id = p.organization_id
+-- 000081: los de los departamentos de quien mira; NULL = todos.
+WHERE sqlc.narg('visible_areas')::uuid[] IS NULL OR p.area_id = ANY(sqlc.narg('visible_areas')::uuid[])
 ORDER BY o.name NULLS FIRST, p.name;
 
 -- name: GetEscalationPool :one
 SELECT * FROM escalation_pools WHERE id = $1;
 
 -- name: CreateEscalationPool :one
-INSERT INTO escalation_pools (organization_id, name) VALUES (sqlc.narg('organization_id'), sqlc.arg('name')) RETURNING *;
+INSERT INTO escalation_pools (organization_id, name, area_id) VALUES (sqlc.narg('organization_id'), sqlc.arg('name'), sqlc.arg('area_id')) RETURNING *;
 
 -- name: UpdateEscalationPool :one
 UPDATE escalation_pools SET
   name = COALESCE(sqlc.narg('name'), name),
   active = COALESCE(sqlc.narg('active'), active),
+  area_id = COALESCE(sqlc.narg('area_id'), area_id),
   organization_id = CASE WHEN sqlc.arg('set_organization')::boolean THEN sqlc.narg('organization_id')::uuid ELSE organization_id END
 WHERE id = sqlc.arg('id') RETURNING *;
 
@@ -277,8 +317,8 @@ VALUES (sqlc.arg('pool_id'), sqlc.narg('contact_id'), sqlc.narg('user_id'), sqlc
 UPDATE escalation_policies SET reminder = sqlc.narg('reminder') WHERE id = sqlc.arg('id') RETURNING *;
 
 -- name: CreateEscalationIncident :one
-INSERT INTO escalation_incidents (service_id, asset_id, territorial_unit_id, title, glpi_ticket, ticket_id, opened_by)
-VALUES (sqlc.narg('service_id'), sqlc.narg('asset_id'), sqlc.narg('territorial_unit_id'), sqlc.arg('title'), sqlc.narg('glpi_ticket'), sqlc.narg('ticket_id'), sqlc.arg('opened_by'))
+INSERT INTO escalation_incidents (service_id, asset_id, territorial_unit_id, title, glpi_ticket, ticket_id, opened_by, area_id)
+VALUES (sqlc.narg('service_id'), sqlc.narg('asset_id'), sqlc.narg('territorial_unit_id'), sqlc.arg('title'), sqlc.narg('glpi_ticket'), sqlc.narg('ticket_id'), sqlc.arg('opened_by'), sqlc.arg('area_id'))
 RETURNING *;
 
 -- name: ListEscalationIncidents :many
@@ -292,6 +332,8 @@ WHERE (sqlc.narg('service_id')::uuid IS NULL OR i.service_id = sqlc.narg('servic
   AND (sqlc.narg('asset_id')::uuid IS NULL OR i.asset_id = sqlc.narg('asset_id'))
   AND (sqlc.narg('territorial_unit_id')::uuid IS NULL OR i.territorial_unit_id = sqlc.narg('territorial_unit_id'))
   AND (i.closed_at IS NULL OR i.closed_at > now() - interval '48 hours')
+  -- 000081: los del departamento de quien mira; NULL = todos.
+  AND (sqlc.narg('visible_areas')::uuid[] IS NULL OR i.area_id = ANY(sqlc.narg('visible_areas')::uuid[]))
 ORDER BY (i.closed_at IS NULL) DESC, i.opened_at DESC
 LIMIT 50;
 

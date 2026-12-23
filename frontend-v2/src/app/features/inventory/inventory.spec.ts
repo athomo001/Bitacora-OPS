@@ -93,6 +93,13 @@ describe('Inventario (9.2)', () => {
     expect(button(el, 'Pedir baja')).toBeDefined();
   });
 
+  it('un equipo de otro departamento: muestra su dueño y no se edita ni se pide su baja', async () => {
+    const { el } = await render(asset({ departmentName: 'I+D', canEdit: false, canWork: false }));
+    expect(el.querySelector('.iv__panel')!.textContent).toContain('Infraestructura (I+D)');
+    expect(button(el, 'Editar')).toBeUndefined();
+    expect(button(el, 'Pedir baja')).toBeUndefined();
+  });
+
   it('editar: los campos cambian con el tipo y se guarda la ficha completa', async () => {
     const { fixture, el } = await render();
     button(el, 'Editar').click();

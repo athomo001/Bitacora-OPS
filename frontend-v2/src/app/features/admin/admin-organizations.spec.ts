@@ -1,8 +1,9 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AdminOrganizationsComponent } from './admin-organizations';
 import { OrganizationsService } from '../../core/organizations/organizations.service';
 import { ModuleAccessService } from '../../core/auth/module-access.service';
+import { AreasService } from '../../core/areas/areas.service';
 
 const KINDS = [
   { code: 'client', name: 'Cliente', description: null, isClient: true, system: true, organizations: 0 },
@@ -23,15 +24,17 @@ const ORGS = [
 ];
 
 describe('AdminOrganizationsComponent (quién atiende a quién)', () => {
-  async function render() {
+  let fixture: ComponentFixture<AdminOrganizationsComponent>;
+  async function render(orgs: unknown[] = ORGS, departments: unknown[] = [], api: Record<string, unknown> = {}) {
     TestBed.configureTestingModule({
       imports: [AdminOrganizationsComponent],
       providers: [
-        { provide: OrganizationsService, useValue: { list: async () => ORGS, listTypes: async () => KINDS, listLogSources: async () => [] } },
+        { provide: OrganizationsService, useValue: { list: async () => orgs, listTypes: async () => KINDS, listLogSources: async () => [], ...api } },
         { provide: ModuleAccessService, useValue: { load: async () => undefined, soc: signal(true), noc: signal(true) } },
+        { provide: AreasService, useValue: { departments: async () => departments } },
       ],
     });
-    const fixture = TestBed.createComponent(AdminOrganizationsComponent);
+    fixture = TestBed.createComponent(AdminOrganizationsComponent);
     fixture.detectChanges();
     await new Promise((resolve) => setTimeout(resolve));
     fixture.detectChanges();
@@ -52,5 +55,35 @@ describe('AdminOrganizationsComponent (quién atiende a quién)', () => {
     expect(rows[2]).toContain('EnlaceNet');
     expect(rows[2]).toContain('la flecha va al revés');
     expect(el.textContent).not.toContain('crea tu empresa con el tipo Interna');
+  });
+
+  it('departamentos del cliente: «Todos» o los que lo atienden, y se cambian al editar', async () => {
+    const DEPTS = [{ id: 'd1', name: 'CDC' }, { id: 'd2', name: 'TI' }];
+    const orgs = [
+      { ...org('c1', 'Globex', 'client'), allDepartments: true, departments: [] },
+      { ...org('c2', 'Initech', 'client'), allDepartments: false, departments: [{ id: 'd2', name: 'TI' }] },
+    ];
+    const setDepartments = vi.fn(async () => undefined);
+    const patch = vi.fn(async () => undefined);
+    const el = await render(orgs, DEPTS, { setDepartments, patch });
+    const settle = async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+    };
+    expect([...el.querySelectorAll('.org__dept')].map((c) => c.textContent?.trim())).toEqual(['Todos', 'TI']);
+
+    el.querySelector<HTMLButtonElement>('button[aria-label="Editar Globex"]')!.click();
+    await settle();
+    const chips = () => [...el.querySelectorAll<HTMLButtonElement>('.org__deps button')];
+    expect(chips().map((b) => b.textContent?.trim())).toEqual(['Todos', 'CDC', 'TI']);
+    expect(chips()[0].getAttribute('aria-pressed')).toBe('true');
+    chips()[1].click(); // CDC: deja de ser de todos
+    await settle();
+    expect(chips()[0].getAttribute('aria-pressed')).toBe('false');
+    expect(chips()[1].getAttribute('aria-pressed')).toBe('true');
+    [...el.querySelectorAll<HTMLButtonElement>('.org__actions button')].find((b) => b.textContent?.includes('Guardar'))!.click();
+    await settle();
+    expect(patch).toHaveBeenCalled();
+    expect(setDepartments).toHaveBeenCalledWith('c1', false, ['d1']);
   });
 });

@@ -105,7 +105,53 @@ func (h *PermissionGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo listar grupos de permisos")
 		return
 	}
+	// El admin de departamento ve los grupos que puede manejar (spec/16 §3.7.2).
+	user, _ := middleware.UserFromContext(ctx)
+	if scope, err := loadAdminScope(ctx, h.Queries, user); err == nil && scope.any() {
+		dtos = scope.keepGroups(groups, dtos)
+	}
 	writeData(w, http.StatusOK, dtos)
+}
+
+// keepGroups: los grupos que maneja (todos para el admin).
+func (s adminScope) keepGroups(groups []db.PermissionGroup, dtos []permissionGroupDTO) []permissionGroupDTO {
+	if s.all {
+		return dtos
+	}
+	out := []permissionGroupDTO{}
+	for i, g := range groups {
+		if s.managesGroup(g, dtos[i].Areas) {
+			out = append(out, dtos[i])
+		}
+	}
+	return out
+}
+
+// scopedGroup: el grupo con sus áreas, si quien llama lo maneja (404 si no).
+func (h *PermissionGroupsHandler) scopedGroup(w http.ResponseWriter, r *http.Request, scope adminScope, id uuid.UUID) bool {
+	if scope.all {
+		return true
+	}
+	groups, err := h.Queries.ListPermissionGroups(r.Context(), pgtype.Bool{})
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer el grupo")
+		return false
+	}
+	i := slices.IndexFunc(groups, func(g db.PermissionGroup) bool { return g.ID == id })
+	if i < 0 {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "grupo no encontrado")
+		return false
+	}
+	dtos, err := h.groupDTOs(r.Context(), groups[i:i+1])
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer el grupo")
+		return false
+	}
+	if !scope.managesGroup(groups[i], dtos[0].Areas) {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "grupo no encontrado")
+		return false
+	}
+	return true
 }
 
 // KnownCapabilities es la lista cerrada de capacidades que el backend
@@ -134,6 +180,10 @@ type createPermissionGroupRequest struct {
 
 func (h *PermissionGroupsHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	scope, ok := userAdminScope(w, r, h.Queries)
+	if !ok {
+		return
+	}
 	var req createPermissionGroupRequest
 	if err := decodeJSON(w, r, &req); err != nil || req.Code == "" || req.Name == "" {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "code y name son obligatorios")
@@ -141,6 +191,10 @@ func (h *PermissionGroupsHandler) Create(w http.ResponseWriter, r *http.Request)
 	}
 	if unknown, ok := validCapabilities(req.Capabilities); !ok {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "capacidad desconocida: "+unknown)
+		return
+	}
+	if !scope.covers(req.Areas) || !scope.allowsCapabilities(req.Capabilities) {
+		problemdetails.Write(w, r, http.StatusForbidden, "forbidden", "el grupo tiene que ser de áreas de tu departamento y sin permisos compartidos")
 		return
 	}
 	if req.Profile == "" {
@@ -178,6 +232,10 @@ type patchPermissionGroupRequest struct {
 
 func (h *PermissionGroupsHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	scope, ok := userAdminScope(w, r, h.Queries)
+	if !ok {
+		return
+	}
 	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "id inválido")
@@ -186,6 +244,13 @@ func (h *PermissionGroupsHandler) Patch(w http.ResponseWriter, r *http.Request) 
 	var req patchPermissionGroupRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "cuerpo de la request inválido")
+		return
+	}
+	if !h.scopedGroup(w, r, scope, id) {
+		return
+	}
+	if (req.Areas != nil && !scope.covers(*req.Areas)) || !scope.allowsCapabilities(req.Capabilities) {
+		problemdetails.Write(w, r, http.StatusForbidden, "forbidden", "el grupo tiene que ser de áreas de tu departamento y sin permisos compartidos")
 		return
 	}
 
@@ -240,11 +305,15 @@ type replaceUserGroupsRequest struct {
 
 func (h *PermissionGroupsHandler) ReplaceUserGroups(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	userID, err := uuid.Parse(r.PathValue("id"))
-	if err != nil {
-		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "id inválido")
+	scope, ok := userAdminScope(w, r, h.Queries)
+	if !ok {
 		return
 	}
+	user, ok := managedUser(w, r, h.Queries, scope)
+	if !ok {
+		return
+	}
+	userID := user.ID
 	var req replaceUserGroupsRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "cuerpo de la request inválido")
@@ -253,10 +322,30 @@ func (h *PermissionGroupsHandler) ReplaceUserGroups(w http.ResponseWriter, r *ht
 
 	actor, _ := middleware.UserFromContext(ctx)
 
-	user, err := h.Queries.GetUserByID(ctx, userID)
-	if err != nil {
-		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "usuario no encontrado")
-		return
+	// El admin de departamento elige entre sus grupos; los demás que tenga la
+	// persona (de otro departamento o con permisos compartidos) se mantienen.
+	if !scope.all {
+		manageable, err := h.manageableGroups(ctx, scope)
+		if err != nil {
+			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer los grupos")
+			return
+		}
+		for _, id := range req.PermissionGroupIDs {
+			if !manageable[id] {
+				problemdetails.Write(w, r, http.StatusForbidden, "forbidden", "ese grupo no es de tu departamento")
+				return
+			}
+		}
+		current, err := h.Queries.ListUserPermissionGroups(ctx, userID)
+		if err != nil {
+			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer los grupos")
+			return
+		}
+		for _, g := range current {
+			if !manageable[g.ID] && !slices.Contains(req.PermissionGroupIDs, g.ID) {
+				req.PermissionGroupIDs = append(req.PermissionGroupIDs, g.ID)
+			}
+		}
 	}
 
 	if err := h.Queries.ReplaceUserPermissionGroups(ctx, userID); err != nil {
@@ -284,24 +373,41 @@ func (h *PermissionGroupsHandler) ReplaceUserGroups(w http.ResponseWriter, r *ht
 		return
 	}
 	h.AuditLog.Log(ctx, "user.permissiongroups.replace", audit.LevelInfo, audit.Success(), map[string]any{"userId": userID.String(), "groupCount": len(dtos)})
-	writeData(w, http.StatusOK, map[string]any{"user": toUserDTO(user), "permissionGroups": dtos})
+	writeData(w, http.StatusOK, map[string]any{"user": toUserDTO(user), "permissionGroups": scope.keepGroups(groups, dtos)})
+}
+
+// manageableGroups: los ids de los grupos que maneja un admin de departamento.
+func (h *PermissionGroupsHandler) manageableGroups(ctx context.Context, scope adminScope) (map[uuid.UUID]bool, error) {
+	groups, err := h.Queries.ListPermissionGroups(ctx, pgtype.Bool{})
+	if err != nil {
+		return nil, err
+	}
+	dtos, err := h.groupDTOs(ctx, groups)
+	if err != nil {
+		return nil, err
+	}
+	out := map[uuid.UUID]bool{}
+	for _, g := range scope.keepGroups(groups, dtos) {
+		out[g.ID] = true
+	}
+	return out, nil
 }
 
 // ListUserGroups es GET /api/users/:id/permission-groups. Sin esta lectura,
 // la pantalla de Usuarios mostraba a todos sin grupos y el primer cambio
-// reemplazaba (PUT) los grupos reales por uno solo.
+// reemplazaba (PUT) los grupos reales por uno solo. El admin de
+// departamento ve solo los grupos de su departamento.
 func (h *PermissionGroupsHandler) ListUserGroups(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	userID, err := uuid.Parse(r.PathValue("id"))
-	if err != nil {
-		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "id inválido")
+	scope, ok := userAdminScope(w, r, h.Queries)
+	if !ok {
 		return
 	}
-	if _, err := h.Queries.GetUserByID(ctx, userID); err != nil {
-		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "usuario no encontrado")
+	target, ok := managedUser(w, r, h.Queries, scope)
+	if !ok {
 		return
 	}
-	groups, err := h.Queries.ListUserPermissionGroups(ctx, userID)
+	groups, err := h.Queries.ListUserPermissionGroups(ctx, target.ID)
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer los grupos del usuario")
 		return
@@ -311,7 +417,7 @@ func (h *PermissionGroupsHandler) ListUserGroups(w http.ResponseWriter, r *http.
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer los grupos del usuario")
 		return
 	}
-	writeData(w, http.StatusOK, dtos)
+	writeData(w, http.StatusOK, scope.keepGroups(groups, dtos))
 }
 
 // MyCapabilities es GET /api/users/me/capabilities — unión de capacidades y
@@ -327,7 +433,7 @@ func (h *PermissionGroupsHandler) MyCapabilities(w http.ResponseWriter, r *http.
 	}
 
 	if authUser.Role == "admin" {
-		writeData(w, http.StatusOK, map[string]any{"moduleScope": "both", "capabilities": []string{}, "areas": []string{}, "profiles": []string{"operativo"}})
+		writeData(w, http.StatusOK, map[string]any{"moduleScope": "both", "capabilities": []string{}, "areas": []string{}, "profiles": []string{"operativo"}, "departmentAdmin": false})
 		return
 	}
 
@@ -354,6 +460,12 @@ func (h *PermissionGroupsHandler) MyCapabilities(w http.ResponseWriter, r *http.
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer las capacidades")
 		return
 	}
+	// Admin de departamento: Administración → Usuarios y grupos de sus áreas.
+	scope, err := loadAdminScope(ctx, h.Queries, authUser)
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer las capacidades")
+		return
+	}
 
 	capabilitySet := map[string]bool{}
 	for _, g := range groups {
@@ -375,5 +487,5 @@ func (h *PermissionGroupsHandler) MyCapabilities(w http.ResponseWriter, r *http.
 	if profiles == nil {
 		profiles = []string{}
 	}
-	writeData(w, http.StatusOK, map[string]any{"moduleScope": moduleScope, "capabilities": capabilities, "areas": areas, "profiles": profiles})
+	writeData(w, http.StatusOK, map[string]any{"moduleScope": moduleScope, "capabilities": capabilities, "areas": areas, "profiles": profiles, "departmentAdmin": scope.any()})
 }

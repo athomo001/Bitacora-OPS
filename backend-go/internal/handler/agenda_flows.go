@@ -254,7 +254,7 @@ func (u agendaUser) canSeeFlow(f flowInfo) bool {
 		return true
 	}
 	for _, s := range f.steps {
-		if u.areas[s.AreaID] {
+		if u.areas[s.AreaID] || u.scope[s.AreaID] {
 			return true
 		}
 	}

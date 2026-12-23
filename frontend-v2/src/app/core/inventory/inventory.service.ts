@@ -40,6 +40,8 @@ export interface InventoryRow {
   kind: string;
   areaId: string;
   areaName: string;
+  /** Departamento dueño: «Servidor X (I+D)»; solo él lo edita. */
+  departmentName?: string;
   serial?: string;
   model?: string;
   attributes: Record<string, string>;
@@ -100,6 +102,7 @@ export interface InventoryAsset {
   kind: string;
   area: string;
   areaName: string;
+  departmentName?: string;
   territorialUnitId?: string;
   placeName?: string;
   clientId?: string;
@@ -122,6 +125,8 @@ export interface InventoryAsset {
   tickets: { id: string; ticketNumber: string; title: string; status: string; priority: string; createdAt: string }[];
   pendingRequest?: AssetRequest;
   canEdit: boolean;
+  /** Anota trabajos: el departamento dueño y las áreas responsables. */
+  canWork?: boolean;
   canDecide: boolean;
   /** De qué ítem de GLPI viene: sus campos los actualiza cada importación. */
   glpi?: { itemtype: 'Computer' | 'NetworkEquipment'; id: number; url?: string };

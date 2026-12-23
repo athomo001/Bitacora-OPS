@@ -15,7 +15,7 @@ import { DraftsService } from '../../core/drafts/drafts.service';
 import { appendSnippet, openMarkdownHelp } from '../../shared/markdown/markdown-help-dialog';
 import { Dialog } from '@angular/cdk/dialog';
 import { GlpiCreateDialogComponent, GlpiCreateDialogData } from '../tickets/glpi-create-dialog';
-import { NotesService } from '../../core/notes/notes.service';
+import { Board, NotesService } from '../../core/notes/notes.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { MessageKey } from '../../core/i18n/messages';
 import { Asset, EscalationService, SocService } from '../../core/escalation/escalation.service';
@@ -149,6 +149,8 @@ export class EntriesComponent implements OnInit {
   protected readonly deploymentBanner = signal<{ version: string; message: string } | null>(null);
 
   protected readonly adminNotes = signal('');
+  /** El pizarrón del departamento: quién lo edita y, para el admin y el auditor, cuál mirar. */
+  protected readonly board = signal<Board | null>(null);
   protected readonly personalNotes = signal('');
   protected readonly notesTab = signal<'admin' | 'personal'>('admin');
   protected readonly notesSaved = signal<{ admin?: boolean; personal?: boolean }>({});
@@ -210,6 +212,7 @@ export class EntriesComponent implements OnInit {
 
     try {
       const [admin, personal] = await Promise.all([this.notesApi.getAdmin(), this.notesApi.getPersonal()]);
+      this.board.set(admin);
       this.adminNotes.set(admin.content);
       this.personalNotes.set(personal.content);
     } catch {
@@ -333,7 +336,33 @@ export class EntriesComponent implements OnInit {
     this.error.set(null);
     try {
       const res = await this.api.list(this.filters());
+      this.page.set(1);
       this.entries.set(res.items);
+      this.total.set(res.total);
+    } catch (error) {
+      this.error.set(problemDetail(error, this.i18n.t('entries.loadError')));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  // ===== Paginación: «Cargar más» al final de la lista =====
+
+  protected readonly page = signal(1);
+  protected readonly hasMore = computed(() => this.entries().length < this.total());
+
+  /** Trae la página siguiente con los mismos filtros y la agrega al final. */
+  protected async loadMore(): Promise<void> {
+    if (this.loading() || !this.hasMore()) return;
+    this.loading.set(true);
+    this.error.set(null);
+    try {
+      const next = this.page() + 1;
+      const res = await this.api.list({ ...this.filters(), page: next });
+      // Si entró una entrada nueva entre páginas, el desplazamiento repite filas: se descartan.
+      const seen = new Set(this.entries().map((e) => e.id));
+      this.entries.update((list) => [...list, ...res.items.filter((e) => !seen.has(e.id))]);
+      this.page.set(next);
       this.total.set(res.total);
     } catch (error) {
       this.error.set(problemDetail(error, this.i18n.t('entries.loadError')));
@@ -719,9 +748,25 @@ export class EntriesComponent implements OnInit {
     this.personalNotesTimer = setTimeout(() => void this.savePersonalNotes(), 3000);
   }
 
+  /** El admin y el auditor cambian de departamento (lo pendiente se guarda antes). */
+  protected async switchBoard(department: string): Promise<void> {
+    if (this.notesSaved().admin === false) {
+      clearTimeout(this.adminNotesTimer);
+      await this.saveAdminNotes();
+    }
+    try {
+      const board = await this.notesApi.getAdmin(department);
+      this.board.set(board);
+      this.adminNotes.set(board.content);
+      this.notesSaved.update((s) => ({ ...s, admin: undefined }));
+    } catch (error) {
+      this.error.set(problemDetail(error, this.i18n.t('entries.boardError')));
+    }
+  }
+
   private async saveAdminNotes(): Promise<void> {
     try {
-      await this.notesApi.putAdmin(this.adminNotes());
+      await this.notesApi.putAdmin(this.adminNotes(), this.board()?.departmentId);
       this.notesSaved.update((s) => ({ ...s, admin: true }));
     } catch (error) {
       this.error.set(problemDetail(error, this.i18n.t('entries.boardError')));

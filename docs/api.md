@@ -196,11 +196,11 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `GET` | `/api/users/me` | Sesión (también con cambio de clave pendiente) |
 | `PATCH` | `/api/users/me` | Sesión (también con cambio de clave pendiente) |
 | `PUT` | `/api/users/me/password` | Sesión (también con cambio de clave pendiente) |
-| `GET` | `/api/users/me/capabilities` | Sesión |
-| `GET` | `/api/users` | Admin |
-| `GET` | `/api/users/cargos` | Admin |
-| `POST` | `/api/users` | Admin |
-| `PATCH` | `/api/users/{id}` | Admin — `superAdmin: bool` (solo un super admin; no a sí mismo; exige rol admin, bajar el rol lo quita) · `authSource: auto\|local` cambia de dónde sale la contraseña (no la propia); la respuesta trae `authSource: auto\|ldap\|local` |
+| `GET` | `/api/users/me/capabilities` | Sesión — `{moduleScope, capabilities, areas, profiles, departmentAdmin}`; `departmentAdmin`: administra la gente de un departamento |
+| `GET` | `/api/users` | Admin o admin de departamento — este último ve a la gente con rol usuario de sus áreas y a la que todavía no tiene área |
+| `GET` | `/api/users/cargos` | Admin o admin de departamento |
+| `POST` | `/api/users` | Admin o admin de departamento — este último solo crea cuentas con rol usuario |
+| `PATCH` | `/api/users/{id}` | Admin o admin de departamento (no cambia el rol, `superAdmin` ni `authSource`: `403`; alguien que no es suyo: `404`) — `superAdmin: bool` (solo un super admin; no a sí mismo; exige rol admin, bajar el rol lo quita) · `authSource: auto\|local` cambia de dónde sale la contraseña (no la propia); la respuesta trae `authSource: auto\|ldap\|local` |
 | `DELETE` | `/api/users/{id}` | Admin — `200 {deleted}`: borra de verdad (y de todos lados) a quien no tiene historial; si tiene, queda bloqueado (`deleted: false`). No a uno mismo (`409`) |
 | `GET` | `/api/users/{id}/links` | Admin — lo que tiene a su nombre antes de bloquearlo: `[{kind: guard\|escalation\|pool\|shift\|client\|ticket\|task\|goal\|asset, label, detail}]` (en `guard`, `detail` = turnos por venir) |
 | `POST` | `/api/users/{id}/anonymize` | Admin — borra los datos personales de una cuenta **desactivada** (si no, `409 user-active`) y conserva lo que hizo. Responde la cuenta ya sin datos |
@@ -208,10 +208,10 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `POST` | `/api/users/import` | Admin — `?dryRun=true` revisa sin guardar; cuerpo CSV (hasta 5 MB; no se guarda). Por usuario: crea (con `secret`, la contraseña temporal, que se muestra una vez) o actualiza; `areas` deja a la persona en esas áreas y niveles. `200 {rows, created, updated, unchanged, errors, applied}` |
 | `GET` | `/api/users/import/template` | Admin |
 | `GET` | `/api/users/export` | Admin — los usuarios activos en el formato de la carga |
-| `GET` | `/api/users/{id}/permission-groups` | Admin |
-| `PUT` | `/api/users/{id}/permission-groups` | Admin |
-| `GET` | `/api/users/{id}/placement` | Admin |
-| `PUT` | `/api/users/{id}/placement` | Admin |
+| `GET` | `/api/users/{id}/permission-groups` | Admin o admin de departamento — este último ve solo los grupos que maneja |
+| `PUT` | `/api/users/{id}/permission-groups` | Admin o admin de departamento — este último elige entre sus grupos; los demás de la persona se mantienen |
+| `GET` | `/api/users/{id}/placement` | Admin o admin de departamento — este último ve solo sus áreas, sin permisos extra |
+| `PUT` | `/api/users/{id}/placement` | Admin o admin de departamento — este último ubica solo en sus áreas; las demás áreas y los permisos extra de la persona se mantienen |
 | `GET` | `/api/users/{id}/channels` | Sesión |
 | `POST` | `/api/users/{id}/channels` | Admin |
 | `DELETE` | `/api/users/{id}/channels/{channelId}` | Admin |
@@ -220,15 +220,15 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/permission-groups` | Sesión |
-| `POST` | `/api/permission-groups` | Admin |
-| `PATCH` | `/api/permission-groups/{id}` | Admin |
+| `GET` | `/api/permission-groups` | Sesión (el admin de departamento ve los que maneja) |
+| `POST` | `/api/permission-groups` | Admin o admin de departamento — este último: solo áreas de su departamento y, de permisos, solo `area:lead` |
+| `PATCH` | `/api/permission-groups/{id}` | Admin o admin de departamento — este último, solo sus grupos (no la jefatura de un departamento) |
 
 ### Áreas y niveles
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/areas` | Admin |
+| `GET` | `/api/areas` | Admin o admin de departamento (este último ve las de su departamento) |
 | `POST` | `/api/areas` | Admin |
 | `PATCH` | `/api/areas/{code}` | Admin |
 | `GET` | `/api/areas/{code}/usage` | Admin — su gente y sus datos (`empty` = se puede borrar) |
@@ -236,12 +236,13 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `POST` | `/api/areas/{code}/merge` | Admin — `{into}`: toda su gente (con su nivel) y sus datos pasan al área destino; queda vacía |
 | `GET` | `/api/areas/{code}/people` | Admin |
 | `POST` | `/api/areas/{code}/people` | Admin |
-| `GET` | `/api/departments` | Admin — departamentos con sus áreas, las que comparten equipo y su jefatura |
+| `GET` | `/api/departments` | Admin — departamentos con sus áreas, las que comparten equipo, su jefatura y sus admins |
 | `POST` | `/api/departments` | Admin — `{name}`; crea también su grupo de jefatura |
 | `PATCH` | `/api/departments/{id}` | Admin — `{name?, areas?, shared?}`; marcar áreas que comparten equipo iguala su gente |
 | `PUT` | `/api/departments/{id}/leads` | Admin — `{userIds}`: jefatura de todas sus áreas |
+| `PUT` | `/api/departments/{id}/admins` | Admin — `{userIds}`: admins del departamento (personas activas con rol usuario); administran la gente y los grupos de sus áreas |
 | `DELETE` | `/api/departments/{id}` | Admin — sus áreas quedan sin departamento |
-| `GET` | `/api/levels` | Admin |
+| `GET` | `/api/levels` | Admin o admin de departamento |
 | `POST` | `/api/levels` | Admin |
 | `PUT` | `/api/levels/order` | Admin |
 | `PATCH` | `/api/levels/{id}` | Admin |
@@ -377,8 +378,8 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/notes/admin` | Sesión |
-| `PUT` | `/api/notes/admin` | Admin |
+| `GET` | `/api/notes/admin` | Sesión — el pizarrón del departamento de quien mira `{content, departmentId?, departmentName?, canEdit, departments?}`; el admin y el auditor eligen con `?department=` (`departments` trae la lista). Sin departamento, el general |
+| `PUT` | `/api/notes/admin` | Admin o admin del departamento — `{content, departmentId?}`; sin `departmentId`, el general (solo el admin) |
 | `GET` | `/api/notes/personal` | Sesión |
 | `PUT` | `/api/notes/personal` | Sesión |
 
@@ -392,13 +393,13 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/shift-checks` | Sesión |
-| `POST` | `/api/shift-checks` | Sesión |
+| `GET` | `/api/shift-checks` | Sesión — solo los de los turnos de su departamento (el área del turno); admin y auditor, todos |
+| `POST` | `/api/shift-checks` | Sesión — en un turno de su departamento (si no, 404) |
 | `POST` | `/api/shift-checks/abandoned` | Sesión |
-| `POST` | `/api/shift-checks/close` | Sesión |
-| `GET` | `/api/shift-checks/handover` | Sesión |
-| `GET` | `/api/shift-checks/stats` | Sesión |
-| `POST` | `/api/shift-checks/closures/{id}/acknowledge` | Sesión |
+| `POST` | `/api/shift-checks/close` | Sesión — el turno del checklist debe ser de su departamento (si no, 404) |
+| `GET` | `/api/shift-checks/handover` | Sesión — el último cierre de los turnos de su departamento |
+| `GET` | `/api/shift-checks/stats` | Sesión — `?workShiftId=` de un turno de su departamento (si no, 404) |
+| `POST` | `/api/shift-checks/closures/{id}/acknowledge` | Sesión — un cierre de su departamento (si no, 404) |
 | `DELETE` | `/api/shift-checks/{id}` | Admin — `{reason}`; borra un checklist del historial (no el de un cierre: 409) y deja el detalle en Auditoría |
 
 ### Plantillas de checklist
@@ -415,14 +416,14 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/work-shifts` | Sesión |
+| `GET` | `/api/work-shifts` | Sesión — los turnos de su departamento, con `area` (código del área dueña); admin y auditor, todos |
 | `GET` | `/api/work-shifts/{id}/members` | Admin |
 | `PUT` | `/api/work-shifts/{id}/members/{userId}` | Admin |
 | `DELETE` | `/api/work-shifts/{id}/members/{userId}` | Admin |
-| `POST` | `/api/work-shifts` | Admin |
-| `PATCH` | `/api/work-shifts/{id}` | Admin |
+| `POST` | `/api/work-shifts` | Admin — `area` (código; por defecto `soc`) |
+| `PATCH` | `/api/work-shifts/{id}` | Admin — `area` cambia el área dueña |
 | `PUT` | `/api/work-shifts/reorder` | Admin — `{ids}` en el orden nuevo; devuelve los turnos ordenados |
-| `GET` | `/api/work-shifts/matrix` | Sesión |
+| `GET` | `/api/work-shifts/matrix` | Sesión — solo la gente de su departamento; `?area=` acota a un área; admin y auditor, todos |
 | `POST` | `/api/work-shifts/assignments` | Admin |
 | `GET` | `/api/work-shifts/notification-schedules` | Admin |
 | `POST` | `/api/work-shifts/notification-schedules` | Admin |
@@ -443,7 +444,7 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/guards` | Sesión |
+| `GET` | `/api/guards` | Sesión — todas las guardias, de cualquier departamento (`?area=` acota); ausencias solo de sus integrantes |
 | `PATCH` | `/api/guards/{cycleId}` | Jefatura del área o admin |
 | `POST` | `/api/guards/slots` | Jefatura del área o admin |
 | `PUT` | `/api/guards/slots/{id}` | Jefatura del área o admin |
@@ -477,17 +478,17 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `POST` | `/api/escalation/actions` | Sesión |
 | `GET` | `/api/escalation/actions` | Sesión |
 | `POST` | `/api/escalation/notify` | Sesión |
-| `GET` | `/api/escalation/policies` | Sesión |
+| `GET` | `/api/escalation/policies` | Sesión · las de su área dueña o las marcadas para alguna de sus áreas (`areas`: la dueña primero) |
 | `POST` | `/api/escalation/policies` | Jefatura del área, N2 o más en ella, o admin |
 | `DELETE` | `/api/escalation/policies/{id}` | Jefatura del área, N2 o más en ella, o admin |
-| `PATCH` | `/api/escalation/policies/{id}` | Jefatura del área, N2 o más en ella, o admin |
-| `GET` | `/api/escalation/incidents` | Sesión |
+| `PATCH` | `/api/escalation/policies/{id}` | Jefatura del área, N2 o más en ella, o admin · `{reminder?, area?, areas?}`; `areas`: las otras áreas de su departamento que la ven |
+| `GET` | `/api/escalation/incidents` | Sesión · los de su departamento |
 | `POST` | `/api/escalation/incidents` | Sesión |
-| `PATCH` | `/api/escalation/incidents/{id}` | Sesión |
+| `PATCH` | `/api/escalation/incidents/{id}` | Sesión · uno de otro departamento responde 404 |
 | `GET` | `/api/escalation/incidents/{id}/notes` | Sesión |
 | `POST` | `/api/escalation/incidents/{id}/notes` | Sesión |
-| `GET` | `/api/escalation/pools` | Sesión |
-| `POST` | `/api/escalation/pools` | Admin |
+| `GET` | `/api/escalation/pools` | Sesión · los de su departamento (`area`: el área dueña) |
+| `POST` | `/api/escalation/pools` | Admin · `{name, organizationId?, area?}` (sin `area`, SOC) |
 | `PATCH` | `/api/escalation/pools/{id}` | Admin |
 | `DELETE` | `/api/escalation/pools/{id}` | Admin |
 | `GET` | `/api/escalation/pools/{id}/members` | Sesión |
@@ -524,6 +525,7 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `POST` | `/api/organizations` | Admin |
 | `PATCH` | `/api/organizations/{id}` | Admin |
 | `DELETE` | `/api/organizations/{id}` | Admin |
+| `PUT` | `/api/organizations/{id}/departments` | Admin — de todos los departamentos (`all`) o de los que lo atienden (`departmentIds`) |
 | `GET` | `/api/organizations/{id}/dependents` | Admin |
 | `GET` | `/api/organizations/{id}/logo` | Sesión |
 | `PUT` | `/api/organizations/{id}/logo` | Admin |
@@ -539,9 +541,10 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `POST` | `/api/log-sources` | Admin |
 | `PATCH` | `/api/log-sources/{id}` | Admin |
 | `DELETE` | `/api/log-sources/{id}` | Admin — 409 si un activo la usa (se desactiva en vez de borrar) |
-| `GET` | `/api/services` | Sesión · módulo SOC, o persona de un área propia |
+| `GET` | `/api/services` | Sesión · módulo SOC, o persona de un área propia · solo los de clientes de sus departamentos |
 | `POST` | `/api/services` | Admin · módulo SOC |
 | `PATCH` | `/api/services/{id}` | Admin · módulo SOC |
+| `DELETE` | `/api/services/{id}` | Admin · módulo SOC · solo si nada lo usa; si no, 409 `service-in-use` (se desactiva) |
 
 ### Equipos
 
@@ -566,8 +569,8 @@ Matriz de responsabilidades del legacy (Escalamiento → Matriz RACI). Cada acti
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/raci` | Sesión (`?clientId=` filtra por cliente) |
-| `POST` | `/api/raci` | Admin |
+| `GET` | `/api/raci` | Sesión (`?clientId=` filtra por cliente) · las de su departamento |
+| `POST` | `/api/raci` | Admin · `area` (código; sin ella, SOC; al editar, sin ella, la que tenía) |
 | `PUT` | `/api/raci/{id}` | Admin (reemplaza la actividad y sus letras) |
 | `DELETE` | `/api/raci/{id}` | Admin |
 | `POST` | `/api/raci/people` | Admin (`{contactId}` → el equipo `raci` de esa persona; lo crea si no existe) |
@@ -578,26 +581,26 @@ Quién: ve un equipo quien es del área dueña o de un área responsable (admin,
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/inventory` | Sesión — `?scope=mine\|all&kind=&q=&inactive=true&source=glpi&group=` |
+| `GET` | `/api/inventory` | Sesión con un área (o auditor) — `?scope=mine\|all&kind=&q=&inactive=true&source=glpi&group=`; cada fila trae `departmentName`, el departamento dueño |
 | `GET` | `/api/inventory/meta` | Sesión — tipos con sus campos, tipos de responsabilidad, áreas y lo que el usuario puede hacer |
-| `POST` | `/api/inventory` | Sesión (áreas del equipo o admin) |
-| `GET` | `/api/inventory/{id}` | Sesión — ficha con IP, responsables, historial, tickets y solicitud pendiente |
-| `PUT` | `/api/inventory/{id}` | Áreas del equipo o admin — lo que cambió queda en el historial |
+| `POST` | `/api/inventory` | Sesión — en un área de su departamento, o admin (si no, 403) |
+| `GET` | `/api/inventory/{id}` | Sesión con un área (o auditor) — ficha con IP, responsables, historial, tickets, solicitud pendiente, `departmentName`, `canEdit` (su departamento dueño) y `canWork` (además las áreas responsables) |
+| `PUT` | `/api/inventory/{id}` | El departamento del área dueña o admin; el área nueva también debe ser de su departamento — lo que cambió queda en el historial |
 | `DELETE` | `/api/inventory/{id}` | Admin o jefatura del área dueña — `409` si tiene registros en bitácora o escalamiento |
-| `POST` | `/api/inventory/{id}/events` | Áreas del equipo o admin — registrar trabajo |
+| `POST` | `/api/inventory/{id}/events` | El departamento dueño, las áreas responsables o admin — registrar trabajo |
 | `POST` | `/api/inventory/{id}/active` | Admin o jefatura del área dueña — `{active, reason}` |
-| `POST` | `/api/inventory/{id}/requests` | Áreas del equipo — `{action: deactivate\|delete, reason}`; evento en vivo `inventory.request` |
+| `POST` | `/api/inventory/{id}/requests` | El departamento dueño — `{action: deactivate\|delete, reason}`; evento en vivo `inventory.request` |
 | `GET` | `/api/inventory/requests` | Sesión — las pendientes que decide el usuario |
 | `POST` | `/api/inventory/requests/{id}/decide` | Admin o jefatura del área dueña — `{approve, note}` |
-| `POST` | `/api/inventory/import` | Sesión — `?kind=&dryRun=true`, cuerpo CSV (hasta 5 MB; no se guarda) |
+| `POST` | `/api/inventory/import` | Sesión — `?kind=&dryRun=true`, cuerpo CSV (hasta 5 MB; no se guarda); solo crea o actualiza equipos de su departamento, sin pasarlos a otro (error en la fila) |
 | `GET` | `/api/inventory/import/template` | Sesión — `?kind=` |
 | `GET` | `/api/inventory/export` | Sesión — `?kind=` |
 | `PUT` | `/api/inventory/kinds/{code}` | Admin — tipo y sus campos |
 | `PUT` | `/api/inventory/responsibility-types/{code}` | Admin |
 | `GET` | `/api/inventory/groups` | Sesión — grupos de equipos con su ubicación (localidad, dirección, coordenadas, rack) y cuántos equipos tienen |
-| `POST` | `/api/inventory/groups` | Sesión (área dueña del grupo o admin) — `{name, area, territorialUnitId, address, latitude, longitude, rack, clientId}`; los equipos sin cliente toman el del grupo |
-| `PUT` | `/api/inventory/groups/{id}` | Área dueña del grupo o admin — sus equipos toman la ubicación nueva (queda en el historial de cada uno) |
-| `DELETE` | `/api/inventory/groups/{id}` | Área dueña del grupo o admin — los equipos quedan sin grupo, con la ubicación que tenían |
+| `POST` | `/api/inventory/groups` | Sesión (el departamento del área dueña del grupo o admin) — `{name, area, territorialUnitId, address, latitude, longitude, rack, clientId}`; los equipos sin cliente toman el del grupo |
+| `PUT` | `/api/inventory/groups/{id}` | El departamento del área dueña del grupo o admin — sus equipos toman la ubicación nueva (queda en el historial de cada uno) |
+| `DELETE` | `/api/inventory/groups/{id}` | El departamento del área dueña del grupo o admin — los equipos quedan sin grupo, con la ubicación que tenían |
 
 ### LDAP
 
@@ -660,6 +663,7 @@ Spec/16 §4.4 (9.4). Ven Gestión el perfil Gestión, las jefaturas y el admin; 
 | `GET` | `/api/management/meta` | Gestión — objetivo del SLA, CSM posibles, las personas a las que el usuario puede ponerles metas y las áreas (para las metas por área; no dependen de la Ticketera) |
 | `PUT` | `/api/management/settings` | Admin — `{slaTarget}` (50 a 100) |
 | `GET` | `/api/departments/csm-people` | Admin — quienes están marcados como CSM (permiso extra `csm`) |
+| `PUT` | `/api/departments/csm-all` | Admin — las CSM que ven todos los departamentos (`ids`); sin alcance, una CSM no ve nada |
 | `PUT` | `/api/departments/{id}/csms` | Admin — `{csms: [{id, areas}]}`: las CSM del departamento y a qué áreas va cada una (vacío = todas) |
 | `GET` | `/api/management/clients` | Gestión — la cartera: semáforo calculado (`health: {state, reasons, tickets, contact, keyTasks}`), CSM, renovación y próxima acción |
 | `GET` | `/api/management/clients/{id}` | Gestión — la ficha: cifras del mes, tickets abiertos con su SLA, acciones, metas, comunicaciones, línea de tiempo y pasos de la renovación |
@@ -833,7 +837,7 @@ Los tickets traídos de GLPI (spec/18) llevan `source: "glpi"` y `glpi: {id, url
 | --- | --- | --- |
 | `GET` | `/api/public-links` | Admin — los enlaces (10h): `[{id, kind: telework\|guards\|tickets\|map\|client, name, active, areaIds, organizationId?, organizationName?, createdAt, createdBy, lastAccessedAt?}]`. La URL no está: solo se ve al crear o cambiar |
 | `GET` | `/api/public-links/meta` | Admin — `{kinds}`: los tipos que se pueden crear (sin NOC no hay `map`; sin Ticketera, no hay `tickets`) |
-| `POST` | `/api/public-links` | Admin — `{kind, name, areaIds?, organizationId?}`: `guards` y `tickets` llevan al menos un área; `client`, el cliente. `201` con `url`, que no se vuelve a mostrar |
+| `POST` | `/api/public-links` | Admin — `{kind, name, areaIds?, organizationId?}`: `guards`, `tickets` y `telework` llevan al menos un área (la TV de Dotación muestra solo a la gente de esas áreas; los de teletrabajo anteriores, sin áreas, muestran a todos); `client`, el cliente. `201` con `url`, que no se vuelve a mostrar |
 | `POST` | `/api/public-links/{id}/rotate` | Admin — `{url}` nueva; la anterior deja de abrir |
 | `PATCH` | `/api/public-links/{id}` | Admin — `{name?, active?}` |
 | `DELETE` | `/api/public-links/{id}` | Admin |
@@ -850,8 +854,8 @@ Los tickets traídos de GLPI (spec/18) llevan `source: "glpi"` y `glpi: {id, url
 | `POST` | `/api/reports/{kind}/preview` | Perfil Operativo de SOC o NOC, auditor o admin |
 | `POST` | `/api/reports/{kind}/send` | Admin o analista |
 | `GET` | `/api/reports/recipients` | Perfil Operativo de SOC o NOC, auditor o admin |
-| `GET` | `/api/reports/history` | Perfil Operativo de SOC o NOC, auditor o admin |
-| `GET` | `/api/reports/history/{id}` | Perfil Operativo de SOC o NOC, auditor o admin |
+| `GET` | `/api/reports/history` | Perfil Operativo de SOC o NOC, auditor o admin — solo los enviados desde su departamento (cada reporte guarda el área de quien lo envía) |
+| `GET` | `/api/reports/history/{id}` | Perfil Operativo de SOC o NOC, auditor o admin — de otro departamento, 404 |
 | `DELETE` | `/api/reports/history/{id}` | Admin |
 | `GET` | `/api/report-operation-types` | Sesión |
 | `POST` | `/api/report-operation-types` | Admin |

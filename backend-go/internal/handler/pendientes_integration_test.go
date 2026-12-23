@@ -17,6 +17,7 @@ import (
 
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/audit"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/middleware"
+	"github.com/athomo001/Bitacora-OPS/backend-go/internal/modules"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/ratelimit"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository/db"
@@ -82,10 +83,84 @@ func TestEditarEntrada_GuardaLoAnteriorYVacia(t *testing.T) {
 	}
 }
 
+// Aislamiento de la Bitácora (spec/16 §3.7): el NOC ve NOC y General; una
+// entrada SOC es para él como si no existiera, y no escribe en SOC.
+func TestBitacora_CadaAmbitoVeLoSuyo(t *testing.T) {
+	tx, _ := securityTx(t)
+	ctx := context.Background()
+	q := db.New(tx)
+	h := &EntriesHandler{Queries: q, AuditLog: audit.NewLogger(&repository.AuditStore{Queries: q}, slog.Default())}
+	n := uuid.NewString()[:8]
+	user := insertID(t, tx, `INSERT INTO users (username, email, password_hash) VALUES ($1, $1 || '@test.local', 'x') RETURNING id`, "noc"+n)
+	ids := map[string]uuid.UUID{}
+	for _, scope := range []string{"soc", "noc", "general"} {
+		ids[scope] = insertID(t, tx, `INSERT INTO entries (user_id, entry_type, scope, content) VALUES ($1, 'operativa', $2::entry_scope, $3) RETURNING id`, user, scope, "aislamiento "+scope+" "+n)
+	}
+	noc := middleware.WithModuleScope(middleware.WithUser(ctx, middleware.AuthenticatedUser{ID: user, Username: "noc" + n, Role: "user"}), modules.ScopeNOC)
+
+	code, data := call(h.List, noc, "")
+	if code != 200 {
+		t.Fatalf("listar: %d", code)
+	}
+	seen := map[string]bool{}
+	for _, raw := range data["items"].([]any) {
+		item := raw.(map[string]any)
+		if item["scope"] == "soc" {
+			t.Fatalf("el NOC ve una entrada SOC: %v", item["id"])
+		}
+		seen[item["id"].(string)] = true
+	}
+	if !seen[ids["noc"].String()] || !seen[ids["general"].String()] {
+		t.Fatalf("faltan las entradas NOC o General: %v", seen)
+	}
+	if code, _ := call(h.Get, noc, "", "id", ids["soc"].String()); code != 404 {
+		t.Fatalf("detalle SOC desde NOC: %d", code)
+	}
+	if code, _ := call(h.Get, noc, "", "id", ids["general"].String()); code != 200 {
+		t.Fatalf("detalle General desde NOC: %d", code)
+	}
+	if code, _ := call(h.AddComment, noc, `{"comment":"x"}`, "id", ids["soc"].String()); code != 404 {
+		t.Fatalf("seguimiento SOC desde NOC: %d", code)
+	}
+	if code, _ := call(h.Create, noc, `{"entryType":"operativa","scope":"soc","content":"x"}`); code != 403 {
+		t.Fatalf("escribir en SOC desde NOC: %d", code)
+	}
+}
+
+// Un servicio creado por error se borra; uno con registros, no (se desactiva).
+func TestBorrarServicio_SoloSiNadaLoUsa(t *testing.T) {
+	tx, log := securityTx(t)
+	ctx := context.Background()
+	q := db.New(tx)
+	h := &EscalationHandler{Queries: q, AuditLog: log}
+	n := uuid.NewString()[:8]
+	user := insertID(t, tx, `INSERT INTO users (username, email, password_hash) VALUES ($1, $1 || '@test.local', 'x') RETURNING id`, "sv"+n)
+	org := insertID(t, tx, `INSERT INTO organizations (code, name, type) VALUES ($1, $1, 'client') RETURNING id`, "ORG"+n)
+	unused := insertID(t, tx, `INSERT INTO services (organization_id, code, name) VALUES ($1, $2, $2) RETURNING id`, org, "A"+n)
+	used := insertID(t, tx, `INSERT INTO services (organization_id, code, name) VALUES ($1, $2, $2) RETURNING id`, org, "B"+n)
+	insertID(t, tx, `INSERT INTO entries (user_id, entry_type, content, service_id) VALUES ($1, 'operativa', 'x', $2) RETURNING id`, user, used)
+	admin := middleware.WithUser(ctx, middleware.AuthenticatedUser{ID: user, Username: "sv" + n, Role: "admin"})
+
+	if code, _ := call(h.DeleteService, admin, "", "id", used.String()); code != 409 {
+		t.Fatalf("con una entrada: %d", code)
+	}
+	if code, _ := call(h.DeleteService, admin, "", "id", unused.String()); code != 204 {
+		t.Fatalf("sin uso: %d", code)
+	}
+	if _, err := q.GetService(ctx, unused); err == nil {
+		t.Fatal("el servicio sin uso sigue ahí")
+	}
+	if code, _ := call(h.DeleteService, admin, "", "id", unused.String()); code != 404 {
+		t.Fatalf("ya borrado: %d", code)
+	}
+}
+
 func TestAltaDeUsuario_ValidaYDistingueElDuplicado(t *testing.T) {
 	tx, log := securityTx(t)
 	h := &UsersHandler{Queries: db.New(tx), AuditLog: log}
 	n := "al" + uuid.NewString()[:8]
+	// Crear depende de quién llama (el admin de departamento solo crea usuarios).
+	admin := middleware.WithUser(context.Background(), middleware.AuthenticatedUser{ID: uuid.New(), Username: "admin", Role: "admin"})
 	body := func(email, role string) string {
 		return `{"username":"` + n + `","email":"` + email + `","password":"una-clave-larga-1","role":"` + role + `"}`
 	}
@@ -98,7 +173,7 @@ func TestAltaDeUsuario_ValidaYDistingueElDuplicado(t *testing.T) {
 		{n + "@test.local", "user", 201},
 		{n + "@test.local", "user", 409}, // al final: el duplicado aborta la transacción
 	} {
-		if code, _ := call(h.Create, context.Background(), body(c.email, c.role)); code != c.want {
+		if code, _ := call(h.Create, admin, body(c.email, c.role)); code != c.want {
 			t.Fatalf("%s/%s: %d, esperaba %d", c.email, c.role, code, c.want)
 		}
 	}

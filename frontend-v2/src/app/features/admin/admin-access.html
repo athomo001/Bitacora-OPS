@@ -7,7 +7,7 @@
     <button type="button" role="tab" class="seg" [attr.aria-pressed]="tab() === 'users'" [attr.aria-selected]="tab() === 'users'" (click)="tab.set('users')">{{ i18n.t('access.tab.users') }} <span class="mono">{{ users().length }}</span></button>
     <button type="button" role="tab" class="seg" [attr.aria-pressed]="tab() === 'groups'" [attr.aria-selected]="tab() === 'groups'" (click)="tab.set('groups')">{{ i18n.t('access.tab.groups') }} <span class="mono">{{ groups().length }}</span></button>
   </span>
-  @if (tab() === 'users') {
+  @if (tab() === 'users' && full()) {
     <button type="button" class="aa-btn" (click)="importCsv()"><mat-icon>upload_file</mat-icon>{{ i18n.t('csvImport.open') }}</button>
   }
   <button type="button" class="aa-btn aa-btn--primary" (click)="startCreate(tab() === 'users' ? 'user' : 'group')">
@@ -65,9 +65,11 @@
           <label>{{ i18n.t('access.form.email') }}<input class="aa-input" type="email" name="email" [(ngModel)]="userForm.email" required autocomplete="off" /></label>
           <label>{{ i18n.t('access.form.password') }}<input class="aa-input" type="password" name="password" [(ngModel)]="userForm.password" required autocomplete="new-password" /></label>
           <p class="aa__muted">{{ i18n.t('access.form.passwordHint') }}</p>
-          <label>{{ i18n.t('access.col.role') }}
-            <select class="aa-input" name="role" [(ngModel)]="userForm.role">@for (r of roles; track r) { <option [value]="r">{{ i18n.t(roleKey(r)) }}</option> }</select>
-          </label>
+          @if (full()) {
+            <label>{{ i18n.t('access.col.role') }}
+              <select class="aa-input" name="role" [(ngModel)]="userForm.role">@for (r of roles; track r) { <option [value]="r">{{ i18n.t(roleKey(r)) }}</option> }</select>
+            </label>
+          }
           <div class="aa-form__actions">
             <button type="button" class="aa-btn" (click)="creating.set(null)">{{ i18n.t('access.cancel') }}</button>
             <button type="submit" class="aa-btn aa-btn--primary" [disabled]="busy()">{{ i18n.t('access.create') }}</button>
@@ -88,16 +90,18 @@
             <input id="aa-birthday" class="aa-input mono aa__birthday" type="date" [max]="today" [value]="user.birthday ?? ''" (change)="setBirthday(user, $any($event.target).value)" />
             <span class="aa__muted">{{ i18n.t('access.birthdayHint') }}</span>
           </div>
-          <div class="aa-panel__block">
-            <span class="aa__label">{{ i18n.t('access.col.role') }}</span>
-            <span class="aa__seg-row">
-              @for (r of roleOptions; track r) {
-                <button type="button" class="seg" [attr.aria-pressed]="roleOf(user) === r" [disabled]="roleDisabled(user, r)" (click)="setRole(user, r)">{{ i18n.t(roleKey(r)) }}</button>
-              }
-            </span>
-            <span class="aa__muted">{{ i18n.t(roleHintKey(roleOf(user))) }}</span>
-            @if (isMe()) { <span class="aa__muted">{{ i18n.t('access.selfNote') }}</span> }
-          </div>
+          @if (full()) {
+            <div class="aa-panel__block">
+              <span class="aa__label">{{ i18n.t('access.col.role') }}</span>
+              <span class="aa__seg-row">
+                @for (r of roleOptions; track r) {
+                  <button type="button" class="seg" [attr.aria-pressed]="roleOf(user) === r" [disabled]="roleDisabled(user, r)" (click)="setRole(user, r)">{{ i18n.t(roleKey(r)) }}</button>
+                }
+              </span>
+              <span class="aa__muted">{{ i18n.t(roleHintKey(roleOf(user))) }}</span>
+              @if (isMe()) { <span class="aa__muted">{{ i18n.t('access.selfNote') }}</span> }
+            </div>
+          }
           <div class="aa-panel__block">
             <span class="aa__label">{{ i18n.t('access.place.title') }}</span>
             @if (draft(); as d) {
@@ -122,10 +126,14 @@
                 </div>
               }
               <span class="aa__muted">{{ i18n.t('access.place.hint') }}</span>
-              <span class="aa__label aa__label--gap">{{ i18n.t('access.place.extras') }}</span>
-              @for (cap of extraCapabilities; track cap.code) {
-                @let on = d.extras.includes(cap.code);
-                <button type="button" class="aa-check" role="checkbox" [attr.aria-checked]="on" (click)="togglePlaceExtra(cap.code)"><mat-icon [class.aa-check--on]="on">{{ on ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>{{ i18n.t(cap.labelKey) }}</button>
+              @if (full()) {
+                <span class="aa__label aa__label--gap">{{ i18n.t('access.place.extras') }}</span>
+                @for (cap of extraCapabilities; track cap.code) {
+                  @let on = d.extras.includes(cap.code);
+                  <button type="button" class="aa-check" role="checkbox" [attr.aria-checked]="on" (click)="togglePlaceExtra(cap.code)"><mat-icon [class.aa-check--on]="on">{{ on ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>{{ i18n.t(cap.labelKey) }}</button>
+                }
+              } @else {
+                <span class="aa__muted">{{ i18n.t('access.deptAdminHint') }}</span>
               }
               <div class="aa-shape__preview">
                 <span class="aa__label">{{ i18n.t('access.menuPreview') }}</span>
@@ -146,7 +154,7 @@
             <span class="aa__label">{{ i18n.t('access.security') }}</span>
             <span class="aa__inline"><mat-icon [class.text-ok]="user.mfaEnabled" [class.text-warn]="!user.mfaEnabled">{{ user.mfaEnabled ? 'verified_user' : 'gpp_maybe' }}</mat-icon>{{ i18n.t(user.mfaEnabled ? 'access.mfaOn' : 'access.mfaOff') }}</span>
             @if (user.mustChangePassword) { <span class="aa__inline text-warn"><mat-icon>key</mat-icon>{{ i18n.t('access.pendingPassword') }}</span> }
-            @if (ldapOn()) {
+            @if (ldapOn() && full()) {
               <span class="aa__label aa__label--gap">{{ i18n.t('ldap.source') }}</span>
               <span class="aa__seg-row" role="group" [attr.aria-label]="i18n.t('ldap.source')">
                 <button type="button" class="seg" [attr.aria-pressed]="user.authSource !== 'local' && user.authSource !== 'both'" [disabled]="isMe()" (click)="setAuthSource(user, 'auto')">{{ i18n.t('ldap.source.auto') }}</button>
@@ -170,17 +178,21 @@
                 <button type="button" class="aa-btn" (click)="setActive(user, true)">{{ i18n.t('access.activate') }}</button>
               }
             </span>
-            <app-user-retire [userId]="user.id" [name]="user.fullName || user.username" [active]="user.active" [isMe]="isMe()"
-              (block)="setActive(user, false)" (removed)="onRemoved(user, $event)" (anonymized)="onAnonymized()" />
+            @if (full()) {
+              <app-user-retire [userId]="user.id" [name]="user.fullName || user.username" [active]="user.active" [isMe]="isMe()"
+                (block)="setActive(user, false)" (removed)="onRemoved(user, $event)" (anonymized)="onAnonymized()" />
+            }
           </div>
         </div>
       </section>
     }
   </div>
   <!-- Correos de cumpleaños (en el legacy, en la pantalla de Usuarios). -->
-  <app-admin-birthdays />
-  <app-admin-password-policy />
-  <app-admin-retention />
+  @if (full()) {
+    <app-admin-birthdays />
+    <app-admin-password-policy />
+    <app-admin-retention />
+  }
 } @else {
   @if (creating() === 'group') {
     <section class="aa-card">

@@ -30,6 +30,11 @@ SELECT
     + (SELECT count(*) FROM playbook_items WHERE area_id = $1::uuid)
     + (SELECT count(*) FROM api_keys WHERE area_id = $1::uuid)
     + (SELECT count(*) FROM glpi_config WHERE area_id = $1::uuid)
+    + (SELECT count(*) FROM escalation_incidents WHERE area_id = $1::uuid)
+    + (SELECT count(*) FROM escalation_pools WHERE area_id = $1::uuid)
+    + (SELECT count(*) FROM raci_activities WHERE area_id = $1::uuid)
+    + (SELECT count(*) FROM work_shifts WHERE area_id = $1::uuid)
+    + (SELECT count(*) FROM report_history WHERE area_id = $1::uuid)
     + (SELECT count(*) FROM public_share_links WHERE $1::uuid = ANY(area_ids)))::int AS other
 `
 
@@ -108,6 +113,15 @@ WITH t AS (
 ), a AS (UPDATE assets SET area_id = $2::uuid WHERE area_id = $1::uuid
 ), tm AS (UPDATE teams SET area_id = $2::uuid WHERE area_id = $1::uuid
 ), ep AS (UPDATE escalation_policies SET area_id = $2::uuid WHERE area_id = $1::uuid
+), epa AS (
+  INSERT INTO escalation_policy_areas (policy_id, area_id)
+  SELECT policy_id, $2::uuid FROM escalation_policy_areas WHERE area_id = $1::uuid
+  ON CONFLICT DO NOTHING
+), ei AS (UPDATE escalation_incidents SET area_id = $2::uuid WHERE area_id = $1::uuid
+), epo AS (UPDATE escalation_pools SET area_id = $2::uuid WHERE area_id = $1::uuid
+), rac AS (UPDATE raci_activities SET area_id = $2::uuid WHERE area_id = $1::uuid
+), ws AS (UPDATE work_shifts SET area_id = $2::uuid WHERE area_id = $1::uuid
+), rh AS (UPDATE report_history SET area_id = $2::uuid WHERE area_id = $1::uuid
 ), mw AS (UPDATE maintenance_windows SET area_id = $2::uuid WHERE area_id = $1::uuid
 ), ms AS (UPDATE maintenance_window_series SET area_id = $2::uuid WHERE area_id = $1::uuid
 ), ar AS (UPDATE asset_responsibles SET area_id = $2::uuid WHERE area_id = $1::uuid

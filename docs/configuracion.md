@@ -31,8 +31,12 @@ Sin estas, el servidor no arranca y escribe en el log cuál falta.
 | --- | --- | --- |
 | `PUBLIC_BASE_URL` | `http://localhost` (en el compose: `http://127.0.0.1:8081`) | Dirección pública de la aplicación. Se usa en los enlaces de los correos (restablecer contraseña, enlace público de tickets, dotación compartida). |
 | `COMPLEMENTS_PUBLIC_URL` | `http://127.0.0.1:8082` | Dirección pública del origen aislado de los complementos. Debe ser **otro origen** que la app (otro puerto u otro subdominio). |
-| `APP_PORT` | `8081` | Puerto del servidor por el que se entra a la app. Debe ser el de `PUBLIC_BASE_URL`. |
-| `COMPLEMENTS_PORT` | `8082` | Puerto del servidor para los complementos. Debe ser el de `COMPLEMENTS_PUBLIC_URL`. |
+| `HTTP_BIND_PORT` | `8081` | Puerto del servidor por el que se entra a la app por HTTP. Debe ser el de `PUBLIC_BASE_URL`. El nombre antiguo `APP_PORT` sigue valiendo si este no está. |
+| `HTTPS_BIND_PORT` | `8443` | Puerto del servidor para la app por HTTPS. Solo responde si hay certificado en `TLS_DIR`. |
+| `COMPLEMENTS_BIND_PORT` | `8082` | Puerto del servidor para los complementos. Debe ser el de `COMPLEMENTS_PUBLIC_URL`. El nombre antiguo `COMPLEMENTS_PORT` sigue valiendo si este no está. |
+| `COMPLEMENTS_HTTPS_BIND_PORT` | `8444` | Puerto del servidor para los complementos por HTTPS. Si la app va por HTTPS, `COMPLEMENTS_PUBLIC_URL` debe usar este puerto con `https://`: el navegador bloquea el contenido mixto. |
+| `TLS_DIR` | `./certs` | Carpeta del servidor con el certificado propio y su llave (PEM). Se monta de solo lectura en el proxy. Sin certificado, el proxy queda solo por HTTP. |
+| `TLS_CERT_FILE`, `TLS_KEY_FILE` | `cert.pem`, `key.pem` | Nombres del certificado (con la cadena intermedia) y de la llave dentro de `TLS_DIR`. |
 | `CADDY_BIND_ADDR` | `127.0.0.1` | Dónde escucha el proxy: `127.0.0.1` solo el propio equipo; `0.0.0.0` toda la red. |
 | `BACKUP_DIR` | En el compose: `/backups`, en el volumen `bitacora-backups` | Carpeta de las copias de seguridad. Sobrevive al recrear el contenedor; en producción conviene además una carpeta del servidor (ver [instalacion.md](instalacion.md#paso-4-publicar-los-puertos-y-guardar-los-respaldos-fuera-del-contenedor)). |
 

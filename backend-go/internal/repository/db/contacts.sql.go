@@ -12,6 +12,50 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const bulkSoftDeleteContacts = `-- name: BulkSoftDeleteContacts :execrows
+UPDATE contacts SET active = false, updated_at = now()
+WHERE id = ANY($1::uuid[]) AND active AND source <> 'user_sync'
+`
+
+// Borrado lógico masivo. Los contactos sincronizados desde Usuarios no se tocan.
+func (q *Queries) BulkSoftDeleteContacts(ctx context.Context, ids []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkSoftDeleteContacts, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const bulkUpdateContacts = `-- name: BulkUpdateContacts :execrows
+UPDATE contacts SET
+  organization_id = COALESCE($1::uuid, organization_id),
+  scope = COALESCE($2::contact_scope, scope),
+  kind = COALESCE($3::text, kind),
+  updated_at = now()
+WHERE id = ANY($4::uuid[]) AND active AND source <> 'user_sync'
+`
+
+type BulkUpdateContactsParams struct {
+	OrganizationID pgtype.UUID      `json:"organization_id"`
+	Scope          NullContactScope `json:"scope"`
+	Kind           pgtype.Text      `json:"kind"`
+	Ids            []uuid.UUID      `json:"ids"`
+}
+
+// Mueve de organización y/o cambia el ámbito o el tipo de varios contactos a la vez; lo que viene NULL no cambia.
+func (q *Queries) BulkUpdateContacts(ctx context.Context, arg BulkUpdateContactsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkUpdateContacts,
+		arg.OrganizationID,
+		arg.Scope,
+		arg.Kind,
+		arg.Ids,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const clearPreferredContactChannel = `-- name: ClearPreferredContactChannel :exec
 UPDATE contact_channels SET preferred = false WHERE contact_id = $1 AND preferred
 `
@@ -707,45 +751,6 @@ func (q *Queries) UpdateContact(ctx context.Context, arg UpdateContactParams) (i
 		arg.Kind,
 		arg.ID,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const bulkSoftDeleteContacts = `-- name: BulkSoftDeleteContacts :execrows
-UPDATE contacts SET active = false, updated_at = now()
-WHERE id = ANY($1::uuid[]) AND active AND source <> 'user_sync'
-`
-
-// Borrado lógico masivo. Los contactos sincronizados desde Usuarios no se tocan.
-func (q *Queries) BulkSoftDeleteContacts(ctx context.Context, ids []uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, bulkSoftDeleteContacts, ids)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const bulkUpdateContacts = `-- name: BulkUpdateContacts :execrows
-UPDATE contacts SET
-  organization_id = COALESCE($1::uuid, organization_id),
-  scope = COALESCE($2::contact_scope, scope),
-  kind = COALESCE($3::text, kind),
-  updated_at = now()
-WHERE id = ANY($4::uuid[]) AND active AND source <> 'user_sync'
-`
-
-type BulkUpdateContactsParams struct {
-	OrganizationID pgtype.UUID      `json:"organization_id"`
-	Scope          NullContactScope `json:"scope"`
-	Kind           pgtype.Text      `json:"kind"`
-	Ids            []uuid.UUID      `json:"ids"`
-}
-
-// Mueve de organización y/o cambia el ámbito o el tipo de varios contactos a la vez; lo que viene NULL no cambia.
-func (q *Queries) BulkUpdateContacts(ctx context.Context, arg BulkUpdateContactsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, bulkUpdateContacts, arg.OrganizationID, arg.Scope, arg.Kind, arg.Ids)
 	if err != nil {
 		return 0, err
 	}

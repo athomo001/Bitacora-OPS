@@ -62,7 +62,7 @@ func (h *EntriesHandler) glpiCreateTarget(w http.ResponseWriter, r *http.Request
 		return db.GetEntryRow{}, cfg, uuid.Nil, false
 	}
 	e, err := h.Queries.GetEntry(ctx, id)
-	if err != nil {
+	if err != nil || !canSeeEntryScope(ctx, e.Scope) {
 		problemdetails.Write(w, r, 404, "not-found", "entrada no encontrada")
 		return e, cfg, uuid.Nil, false
 	}

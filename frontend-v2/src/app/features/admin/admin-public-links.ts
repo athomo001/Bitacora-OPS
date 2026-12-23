@@ -160,7 +160,7 @@ export class AdminPublicLinksComponent implements OnInit {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly needsAreas = computed(() => this.kind() === 'guards' || this.kind() === 'tickets');
+  protected readonly needsAreas = computed(() => this.kind() === 'guards' || this.kind() === 'tickets' || this.kind() === 'telework');
   protected readonly canCreate = computed(() => {
     if (!this.name().trim()) return false;
     if (this.needsAreas()) return this.areaIds().length > 0;

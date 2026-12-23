@@ -2,7 +2,7 @@
 
 > Generado por `backend-go/cmd/er-docs` desde `backend-go/sql/schema/0001_init_schema.sql`, el esquema que usa sqlc, con todas las migraciones aplicadas. **No se edita a mano**: si cambia el esquema, se regenera con `go run ./cmd/er-docs` desde `backend-go/`.
 
-129 tablas en PostgreSQL, agrupadas en 17 dominios. Notación pata de gallo: `||` uno, `|o` / `o|` cero o uno, `o{` cero o muchos. La etiqueta de cada línea es la columna que hace la referencia.
+133 tablas en PostgreSQL, agrupadas en 17 dominios. Notación pata de gallo: `||` uno, `|o` / `o|` cero o uno, `o{` cero o muchos. La etiqueta de cada línea es la columna que hace la referencia.
 
 - Cada entidad muestra todas sus columnas salvo `created_at` y `updated_at`. `PK` clave primaria, `FK` referencia a otra tabla, `UK` valor único.
 - Las tablas de otros dominios aparecen como cajas sin columnas: son la misma tabla, dibujada donde se une.
@@ -11,11 +11,11 @@
 
 ## Índice
 
-1. [Usuarios, acceso y permisos](#1-usuarios-acceso-y-permisos) — 12 tablas
-2. [Territorio, organizaciones y activos](#2-territorio-organizaciones-y-activos) — 18 tablas
+1. [Usuarios, acceso y permisos](#1-usuarios-acceso-y-permisos) — 13 tablas
+2. [Territorio, organizaciones y activos](#2-territorio-organizaciones-y-activos) — 19 tablas
 3. [Directorio de contactos](#3-directorio-de-contactos) — 2 tablas
 4. [Ticketera](#4-ticketera) — 8 tablas
-5. [Equipos y escalamiento](#5-equipos-y-escalamiento) — 15 tablas
+5. [Equipos y escalamiento](#5-equipos-y-escalamiento) — 16 tablas
 6. [Turnos, guardias y dotación](#6-turnos-guardias-y-dotación) — 11 tablas
 7. [Agenda](#7-agenda) — 8 tablas
 8. [Gestión CSM](#8-gestión-csm) — 11 tablas
@@ -24,7 +24,7 @@
 11. [Checklists](#11-checklists) — 4 tablas
 12. [Bitácora](#12-bitácora) — 6 tablas
 13. [Reportes y avisos por cliente](#13-reportes-y-avisos-por-cliente) — 5 tablas
-14. [Auditoría, notas y alertas de sala](#14-auditoría-notas-y-alertas-de-sala) — 4 tablas
+14. [Auditoría, notas y alertas de sala](#14-auditoría-notas-y-alertas-de-sala) — 5 tablas
 15. [Configuración y respaldos](#15-configuración-y-respaldos) — 6 tablas
 16. [Complementos](#16-complementos) — 5 tablas
 17. [Ingesta de alertas (después del corte)](#17-ingesta-de-alertas-después-del-corte) — 2 tablas
@@ -115,6 +115,10 @@ erDiagram
         text name
         int sort_order
     }
+    DEPARTMENT_ADMINS {
+        uuid department_id PK, FK
+        uuid user_id PK, FK
+    }
     LEVELS {
         uuid id PK
         text code UK
@@ -169,12 +173,14 @@ erDiagram
     DEPARTMENTS |o--o{ AREAS : "department_id"
     DEPARTMENTS |o--o{ USERS : "ldap_department_id"
     DEPARTMENTS |o--o| PERMISSION_GROUPS : "department_id"
+    DEPARTMENTS ||--o{ DEPARTMENT_ADMINS : "department_id"
     DEPARTMENTS ||--o{ LDAP_RULES : "department_id"
     LEVELS |o--o{ LDAP_RULES : "level_id"
     LEVELS |o--o{ PERMISSION_GROUPS : "level_id"
     PERMISSION_GROUPS ||--o{ PERMISSION_GROUP_AREAS : "permission_group_id"
     PERMISSION_GROUPS ||--o{ USER_PERMISSION_GROUPS : "permission_group_id"
     TICKET_NUMBER_SERIES |o--o{ AREAS : "ticket_series_id"
+    USERS ||--o{ DEPARTMENT_ADMINS : "user_id"
     USERS ||--o{ PRIVACY_ACCEPTANCES : "user_id"
     USERS ||--o{ TOKEN_DENYLIST : "user_id"
     USERS ||--o{ USER_PERMISSION_GROUPS : "user_id"
@@ -220,11 +226,16 @@ erDiagram
         date service_start_date
         date renewal_date
         int sla_target
+        boolean all_departments
     }
     ORGANIZATION_LOGOS {
         uuid organization_id PK, FK
         bytea logo
         text logo_type
+    }
+    ORGANIZATION_DEPARTMENTS {
+        uuid organization_id PK, FK
+        uuid department_id PK, FK
     }
     SERVICES {
         uuid id PK
@@ -428,6 +439,7 @@ erDiagram
     ASSET_GROUPS |o--o{ ASSETS : "group_id"
     ASSET_KINDS |o--o{ ASSETS : "kind_code"
     CATALOG_LOG_SOURCES |o--o{ ASSETS : "log_source_id"
+    DEPARTMENTS ||--o{ ORGANIZATION_DEPARTMENTS : "department_id"
     ENTRIES |o--o{ GLPI_OUTBOX : "entry_id"
     ENTRY_COMMENTS |o--o{ GLPI_OUTBOX : "entry_comment_id"
     ORGANIZATIONS |o--o{ ASSETS : "client_id"
@@ -435,6 +447,7 @@ erDiagram
     ORGANIZATIONS |o--o{ ASSET_GROUPS : "client_id"
     ORGANIZATIONS |o--o{ ASSET_RESPONSIBLES : "organization_id"
     ORGANIZATIONS |o--o{ ORGANIZATIONS : "via_organization_id"
+    ORGANIZATIONS ||--o{ ORGANIZATION_DEPARTMENTS : "organization_id"
     ORGANIZATIONS ||--o{ SERVICES : "organization_id"
     ORGANIZATIONS ||--o| ORGANIZATION_LOGOS : "organization_id"
     ORGANIZATION_TYPES ||--o{ ORGANIZATIONS : "type"
@@ -736,6 +749,10 @@ erDiagram
         text reminder
         uuid area_id FK
     }
+    ESCALATION_POLICY_AREAS {
+        uuid policy_id PK, FK
+        uuid area_id PK, FK
+    }
     ESCALATION_STEPS {
         uuid id PK
         uuid policy_id FK
@@ -750,6 +767,7 @@ erDiagram
         uuid organization_id FK
         text name
         boolean active
+        uuid area_id FK
     }
     ESCALATION_POOL_MEMBERS {
         uuid id PK
@@ -771,6 +789,7 @@ erDiagram
         uuid closed_by FK
         timestamptz closed_at
         uuid entry_id FK
+        uuid area_id FK
     }
     ESCALATION_INCIDENT_NOTES {
         uuid id PK
@@ -843,6 +862,7 @@ erDiagram
         text activity
         text notes
         boolean active
+        uuid area_id FK
     }
     RACI_ASSIGNMENTS {
         uuid id PK
@@ -855,7 +875,11 @@ erDiagram
     AREAS |o--o{ MAINTENANCE_WINDOWS : "area_id"
     AREAS |o--o{ MAINTENANCE_WINDOW_SERIES : "area_id"
     AREAS |o--o{ TEAMS : "area_id"
+    AREAS ||--o{ ESCALATION_INCIDENTS : "area_id"
     AREAS ||--o{ ESCALATION_POLICIES : "area_id"
+    AREAS ||--o{ ESCALATION_POLICY_AREAS : "area_id"
+    AREAS ||--o{ ESCALATION_POOLS : "area_id"
+    AREAS ||--o{ RACI_ACTIVITIES : "area_id"
     ASSETS |o--o{ ESCALATION_INCIDENTS : "asset_id"
     ASSETS |o--o{ ESCALATION_POLICIES : "asset_id"
     ASSETS |o--o{ MAINTENANCE_WINDOWS : "asset_id"
@@ -868,6 +892,7 @@ erDiagram
     ESCALATION_INCIDENTS |o--o{ ESCALATION_ACTION_LOGS : "incident_id"
     ESCALATION_INCIDENTS ||--o{ ESCALATION_INCIDENT_NOTES : "incident_id"
     ESCALATION_POLICIES |o--o{ ESCALATION_ACTION_LOGS : "policy_id"
+    ESCALATION_POLICIES ||--o{ ESCALATION_POLICY_AREAS : "policy_id"
     ESCALATION_POLICIES ||--o{ ESCALATION_STEPS : "policy_id"
     ESCALATION_POOLS |o--o{ TEAM_MEMBERS : "pool_id"
     ESCALATION_POOLS ||--o{ ESCALATION_POOL_MEMBERS : "pool_id"
@@ -926,6 +951,7 @@ erDiagram
         boolean email_include_entries
         text email_subject_template
         int sort_order
+        uuid area_id FK
     }
     WORK_SHIFT_MEMBERS {
         uuid id PK
@@ -1044,6 +1070,7 @@ erDiagram
         uuid organization_id FK
     }
 
+    AREAS ||--o{ WORK_SHIFTS : "area_id"
     CHECKLIST_TEMPLATES |o--o{ WORK_SHIFTS : "checklist_template_end_id"
     CHECKLIST_TEMPLATES |o--o{ WORK_SHIFTS : "checklist_template_start_id"
     ORGANIZATIONS |o--o{ PUBLIC_SHARE_LINKS : "organization_id"
@@ -1647,6 +1674,7 @@ erDiagram
         text error
         uuid sent_by FK
         text sent_by_username
+        uuid area_id FK
     }
     REPORT_OPERATION_TYPES {
         uuid id PK
@@ -1688,6 +1716,7 @@ erDiagram
         timestamptz acked_at
     }
 
+    AREAS ||--o{ REPORT_HISTORY : "area_id"
     CLIENT_ALERT_RULES ||--o{ CLIENT_ALERT_ACKS : "rule_id"
     ORGANIZATIONS |o--o{ REPORT_HISTORY : "organization_id"
     ORGANIZATIONS ||--o{ CLIENT_ALERT_RULES : "organization_id"
@@ -1730,6 +1759,11 @@ erDiagram
         text content
         uuid last_edited_by FK
     }
+    DEPARTMENT_NOTES {
+        uuid department_id PK, FK
+        text content
+        uuid last_edited_by FK
+    }
     PERSONAL_NOTES {
         uuid id PK
         uuid user_id FK, UK
@@ -1753,6 +1787,7 @@ erDiagram
         uuid created_by FK
     }
 
+    DEPARTMENTS ||--o| DEPARTMENT_NOTES : "department_id"
     MESSAGE_TEMPLATES |o--o{ SCHEDULED_ALERTS : "suggested_template_id"
     USERS |o--o{ AUDIT_LOG : "actor_user_id"
     USERS |o--o{ SCHEDULED_ALERTS : "target_user_id"

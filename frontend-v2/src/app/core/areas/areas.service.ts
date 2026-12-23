@@ -35,6 +35,12 @@ export interface AreaUsage {
 }
 
 /** Un departamento (spec/16 §3.5.1): agrupa áreas, con su jefatura y las que comparten equipo. */
+export interface CsmPerson {
+  id: string;
+  name: string;
+  all?: boolean;
+}
+
 export interface Department {
   id: string;
   name: string;
@@ -42,6 +48,8 @@ export interface Department {
   areas: string[];
   shared: string[];
   leads: { id: string; name: string }[];
+  /** Admins del departamento: administran la gente y los grupos de sus áreas. */
+  admins?: { id: string; name: string }[];
   /** Las CSM asignadas y a qué áreas va cada una (vacío = todas las del departamento). */
   csms: { id: string; name: string; areas: string[] }[];
 }
@@ -160,13 +168,22 @@ export class AreasService {
     return (await firstValueFrom(this.http.put<ApiEnvelope<Department>>(`/api/departments/${id}/leads`, { userIds }))).data;
   }
 
+  async setDepartmentAdmins(id: string, userIds: string[]): Promise<Department> {
+    return (await firstValueFrom(this.http.put<ApiEnvelope<Department>>(`/api/departments/${id}/admins`, { userIds }))).data;
+  }
+
   async deleteDepartment(id: string): Promise<void> {
     await firstValueFrom(this.http.delete(`/api/departments/${id}`));
   }
 
-  /** Quienes están marcados como CSM (Usuarios y grupos → permisos extra). */
-  async csmPeople(): Promise<{ id: string; name: string }[]> {
-    return (await firstValueFrom(this.http.get<ApiEnvelope<{ id: string; name: string }[]>>('/api/departments/csm-people'))).data;
+  /** Quienes están marcados como CSM (Usuarios y grupos → permisos extra); all: ve todos los departamentos. */
+  async csmPeople(): Promise<CsmPerson[]> {
+    return (await firstValueFrom(this.http.get<ApiEnvelope<CsmPerson[]>>('/api/departments/csm-people'))).data;
+  }
+
+  /** Las CSM que ven todos los departamentos (las demás, lo asignado en cada uno). */
+  async setCSMAll(ids: string[]): Promise<CsmPerson[]> {
+    return (await firstValueFrom(this.http.put<ApiEnvelope<CsmPerson[]>>('/api/departments/csm-all', { ids }))).data;
   }
 
   /** Las CSM del departamento y a qué áreas va cada una (vacío = todas). */

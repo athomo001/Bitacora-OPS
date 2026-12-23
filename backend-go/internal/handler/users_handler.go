@@ -21,8 +21,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// UsersHandler cubre /api/users/* (admin) — spec/04-contratos-api.md
-// sección Usuarios.
+// UsersHandler cubre /api/users/* — spec/04-contratos-api.md sección
+// Usuarios. Listar, crear y editar también lo hace el admin de departamento,
+// con la gente de sus áreas (spec/16 §3.7.2); lo demás es del admin.
 type UsersHandler struct {
 	Queries *db.Queries
 	// Pool: eliminar va en su propia transacción (si la base lo rechaza por
@@ -34,6 +35,10 @@ type UsersHandler struct {
 
 func (h *UsersHandler) List(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	scope, ok := userAdminScope(w, r, h.Queries)
+	if !ok {
+		return
+	}
 
 	var roleFilter db.NullUserRole
 	if role := r.URL.Query().Get("role"); role != "" {
@@ -49,8 +54,24 @@ func (h *UsersHandler) List(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo listar usuarios")
 		return
 	}
+	// El admin de departamento ve a la gente con rol usuario de sus áreas y a
+	// la que todavía no tiene área.
+	codesOf := map[uuid.UUID][]string{}
+	if !scope.all {
+		rows, err := h.Queries.ListUsersAreaCodes(ctx)
+		if err != nil {
+			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo listar usuarios")
+			return
+		}
+		for _, row := range rows {
+			codesOf[row.UserID] = row.Codes
+		}
+	}
 	dtos := make([]UserDTO, 0, len(users))
 	for _, u := range users {
+		if !scope.all && (u.Role != db.UserRoleUser || !scope.managesCodes(codesOf[u.ID])) {
+			continue
+		}
 		dtos = append(dtos, toUserDTO(u))
 	}
 	writeData(w, http.StatusOK, dtos)
@@ -68,6 +89,10 @@ type createUserRequest struct {
 
 func (h *UsersHandler) Create(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	scope, ok := userAdminScope(w, r, h.Queries)
+	if !ok {
+		return
+	}
 	var req createUserRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "cuerpo de la request inválido")
@@ -80,6 +105,10 @@ func (h *UsersHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	if !validUserRole(req.Role) {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "rol inválido")
+		return
+	}
+	if !scope.all && req.Role != string(db.UserRoleUser) {
+		problemdetails.Write(w, r, http.StatusForbidden, "forbidden", "el admin de departamento solo crea cuentas con rol usuario")
 		return
 	}
 	if !directory.ValidEmail(req.Email) {
@@ -138,14 +167,23 @@ type patchUserRequest struct {
 
 func (h *UsersHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	id, err := uuid.Parse(r.PathValue("id"))
-	if err != nil {
-		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "id inválido")
+	scope, ok := userAdminScope(w, r, h.Queries)
+	if !ok {
 		return
 	}
+	target, ok := managedUser(w, r, h.Queries, scope)
+	if !ok {
+		return
+	}
+	id := target.ID
 	var req patchUserRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "cuerpo de la request inválido")
+		return
+	}
+	// El rol, el super admin y el origen de la contraseña los cambia el admin.
+	if !scope.all && ((req.Role != nil && *req.Role != string(db.UserRoleUser)) || req.SuperAdmin != nil || req.AuthSource != nil) {
+		problemdetails.Write(w, r, http.StatusForbidden, "forbidden", "el rol y el origen de la contraseña los cambia el admin")
 		return
 	}
 
@@ -453,6 +491,9 @@ func sendForceResetNotice(sender *mail.Sender, appTitle string, u db.User) error
 // Cargos es GET /api/users/cargos (admin): los cargos en uso y cuántas
 // personas activas tiene cada uno (a quién avisa la alerta NOK del checklist).
 func (h *UsersHandler) Cargos(w http.ResponseWriter, r *http.Request) {
+	if _, ok := userAdminScope(w, r, h.Queries); !ok {
+		return
+	}
 	rows, err := h.Queries.ListCargoLabelCounts(r.Context())
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer los cargos")

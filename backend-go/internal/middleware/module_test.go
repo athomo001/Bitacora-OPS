@@ -66,6 +66,40 @@ func TestRequireModule_UserInScopePasses(t *testing.T) {
 	}
 }
 
+// RequireOperational deja pasar al Operativo de SOC/NOC, al admin y al auditor,
+// y deja en el contexto qué ámbito ve cada uno.
+func TestRequireOperational_DejaElAlcance(t *testing.T) {
+	both := modules.Flags{SOC: true, NOC: true}
+	cases := []struct {
+		name   string
+		role   string
+		scopes []string
+		want   int
+		scope  modules.Scope
+	}{
+		{"operativo SOC", "user", []string{"soc"}, http.StatusOK, modules.ScopeSOC},
+		{"operativo NOC", "user", []string{"noc"}, http.StatusOK, modules.ScopeNOC},
+		{"admin ve todo", "admin", nil, http.StatusOK, modules.ScopeBoth},
+		{"auditor ve todo", "auditor", nil, http.StatusOK, modules.ScopeBoth},
+		{"otra área (TI) no entra", "user", []string{"ti"}, http.StatusForbidden, modules.ScopeNone},
+		{"sin áreas no entra", "user", nil, http.StatusForbidden, modules.ScopeNone},
+	}
+	for _, c := range cases {
+		var got modules.Scope
+		h := RequireOperational(fakeModuleAccess{flags: both, scopes: c.scopes})(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got, _ = ModuleScopeFromContext(r.Context())
+			w.WriteHeader(http.StatusOK)
+		}))
+		req := httptest.NewRequest(http.MethodGet, "/api/entries", nil)
+		req = req.WithContext(WithUser(req.Context(), AuthenticatedUser{ID: uuid.New(), Role: c.role}))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != c.want || (c.want == http.StatusOK && got != c.scope) {
+			t.Errorf("%s: status %d alcance %v, want %d %v", c.name, rec.Code, got, c.want, c.scope)
+		}
+	}
+}
+
 type fakeAreas []string
 
 func (f fakeAreas) UserAreaCodes(context.Context, uuid.UUID) ([]string, error) { return f, nil }

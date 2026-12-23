@@ -1030,7 +1030,7 @@ FROM users u
 JOIN user_permission_groups upg ON upg.user_id = u.id
 JOIN permission_groups pg ON pg.id = upg.permission_group_id AND pg.active AND pg.profile = 'gestion'
 WHERE u.active AND u.id IS DISTINCT FROM $1::uuid
-  AND (NOT EXISTS (SELECT 1 FROM management_scopes s WHERE s.user_id = u.id)
+  AND (EXISTS (SELECT 1 FROM management_scopes s WHERE s.user_id = u.id AND s.department_id IS NULL AND s.area_id IS NULL)
     OR EXISTS (
       SELECT 1 FROM management_scopes s
       JOIN areas a ON a.id = s.area_id OR a.department_id = s.department_id
@@ -1041,8 +1041,8 @@ WHERE u.active AND u.id IS DISTINCT FROM $1::uuid
 `
 
 // Quién valida la certificación de una persona: el perfil Gestión (la CSM)
-// sin alcance, o con alguna de las áreas de la persona en su alcance. Nunca
-// la persona misma. Sin cuenta (NULL), solo las CSM sin alcance.
+// que ve todo (fila «todo», 000080), o con alguna de las áreas de la persona
+// en su alcance. Nunca la persona misma. Sin cuenta (NULL), solo las que ven todo.
 func (q *Queries) ListGoalValidators(ctx context.Context, personID pgtype.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listGoalValidators, personID)
 	if err != nil {

@@ -99,6 +99,12 @@
         </tbody>
       </table>
       @if (!entries().length && !loading()) { <p class="adm-empty">{{ i18n.t(hasFilters() ? 'entries.noMatch' : 'entries.empty') }}</p> }
+      @if (hasMore()) {
+        <div class="en__more">
+          <button type="button" class="adm-btn" [disabled]="loading()" (click)="loadMore()"><mat-icon>expand_more</mat-icon>{{ i18n.t('entries.more') }}</button>
+          <span class="mono adm-small adm-secondary">{{ entries().length }} / {{ total() }}</span>
+        </div>
+      }
     </div>
 
     <!-- Redactor fijo abajo (artboard: "Redactar entrada rápida (Alt+N) · Ámbito") -->
@@ -383,8 +389,15 @@
         </div>
         <div class="en__side-body en__notes">
           @if (notesTab() === 'admin') {
-            <p class="adm-hint">{{ i18n.t('entries.boardHint') }}</p>
-            @if (perms.isAdmin()) {
+            @if (board(); as b) {
+              @if ((b.departments ?? []).length > 1) {
+                <select class="adm-input" [attr.aria-label]="i18n.t('entries.boardDepartment')" [ngModel]="b.departmentId" (ngModelChange)="switchBoard($event)">
+                  @for (d of b.departments; track d.id) { <option [value]="d.id">{{ d.name }}</option> }
+                </select>
+              }
+            }
+            <p class="adm-hint">{{ board()?.departmentName ? i18n.tf('entries.boardHintDept', board()!.departmentName!) : i18n.t('entries.boardHint') }}</p>
+            @if (board()?.canEdit) {
               <textarea class="adm-input en__note-area" [attr.aria-label]="i18n.t('entries.board')" [ngModel]="adminNotes()" (ngModelChange)="onAdminNotesChange($event)"></textarea>
               <span class="adm-hint">{{ i18n.t(notesSaved().admin ? 'entries.notesSaved' : 'entries.notesAutosave') }}</span>
             } @else {

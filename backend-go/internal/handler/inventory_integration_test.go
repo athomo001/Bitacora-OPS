@@ -107,15 +107,19 @@ func TestInventory_FichaHistorialYBajas(t *testing.T) {
 	}
 	assetID := d.ID.String()
 
-	// Pedro (TI) es responsable: lo ve en «mi área» y lo puede editar.
+	// Pedro (TI) es responsable: lo ve en «mi área», pero lo edita solo el
+	// departamento dueño (spec/16 §3.7.4).
 	w = call(pedro, h.List, "GET", "/api/inventory?scope=mine&q=srv-"+n, nil, "")
 	if !strings.Contains(w.Body.String(), "srv-"+n) {
 		t.Errorf("TI responsable no ve el equipo: %s", w.Body)
 	}
+	in["attributes"] = map[string]string{"os": "Ubuntu Server", "os_version": "24.04", "ram_gb": "64", "virtualization": "Físico"}
+	if w = call(pedro, h.Update, "PUT", "/api/inventory/x", in, assetID); w.Code != 403 {
+		t.Fatalf("TI edita un equipo de Infra: %d %s", w.Code, w.Body)
+	}
 
 	// Editar: el cambio de versión y de RAM quedan solos en el historial.
-	in["attributes"] = map[string]string{"os": "Ubuntu Server", "os_version": "24.04", "ram_gb": "64", "virtualization": "Físico"}
-	w = call(pedro, h.Update, "PUT", "/api/inventory/x", in, assetID)
+	w = call(ana, h.Update, "PUT", "/api/inventory/x", in, assetID)
 	if w.Code != 200 {
 		t.Fatalf("editar: %d %s", w.Code, w.Body)
 	}
@@ -130,7 +134,7 @@ func TestInventory_FichaHistorialYBajas(t *testing.T) {
 	}
 	// Guardar sin cambios no anota nada.
 	before := len(created.Data.Events)
-	w = call(pedro, h.Update, "PUT", "/api/inventory/x", in, assetID)
+	w = call(ana, h.Update, "PUT", "/api/inventory/x", in, assetID)
 	_ = json.Unmarshal(w.Body.Bytes(), &created)
 	if len(created.Data.Events) != before {
 		t.Errorf("sin cambios no debería anotar: %d → %d", before, len(created.Data.Events))

@@ -558,8 +558,14 @@ func (h *EscalationHandler) resolveVisible(w http.ResponseWriter, r *http.Reques
 			if !ok {
 				return nil, false
 			}
-			if !acc.canView(acc.codeOf[p.AreaID]) {
+			codes, cerr := h.policyAreaCodes(r.Context(), acc, []db.EscalationPolicy{p})
+			switch {
+			case cerr != nil:
+				err = cerr
+			case !acc.seesAny(codes[p.ID]):
 				err = errNoPolicy
+			default:
+				res.CanEdit = acc.editsAny(codes[p.ID])
 			}
 		}
 	}
@@ -583,13 +589,6 @@ func (h *EscalationHandler) Resolve(w http.ResponseWriter, r *http.Request) {
 	res, ok := h.resolveVisible(w, r, s)
 	if !ok {
 		return
-	}
-	if res.PolicyID != nil {
-		if p, err := h.Queries.GetPolicy(r.Context(), *res.PolicyID); err == nil {
-			if acc, err := loadAreaAccess(r.Context(), h.Queries); err == nil {
-				res.CanEdit = acc.canEditEscalation(acc.codeOf[p.AreaID])
-			}
-		}
 	}
 	// Ver a quién llamar (nombres y teléfonos) es lectura de PII: auditada
 	// como en el legacy (escalation.view.contacts.read).

@@ -94,6 +94,14 @@ JOIN permission_groups pg ON pg.id = upg.permission_group_id AND pg.active
 JOIN permission_group_areas pa ON pa.permission_group_id = pg.id
 JOIN areas a ON a.id = pa.area_id AND a.code = $1;
 
+-- name: ListUserIDsInAreas :many
+-- Las personas de varias áreas (Dotación por departamento, 000082).
+SELECT DISTINCT upg.user_id
+FROM user_permission_groups upg
+JOIN permission_groups pg ON pg.id = upg.permission_group_id AND pg.active
+JOIN permission_group_areas pa ON pa.permission_group_id = pg.id
+WHERE pa.area_id = ANY(sqlc.arg('area_ids')::uuid[]);
+
 -- name: ListTeamCandidates :many
 -- Mi equipo → Agregar a alguien que ya existe: cuentas activas que todavía
 -- no están en el área, con las áreas en que ya están (el handler deja fuera

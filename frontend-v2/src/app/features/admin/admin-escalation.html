@@ -84,6 +84,19 @@
             </span>
             <span class="adm-small adm-muted">{{ i18n.t('escAdmin.ownerHint') }}</span>
           </div>
+          @if (sameDepartment(p); as others) {
+            @if (others.length) {
+              <div class="adm-field">
+                <span class="adm-label">{{ i18n.t('escAdmin.alsoAreas') }}</span>
+                <span class="ea__owner" role="group" [attr.aria-label]="i18n.t('escAdmin.alsoAreas')">
+                  @for (a of others; track a.code) {
+                    <button type="button" class="seg" [attr.aria-pressed]="(p.areas ?? []).includes(a.code)" [disabled]="busy()" (click)="toggleMark(p, a.code)">{{ a.name }}</button>
+                  }
+                </span>
+                <span class="adm-small adm-muted">{{ i18n.t('escAdmin.alsoHint') }}</span>
+              </div>
+            }
+          }
         </div>
       }
       <form class="ea__reminder" (ngSubmit)="saveReminder(p)">
@@ -118,6 +131,7 @@
       <label class="adm-field"><span class="adm-label">{{ i18n.t('orgs.code') }}</span><input class="adm-input mono" name="svcCode" placeholder="SIEM-A" [ngModel]="svcCode()" (ngModelChange)="svcCode.set($event)" /></label>
       <button type="submit" class="adm-btn adm-btn--primary" [disabled]="busy() || !svcOrg() || !svcName().trim()"><mat-icon>add</mat-icon>{{ i18n.t('escAdmin.createService') }}</button>
     </form>
+    @if (svcError(); as e) { <p class="adm-error" role="alert">{{ e }}</p> }
     <div class="adm-table-wrap">
       <table class="adm-table">
         <thead><tr><th>{{ i18n.t('escAdmin.service') }}</th><th>{{ i18n.t('orgs.code') }}</th><th>{{ i18n.t('orgs.type.client') }}</th><th><span class="sr-only">{{ i18n.t('escAdmin.svcActions') }}</span></th></tr></thead>
@@ -139,8 +153,15 @@
                 <td class="mono adm-secondary">{{ s.code }}</td>
                 <td>{{ s.organizationName }}</td>
                 <td class="ea__svc-actions">
-                  <button type="button" class="adm-btn" [disabled]="busy()" (click)="editService(s)">{{ i18n.t('orgs.edit') }}</button>
-                  <button type="button" class="adm-btn" [disabled]="busy()" (click)="toggleService(s)">{{ i18n.t(s.active ? 'escAdmin.svcDeactivate' : 'escAdmin.svcActivate') }}</button>
+                  @if (svcDeleting() === s.id) {
+                    <span class="adm-small">{{ i18n.tf('escAdmin.svcConfirmDelete', s.name) }}</span>
+                    <button type="button" class="adm-btn" (click)="svcDeleting.set(null)">{{ i18n.t('adminChecklist.cancel') }}</button>
+                    <button type="button" class="adm-btn adm-btn--danger" [disabled]="busy()" (click)="deleteService(s)">{{ i18n.t('escAdmin.svcDelete') }}</button>
+                  } @else {
+                    <button type="button" class="adm-btn" [disabled]="busy()" (click)="editService(s)">{{ i18n.t('orgs.edit') }}</button>
+                    <button type="button" class="adm-btn" [disabled]="busy()" (click)="toggleService(s)">{{ i18n.t(s.active ? 'escAdmin.svcDeactivate' : 'escAdmin.svcActivate') }}</button>
+                    <button type="button" class="adm-btn adm-btn--danger" [disabled]="busy()" [attr.aria-label]="i18n.t('escAdmin.svcDelete') + ' ' + s.name" (click)="svcError.set(null); svcDeleting.set(s.id)"><mat-icon>delete_outline</mat-icon></button>
+                  }
                 </td>
               </tr>
             }

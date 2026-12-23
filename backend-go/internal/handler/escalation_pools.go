@@ -26,6 +26,8 @@ type poolDTO struct {
 	Active           bool       `json:"active"`
 	Members          int64      `json:"members"`
 	UsedIn           int64      `json:"usedIn"`
+	// Area: el área dueña (000081); el pool se ve dentro de su departamento.
+	Area string `json:"area"`
 }
 
 type poolMemberDTO struct {
@@ -39,7 +41,11 @@ type poolMemberDTO struct {
 
 // ListPools es GET /api/escalation/pools.
 func (h *EscalationHandler) ListPools(w http.ResponseWriter, r *http.Request) {
-	rows, err := h.Queries.ListEscalationPools(r.Context())
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
+	rows, err := h.Queries.ListEscalationPools(r.Context(), acc.deptAreas())
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer los pools")
 		return
@@ -47,7 +53,7 @@ func (h *EscalationHandler) ListPools(w http.ResponseWriter, r *http.Request) {
 	out := make([]poolDTO, 0, len(rows))
 	for _, p := range rows {
 		out = append(out, poolDTO{ID: p.ID, Name: p.Name, OrganizationID: uuidPtr(p.OrganizationID), OrganizationName: textPtr(p.OrganizationName),
-			Active: p.Active, Members: p.Members, UsedIn: p.UsedIn})
+			Active: p.Active, Members: p.Members, UsedIn: p.UsedIn, Area: acc.codeOf[p.AreaID]})
 	}
 	writeData(w, http.StatusOK, out)
 }
@@ -58,6 +64,8 @@ type poolRequest struct {
 	// ClearOrganization deja el pool sin empresa (mezcla de varias).
 	ClearOrganization bool  `json:"clearOrganization"`
 	Active            *bool `json:"active"`
+	// Area: el área dueña por su código (000081); al crear, sin ella, SOC.
+	Area *string `json:"area"`
 }
 
 func poolName(raw *string) (string, bool) {
@@ -81,7 +89,19 @@ func (h *EscalationHandler) CreatePool(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "el pool necesita un nombre (hasta 80 caracteres), ej. TI")
 		return
 	}
-	p, err := h.Queries.CreateEscalationPool(ctx, db.CreateEscalationPoolParams{OrganizationID: optionalUUID(req.OrganizationID), Name: name})
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
+	code := "soc"
+	if req.Area != nil {
+		code = *req.Area
+	}
+	area, ok := areaByCode(w, r, acc, code)
+	if !ok {
+		return
+	}
+	p, err := h.Queries.CreateEscalationPool(ctx, db.CreateEscalationPoolParams{OrganizationID: optionalUUID(req.OrganizationID), Name: name, AreaID: area})
 	if isUniqueViolation(err) {
 		problemdetails.Write(w, r, http.StatusConflict, "duplicate", "ya hay un pool con ese nombre en esa empresa")
 		return
@@ -94,8 +114,8 @@ func (h *EscalationHandler) CreatePool(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo crear el pool")
 		return
 	}
-	h.AuditLog.Log(ctx, "escalation.pool.created", audit.LevelInfo, audit.Success(), map[string]any{"poolId": p.ID.String(), "name": p.Name})
-	writeData(w, http.StatusCreated, poolDTO{ID: p.ID, Name: p.Name, OrganizationID: uuidPtr(p.OrganizationID), Active: p.Active})
+	h.AuditLog.Log(ctx, "escalation.pool.created", audit.LevelInfo, audit.Success(), map[string]any{"poolId": p.ID.String(), "name": p.Name, "area": code})
+	writeData(w, http.StatusCreated, poolDTO{ID: p.ID, Name: p.Name, OrganizationID: uuidPtr(p.OrganizationID), Active: p.Active, Area: code})
 }
 
 // PatchPool es PATCH /api/escalation/pools/{id}.
@@ -124,6 +144,17 @@ func (h *EscalationHandler) PatchPool(w http.ResponseWriter, r *http.Request) {
 		params.SetOrganization = true
 		params.OrganizationID = optionalUUID(req.OrganizationID)
 	}
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
+	if req.Area != nil {
+		area, ok := areaByCode(w, r, acc, *req.Area)
+		if !ok {
+			return
+		}
+		params.AreaID = pgtype.UUID{Bytes: area, Valid: true}
+	}
 	p, err := h.Queries.UpdateEscalationPool(ctx, params)
 	if errors.Is(err, pgx.ErrNoRows) {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "pool no encontrado")
@@ -137,8 +168,8 @@ func (h *EscalationHandler) PatchPool(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo guardar el pool")
 		return
 	}
-	h.AuditLog.Log(ctx, "escalation.pool.updated", audit.LevelInfo, audit.Success(), map[string]any{"poolId": p.ID.String(), "name": p.Name, "active": p.Active})
-	writeData(w, http.StatusOK, poolDTO{ID: p.ID, Name: p.Name, OrganizationID: uuidPtr(p.OrganizationID), Active: p.Active})
+	h.AuditLog.Log(ctx, "escalation.pool.updated", audit.LevelInfo, audit.Success(), map[string]any{"poolId": p.ID.String(), "name": p.Name, "active": p.Active, "area": acc.codeOf[p.AreaID]})
+	writeData(w, http.StatusOK, poolDTO{ID: p.ID, Name: p.Name, OrganizationID: uuidPtr(p.OrganizationID), Active: p.Active, Area: acc.codeOf[p.AreaID]})
 }
 
 // DeletePool es DELETE /api/escalation/pools/{id}: sale de los niveles donde estaba.
@@ -166,6 +197,15 @@ func (h *EscalationHandler) DeletePool(w http.ResponseWriter, r *http.Request) {
 func (h *EscalationHandler) ListPoolMembers(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(r.PathValue("id"))
 	if err != nil {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "pool no encontrado")
+		return
+	}
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
+	// Uno de otro departamento es como si no existiera (000081).
+	if p, err := h.Queries.GetEscalationPool(r.Context(), id); err != nil || !acc.seesArea(p.AreaID) {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "pool no encontrado")
 		return
 	}

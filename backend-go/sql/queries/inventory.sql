@@ -27,10 +27,12 @@ RETURNING *;
 -- La lista: los equipos de las áreas dadas (dueña o responsable); nil = todos.
 SELECT a.id, a.name, a.code, a.kind_code, a.type, a.area_id, ar.name AS area_name, a.serial, a.model,
   a.attributes, a.active, tu.name AS place_name, a.glpi_id, g.name AS group_name, a.client_id, o.name AS client_name,
+  d.name AS department_name,
   COALESCE((SELECT host(i.address) FROM asset_ips i WHERE i.asset_id = a.id ORDER BY i.sort_order LIMIT 1), '')::text AS first_ip,
   (SELECT count(*) FROM asset_ips i WHERE i.asset_id = a.id)::int AS ip_count
 FROM assets a
 JOIN areas ar ON ar.id = a.area_id
+LEFT JOIN departments d ON d.id = ar.department_id
 LEFT JOIN territorial_units tu ON tu.id = a.territorial_unit_id
 LEFT JOIN asset_groups g ON g.id = a.group_id
 LEFT JOIN organizations o ON o.id = a.client_id
@@ -51,9 +53,11 @@ LIMIT 1000;
 SELECT a.id, a.name, a.code, a.kind_code, a.type, a.area_id, ar.name AS area_name, ar.code AS area_code,
   a.serial, a.model, a.rack, a.rack_position, a.attributes, a.metadata, a.active,
   a.territorial_unit_id, tu.name AS place_name, a.client_id, o.name AS client_name, a.created_at, a.updated_at,
-  a.glpi_itemtype, a.glpi_id, a.address, a.latitude, a.longitude, a.group_id, g.name AS group_name
+  a.glpi_itemtype, a.glpi_id, a.address, a.latitude, a.longitude, a.group_id, g.name AS group_name,
+  d.name AS department_name
 FROM assets a
 JOIN areas ar ON ar.id = a.area_id
+LEFT JOIN departments d ON d.id = ar.department_id
 LEFT JOIN territorial_units tu ON tu.id = a.territorial_unit_id
 LEFT JOIN organizations o ON o.id = a.client_id
 LEFT JOIN asset_groups g ON g.id = a.group_id
@@ -134,7 +138,7 @@ VALUES (sqlc.arg('asset_id'), sqlc.arg('kind'), sqlc.arg('description'), sqlc.ar
 
 -- name: ListAssetTickets :many
 -- Los tickets que tuvieron este equipo como lugar.
-SELECT t.id, t.ticket_number, t.title, t.status, t.priority, t.created_at, t.area_id, t.requested_area_id
+SELECT t.id, t.ticket_number, t.title, t.status, t.priority, t.created_at, t.area_id, t.requested_area_id, t.client_id, t.created_by
 FROM tickets t WHERE t.asset_id = sqlc.arg('asset_id')::uuid AND t.merged_into_id IS NULL
 ORDER BY t.created_at DESC
 LIMIT 200;

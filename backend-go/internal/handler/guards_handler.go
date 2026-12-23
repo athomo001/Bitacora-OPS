@@ -159,12 +159,14 @@ func (h *GuardsHandler) Timeline(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, 500, "internal-error", "no se pudieron leer las guardias")
 		return
 	}
-	// Cada área ve sus guardias (9e); el admin, todas. ?area= acota a una.
+	// Las guardias las ven todos, de cualquier departamento (spec/16 §3.7.1:
+	// así se sabe quién está de guardia); editar sigue siendo de la jefatura.
+	// ?area= acota a una.
 	cycles := all[:0]
 	visible := map[uuid.UUID]bool{}
 	for _, c := range all {
 		code := acc.code(c.AreaID)
-		if acc.canView(code) && (onlyArea == "" || onlyArea == code) {
+		if onlyArea == "" || onlyArea == code {
 			cycles = append(cycles, c)
 			visible[c.ID] = true
 		}
@@ -177,6 +179,16 @@ func (h *GuardsHandler) Timeline(w http.ResponseWriter, r *http.Request) {
 	byTeam := map[uuid.UUID][]guardMemberDTO{}
 	for _, m := range members {
 		byTeam[m.TeamID] = append(byTeam[m.TeamID], guardMemberDTO{TeamMemberID: m.ID, Name: m.DisplayName, UserID: uuidPtr(m.UserID)})
+	}
+	// Las ausencias de Dotación solo de quienes están en las guardias que se
+	// muestran: la Dotación de cada departamento es suya (000082).
+	inGuard := map[uuid.UUID]bool{}
+	for _, c := range cycles {
+		for _, m := range byTeam[c.TeamID] {
+			if m.UserID != nil {
+				inGuard[*m.UserID] = true
+			}
+		}
 	}
 	guards := make([]guardDTO, 0, len(cycles))
 	for _, c := range cycles {
@@ -235,7 +247,7 @@ func (h *GuardsHandler) Timeline(w http.ResponseWriter, r *http.Request) {
 	}
 	writeData(w, 200, map[string]any{
 		"from": from, "to": to, "now": now, "guards": guards, "slots": slots, "overrides": overrides,
-		"absences": mergeAbsences(absRows), "workShifts": shiftRefs,
+		"absences": mergeAbsences(slices.DeleteFunc(absRows, func(a db.ListAbsencesBetweenRow) bool { return !inGuard[a.UserID] })), "workShifts": shiftRefs,
 		// Las áreas cuyas guardias puede editar (jefatura o admin).
 		"editableAreas": acc.manageable(),
 	})

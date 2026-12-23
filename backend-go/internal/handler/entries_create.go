@@ -62,6 +62,10 @@ func (h *EntriesHandler) Create(w http.ResponseWriter, r *http.Request) {
 		}
 		scope = db.EntryScope(req.Scope)
 	}
+	if !canSeeEntryScope(r.Context(), scope) {
+		problemdetails.Write(w, r, http.StatusForbidden, "scope-not-allowed", "no puedes escribir en el ámbito "+string(scope))
+		return
+	}
 	if req.Tags == nil {
 		req.Tags = []string{}
 	}

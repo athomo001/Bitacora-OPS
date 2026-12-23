@@ -13,6 +13,7 @@ Lo hecho, lo que está en revisión y lo que falta hasta el corte. Marca con `[x
 
 ## En curso
 
+- [ ] Revisar en la app el aislamiento por departamento (2026-12-23, migraciones 000080 a 000083, ADR 0014): armar los departamentos en Áreas y niveles (SOC y NOC juntos), ubicar a quien quede «Sin área», revisar el alcance de las CSM y los departamentos de cada cliente; entrar como alguien de TI y ver que no ve la Bitácora, el escalamiento ni los turnos de CDC; nombrar un admin de departamento (pestaña Admins) y entrar con él a Usuarios y grupos; escribir en el pizarrón de cada departamento — Dueño
 - [ ] Revisar en la app el RACI por cliente (Escalamiento → RACI y Administración → Matriz RACI; antes correr `migrate … up` para la 000049) — Dueño
 - [ ] Revisar en la app el Mapa y el lugar del ticket (#24 y 7b) — Dueño
 - [ ] Revisar en la app colas por área, Inventario y Agenda (9.1, 9.2, 9.3) — Dueño

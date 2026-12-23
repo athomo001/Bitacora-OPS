@@ -59,36 +59,39 @@ func (q *Queries) BulkPatchEntries(ctx context.Context, arg BulkPatchEntriesPara
 const countEntries = `-- name: CountEntries :one
 SELECT count(*) FROM entries e
 WHERE ($1::entry_scope IS NULL OR e.scope = $1)
-  AND ($2::entry_type IS NULL OR e.entry_type = $2)
-  AND ($3::text IS NULL OR $3 = ANY(e.tags))
-  AND ($4::timestamptz IS NULL OR e.created_at >= $4)
-  AND ($5::timestamptz IS NULL OR e.created_at < $5)
-  AND ($6::text IS NULL OR e.id IN (
-         SELECT x.id FROM entries x WHERE to_tsvector('spanish', x.content) @@ websearch_to_tsquery('spanish', $6)
-         UNION SELECT fc.entry_id FROM entry_comments fc WHERE to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', $6)))
-  AND ($7::boolean IS NULL OR e.follow_up_open = $7)
-  AND ($8::uuid IS NULL OR e.user_id = $8)
-  AND ($9::uuid IS NULL
-       OR EXISTS (SELECT 1 FROM services s WHERE s.id = e.service_id AND s.organization_id = $9)
-       OR EXISTS (SELECT 1 FROM assets a WHERE a.id = e.asset_id AND a.client_id = $9)
-       OR EXISTS (SELECT 1 FROM organizations o, unnest(e.tags) t WHERE o.id = $9 AND lower(t) = lower('cliente:' || o.name)))
+  AND ($2::text[] IS NULL OR e.scope::text = ANY($2::text[]))
+  AND ($3::entry_type IS NULL OR e.entry_type = $3)
+  AND ($4::text IS NULL OR $4 = ANY(e.tags))
+  AND ($5::timestamptz IS NULL OR e.created_at >= $5)
+  AND ($6::timestamptz IS NULL OR e.created_at < $6)
+  AND ($7::text IS NULL OR e.id IN (
+         SELECT x.id FROM entries x WHERE to_tsvector('spanish', x.content) @@ websearch_to_tsquery('spanish', $7)
+         UNION SELECT fc.entry_id FROM entry_comments fc WHERE to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', $7)))
+  AND ($8::boolean IS NULL OR e.follow_up_open = $8)
+  AND ($9::uuid IS NULL OR e.user_id = $9)
+  AND ($10::uuid IS NULL
+       OR EXISTS (SELECT 1 FROM services s WHERE s.id = e.service_id AND s.organization_id = $10)
+       OR EXISTS (SELECT 1 FROM assets a WHERE a.id = e.asset_id AND a.client_id = $10)
+       OR EXISTS (SELECT 1 FROM organizations o, unnest(e.tags) t WHERE o.id = $10 AND lower(t) = lower('cliente:' || o.name)))
 `
 
 type CountEntriesParams struct {
-	Scope        NullEntryScope     `json:"scope"`
-	EntryType    NullEntryType      `json:"entry_type"`
-	Tag          pgtype.Text        `json:"tag"`
-	FromDate     pgtype.Timestamptz `json:"from_date"`
-	ToDate       pgtype.Timestamptz `json:"to_date"`
-	Q            pgtype.Text        `json:"q"`
-	FollowUpOpen pgtype.Bool        `json:"follow_up_open"`
-	AuthorID     pgtype.UUID        `json:"author_id"`
-	ClientID     pgtype.UUID        `json:"client_id"`
+	Scope         NullEntryScope     `json:"scope"`
+	AllowedScopes []string           `json:"allowed_scopes"`
+	EntryType     NullEntryType      `json:"entry_type"`
+	Tag           pgtype.Text        `json:"tag"`
+	FromDate      pgtype.Timestamptz `json:"from_date"`
+	ToDate        pgtype.Timestamptz `json:"to_date"`
+	Q             pgtype.Text        `json:"q"`
+	FollowUpOpen  pgtype.Bool        `json:"follow_up_open"`
+	AuthorID      pgtype.UUID        `json:"author_id"`
+	ClientID      pgtype.UUID        `json:"client_id"`
 }
 
 func (q *Queries) CountEntries(ctx context.Context, arg CountEntriesParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countEntries,
 		arg.Scope,
+		arg.AllowedScopes,
 		arg.EntryType,
 		arg.Tag,
 		arg.FromDate,
@@ -366,39 +369,41 @@ SELECT p.id, p.user_id, p.entry_type, p.scope, p.content, p.tags, p.service_id, 
 FROM (
   SELECT e.id, e.user_id, e.entry_type, e.scope, e.content, e.tags, e.service_id, e.asset_id, e.work_shift_id, e.glpi_ticket_id, e.glpi_linked_at, e.ticket_id, e.image_url, e.image_hash, e.image_size_bytes, e.created_at, e.updated_at, e.owner_complement_id, e.owner_complement_name, e.api_key_id, e.api_key_name, e.follow_up_open, e.follow_up_closed_at, e.follow_up_closed_by, e.follow_up_close_note FROM entries e
 WHERE ($1::entry_scope IS NULL OR e.scope = $1)
-  AND ($2::entry_type IS NULL OR e.entry_type = $2)
-  AND ($3::text IS NULL OR $3 = ANY(e.tags))
-  AND ($4::timestamptz IS NULL OR e.created_at >= $4)
-  AND ($5::timestamptz IS NULL OR e.created_at < $5)
-  AND ($6::text IS NULL OR e.id IN (
-         SELECT x.id FROM entries x WHERE to_tsvector('spanish', x.content) @@ websearch_to_tsquery('spanish', $6)
-         UNION SELECT fc.entry_id FROM entry_comments fc WHERE to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', $6)))
-  AND ($7::boolean IS NULL OR e.follow_up_open = $7)
-  AND ($8::uuid IS NULL OR e.user_id = $8)
-  AND ($9::uuid IS NULL
-       OR EXISTS (SELECT 1 FROM services s WHERE s.id = e.service_id AND s.organization_id = $9)
-       OR EXISTS (SELECT 1 FROM assets a WHERE a.id = e.asset_id AND a.client_id = $9)
-       OR EXISTS (SELECT 1 FROM organizations o, unnest(e.tags) t WHERE o.id = $9 AND lower(t) = lower('cliente:' || o.name)))
-ORDER BY CASE WHEN $7::boolean THEN COALESCE((SELECT max(c.created_at) FROM entry_comments c WHERE c.entry_id = e.id), e.created_at) END DESC NULLS LAST,
+  AND ($2::text[] IS NULL OR e.scope::text = ANY($2::text[]))
+  AND ($3::entry_type IS NULL OR e.entry_type = $3)
+  AND ($4::text IS NULL OR $4 = ANY(e.tags))
+  AND ($5::timestamptz IS NULL OR e.created_at >= $5)
+  AND ($6::timestamptz IS NULL OR e.created_at < $6)
+  AND ($7::text IS NULL OR e.id IN (
+         SELECT x.id FROM entries x WHERE to_tsvector('spanish', x.content) @@ websearch_to_tsquery('spanish', $7)
+         UNION SELECT fc.entry_id FROM entry_comments fc WHERE to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', $7)))
+  AND ($8::boolean IS NULL OR e.follow_up_open = $8)
+  AND ($9::uuid IS NULL OR e.user_id = $9)
+  AND ($10::uuid IS NULL
+       OR EXISTS (SELECT 1 FROM services s WHERE s.id = e.service_id AND s.organization_id = $10)
+       OR EXISTS (SELECT 1 FROM assets a WHERE a.id = e.asset_id AND a.client_id = $10)
+       OR EXISTS (SELECT 1 FROM organizations o, unnest(e.tags) t WHERE o.id = $10 AND lower(t) = lower('cliente:' || o.name)))
+ORDER BY CASE WHEN $8::boolean THEN COALESCE((SELECT max(c.created_at) FROM entry_comments c WHERE c.entry_id = e.id), e.created_at) END DESC NULLS LAST,
   e.created_at DESC
-LIMIT $11 OFFSET $10
+LIMIT $12 OFFSET $11
 ) p JOIN users u ON u.id = p.user_id
-ORDER BY CASE WHEN $7::boolean THEN COALESCE((SELECT max(c.created_at) FROM entry_comments c WHERE c.entry_id = p.id), p.created_at) END DESC NULLS LAST,
+ORDER BY CASE WHEN $8::boolean THEN COALESCE((SELECT max(c.created_at) FROM entry_comments c WHERE c.entry_id = p.id), p.created_at) END DESC NULLS LAST,
   p.created_at DESC
 `
 
 type ListEntriesParams struct {
-	Scope        NullEntryScope     `json:"scope"`
-	EntryType    NullEntryType      `json:"entry_type"`
-	Tag          pgtype.Text        `json:"tag"`
-	FromDate     pgtype.Timestamptz `json:"from_date"`
-	ToDate       pgtype.Timestamptz `json:"to_date"`
-	Q            pgtype.Text        `json:"q"`
-	FollowUpOpen pgtype.Bool        `json:"follow_up_open"`
-	AuthorID     pgtype.UUID        `json:"author_id"`
-	ClientID     pgtype.UUID        `json:"client_id"`
-	PageOffset   int32              `json:"page_offset"`
-	PageSize     int32              `json:"page_size"`
+	Scope         NullEntryScope     `json:"scope"`
+	AllowedScopes []string           `json:"allowed_scopes"`
+	EntryType     NullEntryType      `json:"entry_type"`
+	Tag           pgtype.Text        `json:"tag"`
+	FromDate      pgtype.Timestamptz `json:"from_date"`
+	ToDate        pgtype.Timestamptz `json:"to_date"`
+	Q             pgtype.Text        `json:"q"`
+	FollowUpOpen  pgtype.Bool        `json:"follow_up_open"`
+	AuthorID      pgtype.UUID        `json:"author_id"`
+	ClientID      pgtype.UUID        `json:"client_id"`
+	PageOffset    int32              `json:"page_offset"`
+	PageSize      int32              `json:"page_size"`
 }
 
 type ListEntriesRow struct {
@@ -432,16 +437,18 @@ type ListEntriesRow struct {
 	LastFollowUpAt      pgtype.Timestamptz `json:"last_follow_up_at"`
 }
 
-// Conteo y último seguimiento se calculan solo para la página ya cortada (antes, para todas las filas saltadas: 0,6 s en la página 2000 de 200 mil).
+// Conteo y último seguimiento solo para la página ya cortada (antes: para todas las filas saltadas, 0,6 s en la página 2000 de 200 mil).
 // Texto: dos búsquedas con índice unidas con UNION; un OR con EXISTS obligaba a recorrer todas las entradas (2,5 s con 200 mil).
 // Filtros (todos opcionales): ámbito, tipo, etiqueta, fechas, texto (también
 // en los seguimientos), autor, cliente y «En seguimiento». El cliente sale del
 // servicio o del activo de la entrada, o de la etiqueta cliente:X que dejó el
 // ETL cuando el cliente tenía varios servicios. Con «En seguimiento», primero
 // lo que tuvo un seguimiento más reciente.
+// allowed_scopes: los ámbitos que ve quien llama (NULL = todos; spec/16 §3.2).
 func (q *Queries) ListEntries(ctx context.Context, arg ListEntriesParams) ([]ListEntriesRow, error) {
 	rows, err := q.db.Query(ctx, listEntries,
 		arg.Scope,
+		arg.AllowedScopes,
 		arg.EntryType,
 		arg.Tag,
 		arg.FromDate,
@@ -504,32 +511,34 @@ const listEntriesForExport = `-- name: ListEntriesForExport :many
 SELECT e.id, e.user_id, e.entry_type, e.scope, e.content, e.tags, e.service_id, e.asset_id, e.work_shift_id, e.glpi_ticket_id, e.glpi_linked_at, e.ticket_id, e.image_url, e.image_hash, e.image_size_bytes, e.created_at, e.updated_at, e.owner_complement_id, e.owner_complement_name, e.api_key_id, e.api_key_name, e.follow_up_open, e.follow_up_closed_at, e.follow_up_closed_by, e.follow_up_close_note, u.username AS author_username
 FROM entries e JOIN users u ON u.id = e.user_id
 WHERE ($1::entry_scope IS NULL OR e.scope = $1)
-  AND ($2::entry_type IS NULL OR e.entry_type = $2)
-  AND ($3::text IS NULL OR $3 = ANY(e.tags))
-  AND ($4::timestamptz IS NULL OR e.created_at >= $4)
-  AND ($5::timestamptz IS NULL OR e.created_at < $5)
-  AND ($6::text IS NULL OR e.id IN (
-         SELECT x.id FROM entries x WHERE to_tsvector('spanish', x.content) @@ websearch_to_tsquery('spanish', $6)
-         UNION SELECT fc.entry_id FROM entry_comments fc WHERE to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', $6)))
-  AND ($7::boolean IS NULL OR e.follow_up_open = $7)
-  AND ($8::uuid IS NULL OR e.user_id = $8)
-  AND ($9::uuid IS NULL
-       OR EXISTS (SELECT 1 FROM services s WHERE s.id = e.service_id AND s.organization_id = $9)
-       OR EXISTS (SELECT 1 FROM assets a WHERE a.id = e.asset_id AND a.client_id = $9)
-       OR EXISTS (SELECT 1 FROM organizations o, unnest(e.tags) t WHERE o.id = $9 AND lower(t) = lower('cliente:' || o.name)))
+  AND ($2::text[] IS NULL OR e.scope::text = ANY($2::text[]))
+  AND ($3::entry_type IS NULL OR e.entry_type = $3)
+  AND ($4::text IS NULL OR $4 = ANY(e.tags))
+  AND ($5::timestamptz IS NULL OR e.created_at >= $5)
+  AND ($6::timestamptz IS NULL OR e.created_at < $6)
+  AND ($7::text IS NULL OR e.id IN (
+         SELECT x.id FROM entries x WHERE to_tsvector('spanish', x.content) @@ websearch_to_tsquery('spanish', $7)
+         UNION SELECT fc.entry_id FROM entry_comments fc WHERE to_tsvector('spanish', fc.comment) @@ websearch_to_tsquery('spanish', $7)))
+  AND ($8::boolean IS NULL OR e.follow_up_open = $8)
+  AND ($9::uuid IS NULL OR e.user_id = $9)
+  AND ($10::uuid IS NULL
+       OR EXISTS (SELECT 1 FROM services s WHERE s.id = e.service_id AND s.organization_id = $10)
+       OR EXISTS (SELECT 1 FROM assets a WHERE a.id = e.asset_id AND a.client_id = $10)
+       OR EXISTS (SELECT 1 FROM organizations o, unnest(e.tags) t WHERE o.id = $10 AND lower(t) = lower('cliente:' || o.name)))
 ORDER BY e.created_at DESC
 `
 
 type ListEntriesForExportParams struct {
-	Scope        NullEntryScope     `json:"scope"`
-	EntryType    NullEntryType      `json:"entry_type"`
-	Tag          pgtype.Text        `json:"tag"`
-	FromDate     pgtype.Timestamptz `json:"from_date"`
-	ToDate       pgtype.Timestamptz `json:"to_date"`
-	Q            pgtype.Text        `json:"q"`
-	FollowUpOpen pgtype.Bool        `json:"follow_up_open"`
-	AuthorID     pgtype.UUID        `json:"author_id"`
-	ClientID     pgtype.UUID        `json:"client_id"`
+	Scope         NullEntryScope     `json:"scope"`
+	AllowedScopes []string           `json:"allowed_scopes"`
+	EntryType     NullEntryType      `json:"entry_type"`
+	Tag           pgtype.Text        `json:"tag"`
+	FromDate      pgtype.Timestamptz `json:"from_date"`
+	ToDate        pgtype.Timestamptz `json:"to_date"`
+	Q             pgtype.Text        `json:"q"`
+	FollowUpOpen  pgtype.Bool        `json:"follow_up_open"`
+	AuthorID      pgtype.UUID        `json:"author_id"`
+	ClientID      pgtype.UUID        `json:"client_id"`
 }
 
 type ListEntriesForExportRow struct {
@@ -565,6 +574,7 @@ type ListEntriesForExportRow struct {
 func (q *Queries) ListEntriesForExport(ctx context.Context, arg ListEntriesForExportParams) ([]ListEntriesForExportRow, error) {
 	rows, err := q.db.Query(ctx, listEntriesForExport,
 		arg.Scope,
+		arg.AllowedScopes,
 		arg.EntryType,
 		arg.Tag,
 		arg.FromDate,
@@ -653,23 +663,63 @@ func (q *Queries) ListEntryAuthors(ctx context.Context) ([]ListEntryAuthorsRow, 
 	return items, nil
 }
 
+const listEntryEdits = `-- name: ListEntryEdits :many
+SELECT ed.id, ed.by_super_admin, ed.content_before, ed.created_at, u.username AS editor_username
+FROM entry_edits ed JOIN users u ON u.id = ed.editor_id
+WHERE ed.entry_id = $1 ORDER BY ed.created_at ASC
+`
+
+type ListEntryEditsRow struct {
+	ID             uuid.UUID          `json:"id"`
+	BySuperAdmin   bool               `json:"by_super_admin"`
+	ContentBefore  string             `json:"content_before"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	EditorUsername string             `json:"editor_username"`
+}
+
+func (q *Queries) ListEntryEdits(ctx context.Context, entryID uuid.UUID) ([]ListEntryEditsRow, error) {
+	rows, err := q.db.Query(ctx, listEntryEdits, entryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEntryEditsRow
+	for rows.Next() {
+		var i ListEntryEditsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.BySuperAdmin,
+			&i.ContentBefore,
+			&i.CreatedAt,
+			&i.EditorUsername,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const patchEntry = `-- name: PatchEntry :one
 WITH target AS (
   SELECT e.id, e.content FROM entries e WHERE e.id = $1 FOR UPDATE
 ), allowed AS (
   SELECT t.id, t.content FROM target t
-  WHERE $2::boolean
-     OR (SELECT count(*) FROM entry_edits ed WHERE ed.entry_id = t.id) < $3::int
+  WHERE $9::boolean
+     OR (SELECT count(*) FROM entry_edits ed WHERE ed.entry_id = t.id) < $10::int
 ), history AS (
   INSERT INTO entry_edits (entry_id, editor_id, by_super_admin, content_before, created_at)
-  SELECT a.id, $4::uuid, $5::boolean, a.content, clock_timestamp() FROM allowed a
+  SELECT a.id, $11::uuid, $12::boolean, a.content, clock_timestamp() FROM allowed a
 )
 UPDATE entries SET
-  scope = COALESCE($6, scope),
-  content = COALESCE($7, content),
-  tags = COALESCE($8::text[], tags),
-  service_id = CASE WHEN $9::boolean THEN $10::uuid ELSE service_id END,
-  asset_id = CASE WHEN $11::boolean THEN $12::uuid ELSE asset_id END,
+  scope = COALESCE($2, scope),
+  content = COALESCE($3, content),
+  tags = COALESCE($4::text[], tags),
+  service_id = CASE WHEN $5::boolean THEN $6::uuid ELSE service_id END,
+  asset_id = CASE WHEN $7::boolean THEN $8::uuid ELSE asset_id END,
   updated_at = now()
 WHERE id IN (SELECT id FROM allowed)
 RETURNING id, user_id, entry_type, scope, content, tags, service_id, asset_id, work_shift_id, glpi_ticket_id, glpi_linked_at, ticket_id, image_url, image_hash, image_size_bytes, created_at, updated_at, owner_complement_id, owner_complement_name, api_key_id, api_key_name, follow_up_open, follow_up_closed_at, follow_up_closed_by, follow_up_close_note
@@ -677,10 +727,6 @@ RETURNING id, user_id, entry_type, scope, content, tags, service_id, asset_id, w
 
 type PatchEntryParams struct {
 	ID           uuid.UUID      `json:"id"`
-	Unlimited    bool           `json:"unlimited"`
-	MaxEdits     int32          `json:"max_edits"`
-	EditorID     uuid.UUID      `json:"editor_id"`
-	BySuperAdmin bool           `json:"by_super_admin"`
 	Scope        NullEntryScope `json:"scope"`
 	Content      pgtype.Text    `json:"content"`
 	Tags         []string       `json:"tags"`
@@ -688,6 +734,10 @@ type PatchEntryParams struct {
 	ServiceID    pgtype.UUID    `json:"service_id"`
 	SetAsset     bool           `json:"set_asset"`
 	AssetID      pgtype.UUID    `json:"asset_id"`
+	Unlimited    bool           `json:"unlimited"`
+	MaxEdits     int32          `json:"max_edits"`
+	EditorID     uuid.UUID      `json:"editor_id"`
+	BySuperAdmin bool           `json:"by_super_admin"`
 }
 
 // Edita una entrada en una sola sentencia: con la fila bloqueada comprueba el
@@ -696,10 +746,6 @@ type PatchEntryParams struct {
 func (q *Queries) PatchEntry(ctx context.Context, arg PatchEntryParams) (Entry, error) {
 	row := q.db.QueryRow(ctx, patchEntry,
 		arg.ID,
-		arg.Unlimited,
-		arg.MaxEdits,
-		arg.EditorID,
-		arg.BySuperAdmin,
 		arg.Scope,
 		arg.Content,
 		arg.Tags,
@@ -707,6 +753,10 @@ func (q *Queries) PatchEntry(ctx context.Context, arg PatchEntryParams) (Entry, 
 		arg.ServiceID,
 		arg.SetAsset,
 		arg.AssetID,
+		arg.Unlimited,
+		arg.MaxEdits,
+		arg.EditorID,
+		arg.BySuperAdmin,
 	)
 	var i Entry
 	err := row.Scan(
@@ -834,44 +884,4 @@ func (q *Queries) UpdateEntryTicket(ctx context.Context, arg UpdateEntryTicketPa
 		&i.FollowUpCloseNote,
 	)
 	return i, err
-}
-
-const listEntryEdits = `-- name: ListEntryEdits :many
-SELECT ed.id, ed.by_super_admin, ed.content_before, ed.created_at, u.username AS editor_username
-FROM entry_edits ed JOIN users u ON u.id = ed.editor_id
-WHERE ed.entry_id = $1 ORDER BY ed.created_at ASC
-`
-
-type ListEntryEditsRow struct {
-	ID             uuid.UUID          `json:"id"`
-	BySuperAdmin   bool               `json:"by_super_admin"`
-	ContentBefore  string             `json:"content_before"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
-	EditorUsername string             `json:"editor_username"`
-}
-
-func (q *Queries) ListEntryEdits(ctx context.Context, entryID uuid.UUID) ([]ListEntryEditsRow, error) {
-	rows, err := q.db.Query(ctx, listEntryEdits, entryID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListEntryEditsRow
-	for rows.Next() {
-		var i ListEntryEditsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.BySuperAdmin,
-			&i.ContentBefore,
-			&i.CreatedAt,
-			&i.EditorUsername,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }

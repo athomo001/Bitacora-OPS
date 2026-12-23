@@ -26,6 +26,7 @@ describe('Administración re-vestida', () => {
       data: [{ id: 'w2', name: 'Turno Noche', startTime: '20:00', endTime: '08:00', timezone: 'America/Santiago', shiftType: 'regular', emailRecipients: [], active: true }],
     });
     http.expectOne('/api/work-shifts/notification-schedules').flush({ data: [] });
+    http.expectOne('/api/areas').flush({ data: [] });
     // Abre en Guardias (línea de tiempo): sin guardias configuradas.
     const empty = { from: '', to: '', now: new Date().toISOString(), guards: [], slots: [], overrides: [], absences: [], workShifts: [] };
     http.match((r) => r.url === '/api/guards').forEach((r) => r.flush({ data: empty }));

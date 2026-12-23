@@ -98,8 +98,12 @@ func cleanAreaName(raw string) (string, bool) {
 	return name, name != "" && len([]rune(name)) <= maxAreaName && slugCode(name) != ""
 }
 
-// List es GET /api/areas.
+// List es GET /api/areas. El admin de departamento ve las de su departamento.
 func (h *AreasHandler) List(w http.ResponseWriter, r *http.Request) {
+	scope, ok := userAdminScope(w, r, h.Queries)
+	if !ok {
+		return
+	}
 	rows, err := h.Queries.ListAreasWithUsage(r.Context())
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer las áreas")
@@ -108,6 +112,9 @@ func (h *AreasHandler) List(w http.ResponseWriter, r *http.Request) {
 	series, general := areaSeriesExamples(r.Context(), h.Queries, time.Now())
 	out := make([]areaDTO, 0, len(rows))
 	for _, a := range rows {
+		if !scope.covers([]string{a.Code}) {
+			continue
+		}
 		dto := areaDTO{ID: a.ID, Code: a.Code, Name: a.Name, Active: a.Active, System: a.IsSystem, Profile: a.DefaultProfile, GroupCount: a.GroupCount}
 		if a.DepartmentID.Valid {
 			id := uuid.UUID(a.DepartmentID.Bytes)
@@ -238,6 +245,9 @@ func (h *AreasHandler) Patch(w http.ResponseWriter, r *http.Request) {
 
 // ListLevels es GET /api/levels.
 func (h *AreasHandler) ListLevels(w http.ResponseWriter, r *http.Request) {
+	if _, ok := userAdminScope(w, r, h.Queries); !ok {
+		return
+	}
 	rows, err := h.Queries.ListLevelsWithUsage(r.Context())
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer los niveles")

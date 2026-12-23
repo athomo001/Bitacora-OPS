@@ -48,10 +48,16 @@ func (q *Queries) CountReportEvents(ctx context.Context, q_ string) (int64, erro
 
 const countReportHistory = `-- name: CountReportHistory :one
 SELECT count(*) FROM report_history WHERE ($1::text IS NULL OR kind = $1)
+  AND ($2::uuid[] IS NULL OR area_id = ANY($2::uuid[]))
 `
 
-func (q *Queries) CountReportHistory(ctx context.Context, kind pgtype.Text) (int64, error) {
-	row := q.db.QueryRow(ctx, countReportHistory, kind)
+type CountReportHistoryParams struct {
+	Kind         pgtype.Text `json:"kind"`
+	VisibleAreas []uuid.UUID `json:"visible_areas"`
+}
+
+func (q *Queries) CountReportHistory(ctx context.Context, arg CountReportHistoryParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countReportHistory, arg.Kind, arg.VisibleAreas)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -257,7 +263,7 @@ func (q *Queries) GetClientAlertRule(ctx context.Context, id uuid.UUID) (ClientA
 }
 
 const getReportHistory = `-- name: GetReportHistory :one
-SELECT h.id, h.kind, h.title, h.subject, h.organization_id, h.service_id, h.recipients, h.cc_recipients, h.html, h.payload, h.status, h.error, h.sent_by, h.sent_by_username, h.created_at, o.name AS organization_name FROM report_history h LEFT JOIN organizations o ON o.id = h.organization_id WHERE h.id = $1
+SELECT h.id, h.kind, h.title, h.subject, h.organization_id, h.service_id, h.recipients, h.cc_recipients, h.html, h.payload, h.status, h.error, h.sent_by, h.sent_by_username, h.created_at, h.area_id, o.name AS organization_name FROM report_history h LEFT JOIN organizations o ON o.id = h.organization_id WHERE h.id = $1
 `
 
 type GetReportHistoryRow struct {
@@ -276,6 +282,7 @@ type GetReportHistoryRow struct {
 	SentBy           pgtype.UUID        `json:"sent_by"`
 	SentByUsername   string             `json:"sent_by_username"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	AreaID           uuid.UUID          `json:"area_id"`
 	OrganizationName pgtype.Text        `json:"organization_name"`
 }
 
@@ -298,6 +305,7 @@ func (q *Queries) GetReportHistory(ctx context.Context, id uuid.UUID) (GetReport
 		&i.SentBy,
 		&i.SentByUsername,
 		&i.CreatedAt,
+		&i.AreaID,
 		&i.OrganizationName,
 	)
 	return i, err
@@ -328,9 +336,9 @@ func (q *Queries) HasClientAlertAck(ctx context.Context, arg HasClientAlertAckPa
 
 const insertReportHistory = `-- name: InsertReportHistory :one
 
-INSERT INTO report_history (kind, title, subject, organization_id, service_id, recipients, cc_recipients, html, payload, status, error, sent_by, sent_by_username)
+INSERT INTO report_history (kind, title, subject, organization_id, service_id, recipients, cc_recipients, html, payload, status, error, sent_by, sent_by_username, area_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
-  $8, $9, $10, $11, $12, $13)
+  $8, $9, $10, $11, $12, $13, $14)
 RETURNING id, created_at
 `
 
@@ -348,6 +356,7 @@ type InsertReportHistoryParams struct {
 	Error          pgtype.Text `json:"error"`
 	SentBy         pgtype.UUID `json:"sent_by"`
 	SentByUsername string      `json:"sent_by_username"`
+	AreaID         uuid.UUID   `json:"area_id"`
 }
 
 type InsertReportHistoryRow struct {
@@ -371,6 +380,7 @@ func (q *Queries) InsertReportHistory(ctx context.Context, arg InsertReportHisto
 		arg.Error,
 		arg.SentBy,
 		arg.SentByUsername,
+		arg.AreaID,
 	)
 	var i InsertReportHistoryRow
 	err := row.Scan(&i.ID, &i.CreatedAt)
@@ -664,14 +674,16 @@ SELECT h.id, h.kind, h.title, h.subject, h.organization_id, o.name AS organizati
   h.status, h.error, h.sent_by_username, h.created_at, (h.payload IS NOT NULL)::boolean AS reusable
 FROM report_history h LEFT JOIN organizations o ON o.id = h.organization_id
 WHERE ($1::text IS NULL OR h.kind = $1)
+  AND ($2::uuid[] IS NULL OR h.area_id = ANY($2::uuid[]))
 ORDER BY h.created_at DESC
-LIMIT $3 OFFSET $2
+LIMIT $4 OFFSET $3
 `
 
 type ListReportHistoryParams struct {
-	Kind     pgtype.Text `json:"kind"`
-	SkipRows int32       `json:"skip_rows"`
-	MaxRows  int32       `json:"max_rows"`
+	Kind         pgtype.Text `json:"kind"`
+	VisibleAreas []uuid.UUID `json:"visible_areas"`
+	SkipRows     int32       `json:"skip_rows"`
+	MaxRows      int32       `json:"max_rows"`
 }
 
 type ListReportHistoryRow struct {
@@ -692,7 +704,12 @@ type ListReportHistoryRow struct {
 
 // Sin el html (pesa): la lista del historial.
 func (q *Queries) ListReportHistory(ctx context.Context, arg ListReportHistoryParams) ([]ListReportHistoryRow, error) {
-	rows, err := q.db.Query(ctx, listReportHistory, arg.Kind, arg.SkipRows, arg.MaxRows)
+	rows, err := q.db.Query(ctx, listReportHistory,
+		arg.Kind,
+		arg.VisibleAreas,
+		arg.SkipRows,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}

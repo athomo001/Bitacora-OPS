@@ -146,7 +146,11 @@ export class AdminAccessComponent implements OnInit {
     const s = this.shape();
     return s.profile === 'operativo' && !s.areas.includes('soc') && !s.areas.includes('noc');
   });
-  protected readonly capabilities = CAPABILITIES;
+  /** El admin de departamento (spec/16 §3.7.2): solo gente con rol usuario de sus áreas y grupos sin permisos compartidos. */
+  protected readonly full = computed(() => !this.perms.departmentAdmin());
+  protected get capabilities(): readonly { code: string; labelKey: MessageKey }[] {
+    return this.full() ? CAPABILITIES : CAPABILITIES.filter((c) => c.code === 'area:lead');
+  }
   /** Permisos extra del panel de la persona (la jefatura va por área). */
   protected readonly extraCapabilities = CAPABILITIES.filter((c) => c.code !== 'area:lead');
 

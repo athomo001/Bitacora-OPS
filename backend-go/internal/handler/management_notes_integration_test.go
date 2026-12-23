@@ -71,6 +71,8 @@ func TestNotasCSM_SoloLasVeCSM(t *testing.T) {
 		}
 	}
 	group("csm", "gestion", csmArea, []string{}, lucia, tomas)
+	// Sin alcance la Gestión no ve nada: «ve todo», como deja la migración a las CSM de antes.
+	exec(`INSERT INTO management_scopes (user_id) VALUES ($1), ($2)`, lucia, tomas)
 	group("socjefa", "operativo", uuid.MustParse(areaSOCID), []string{CapAreaLead}, jefa)
 	boreal := id(`INSERT INTO organizations (name, code) VALUES ('Boreal '||$1, 'cas'||$1) RETURNING id`, n)
 

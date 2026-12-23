@@ -59,6 +59,8 @@ export interface WorkShift {
   emailIncludeEntries?: boolean;
   emailSubjectTemplate?: string;
   active: boolean;
+  /** Código del área dueña: el turno, sus checklists y cierres se ven en su departamento. */
+  area?: string;
 }
 
 export type TeleworkCondition = 'telework' | 'office' | 'guardia' | 'vacation' | 'medical_leave' | 'medical_appointment' | 'training';
@@ -205,12 +207,12 @@ export class ShiftsService {
     return (await firstValueFrom(this.http.get<ApiEnvelope<WorkShift[]>>('/api/work-shifts', { params }))).data;
   }
 
-  async createWorkShift(shift: { name: string; startTime: string; endTime: string; timezone: string; shiftType: string; rotationCycleId?: string; emailRecipients: string[] }): Promise<WorkShift> {
+  async createWorkShift(shift: { name: string; startTime: string; endTime: string; timezone: string; shiftType: string; rotationCycleId?: string; emailRecipients: string[]; area?: string }): Promise<WorkShift> {
     return (await firstValueFrom(this.http.post<ApiEnvelope<WorkShift>>('/api/work-shifts', shift))).data;
   }
 
   /** Editar un turno; lo que no se manda queda como estaba. */
-  async patchWorkShift(id: string, patch: Partial<{ name: string; startTime: string; endTime: string; timezone: string; emailRecipients: string[]; active: boolean; emailIncludeChecklist: boolean; emailIncludeEntries: boolean; emailSubjectTemplate: string }>): Promise<WorkShift> {
+  async patchWorkShift(id: string, patch: Partial<{ name: string; startTime: string; endTime: string; timezone: string; emailRecipients: string[]; active: boolean; emailIncludeChecklist: boolean; emailIncludeEntries: boolean; emailSubjectTemplate: string; area: string }>): Promise<WorkShift> {
     return (await firstValueFrom(this.http.patch<ApiEnvelope<WorkShift>>(`/api/work-shifts/${id}`, patch))).data;
   }
 

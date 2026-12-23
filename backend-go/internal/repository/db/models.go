@@ -1393,6 +1393,9 @@ type AppBranding struct {
 	Version         int32              `json:"version"`
 	UpdatedBy       pgtype.UUID        `json:"updated_by"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	LogoDark        []byte             `json:"logo_dark"`
+	LogoDarkType    pgtype.Text        `json:"logo_dark_type"`
+	LogoDarkName    pgtype.Text        `json:"logo_dark_name"`
 }
 
 type AppConfig struct {
@@ -1635,8 +1638,8 @@ type ChecklistTemplate struct {
 	ID              uuid.UUID          `json:"id"`
 	Name            string             `json:"name"`
 	IsActive        bool               `json:"is_active"`
-	AlertNokEnabled bool               `json:"alert_nok_enabled"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	AlertNokEnabled bool               `json:"alert_nok_enabled"`
 	AlertNokCargos  []string           `json:"alert_nok_cargos"`
 }
 
@@ -1801,6 +1804,18 @@ type Department struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
+type DepartmentAdmin struct {
+	DepartmentID uuid.UUID `json:"department_id"`
+	UserID       uuid.UUID `json:"user_id"`
+}
+
+type DepartmentNote struct {
+	DepartmentID uuid.UUID          `json:"department_id"`
+	Content      string             `json:"content"`
+	LastEditedBy pgtype.UUID        `json:"last_edited_by"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Entry struct {
 	ID                  uuid.UUID          `json:"id"`
 	UserID              uuid.UUID          `json:"user_id"`
@@ -1827,15 +1842,6 @@ type Entry struct {
 	FollowUpClosedAt    pgtype.Timestamptz `json:"follow_up_closed_at"`
 	FollowUpClosedBy    pgtype.UUID        `json:"follow_up_closed_by"`
 	FollowUpCloseNote   pgtype.Text        `json:"follow_up_close_note"`
-}
-
-type EntryEdit struct {
-	ID            uuid.UUID          `json:"id"`
-	EntryID       uuid.UUID          `json:"entry_id"`
-	EditorID      uuid.UUID          `json:"editor_id"`
-	BySuperAdmin  bool               `json:"by_super_admin"`
-	ContentBefore string             `json:"content_before"`
-	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 }
 
 type EntryAttachment struct {
@@ -1874,6 +1880,15 @@ type EntryDraft struct {
 	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 }
 
+type EntryEdit struct {
+	ID            uuid.UUID          `json:"id"`
+	EntryID       uuid.UUID          `json:"entry_id"`
+	EditorID      uuid.UUID          `json:"editor_id"`
+	BySuperAdmin  bool               `json:"by_super_admin"`
+	ContentBefore string             `json:"content_before"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
 type EscalationActionLog struct {
 	ID          uuid.UUID            `json:"id"`
 	EntryID     pgtype.UUID          `json:"entry_id"`
@@ -1901,6 +1916,7 @@ type EscalationIncident struct {
 	ClosedBy          pgtype.UUID        `json:"closed_by"`
 	ClosedAt          pgtype.Timestamptz `json:"closed_at"`
 	EntryID           pgtype.UUID        `json:"entry_id"`
+	AreaID            uuid.UUID          `json:"area_id"`
 }
 
 type EscalationIncidentNote struct {
@@ -1921,12 +1937,18 @@ type EscalationPolicy struct {
 	AreaID            uuid.UUID   `json:"area_id"`
 }
 
+type EscalationPolicyArea struct {
+	PolicyID uuid.UUID `json:"policy_id"`
+	AreaID   uuid.UUID `json:"area_id"`
+}
+
 type EscalationPool struct {
 	ID             uuid.UUID          `json:"id"`
 	OrganizationID pgtype.UUID        `json:"organization_id"`
 	Name           string             `json:"name"`
 	Active         bool               `json:"active"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	AreaID         uuid.UUID          `json:"area_id"`
 }
 
 type EscalationPoolMember struct {
@@ -2364,6 +2386,12 @@ type Organization struct {
 	ServiceStartDate  pgtype.Date        `json:"service_start_date"`
 	RenewalDate       pgtype.Date        `json:"renewal_date"`
 	SlaTarget         pgtype.Int4        `json:"sla_target"`
+	AllDepartments    bool               `json:"all_departments"`
+}
+
+type OrganizationDepartment struct {
+	OrganizationID uuid.UUID `json:"organization_id"`
+	DepartmentID   uuid.UUID `json:"department_id"`
 }
 
 type OrganizationLogo struct {
@@ -2472,6 +2500,7 @@ type RaciActivity struct {
 	Active    bool               `json:"active"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	AreaID    uuid.UUID          `json:"area_id"`
 }
 
 type RaciAssignment struct {
@@ -2508,6 +2537,7 @@ type ReportHistory struct {
 	SentBy         pgtype.UUID        `json:"sent_by"`
 	SentByUsername string             `json:"sent_by_username"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	AreaID         uuid.UUID          `json:"area_id"`
 }
 
 type ReportOperationType struct {
@@ -2658,14 +2688,6 @@ type ShiftReminderSend struct {
 	SentAt          pgtype.Timestamptz `json:"sent_at"`
 }
 
-type Sponsor struct {
-	ID             bool               `json:"id"`
-	InstanceID     string             `json:"instance_id"`
-	UnlockedAt     pgtype.Timestamptz `json:"unlocked_at"`
-	FailedAttempts int32              `json:"failed_attempts"`
-	LockedUntil    pgtype.Timestamptz `json:"locked_until"`
-}
-
 type SmtpConfig struct {
 	ID                bool               `json:"id"`
 	Host              string             `json:"host"`
@@ -2678,6 +2700,15 @@ type SmtpConfig struct {
 	LastTestAt        pgtype.Timestamptz `json:"last_test_at"`
 	LastTestOk        pgtype.Bool        `json:"last_test_ok"`
 	LastTestError     pgtype.Text        `json:"last_test_error"`
+	Enabled           bool               `json:"enabled"`
+}
+
+type Sponsor struct {
+	ID             bool               `json:"id"`
+	InstanceID     string             `json:"instance_id"`
+	UnlockedAt     pgtype.Timestamptz `json:"unlocked_at"`
+	FailedAttempts int32              `json:"failed_attempts"`
+	LockedUntil    pgtype.Timestamptz `json:"locked_until"`
 }
 
 type SystemEvent struct {
@@ -2924,10 +2955,6 @@ type User struct {
 	ID                     uuid.UUID          `json:"id"`
 	Username               string             `json:"username"`
 	Email                  string             `json:"email"`
-	FullName               pgtype.Text        `json:"full_name"`
-	Phone                  pgtype.Text        `json:"phone"`
-	Birthday               pgtype.Date        `json:"birthday"`
-	AvatarUrl              pgtype.Text        `json:"avatar_url"`
 	PasswordHash           string             `json:"password_hash"`
 	Role                   UserRole           `json:"role"`
 	CargoLabel             pgtype.Text        `json:"cargo_label"`
@@ -2943,11 +2970,15 @@ type User struct {
 	Active                 bool               `json:"active"`
 	CreatedAt              pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt              pgtype.Timestamptz `json:"updated_at"`
-	SessionsValidFrom      pgtype.Timestamptz `json:"sessions_valid_from"`
-	MfaLastStep            pgtype.Int8        `json:"mfa_last_step"`
+	FullName               pgtype.Text        `json:"full_name"`
+	Phone                  pgtype.Text        `json:"phone"`
+	Birthday               pgtype.Date        `json:"birthday"`
+	AvatarUrl              pgtype.Text        `json:"avatar_url"`
 	LastLoginAt            pgtype.Timestamptz `json:"last_login_at"`
 	AuthSource             string             `json:"auth_source"`
 	LdapDn                 pgtype.Text        `json:"ldap_dn"`
+	SessionsValidFrom      pgtype.Timestamptz `json:"sessions_valid_from"`
+	MfaLastStep            pgtype.Int8        `json:"mfa_last_step"`
 	LdapPasswordHash       pgtype.Text        `json:"ldap_password_hash"`
 	LdapPasswordVerifiedAt pgtype.Timestamptz `json:"ldap_password_verified_at"`
 	LdapGuid               pgtype.Text        `json:"ldap_guid"`
@@ -2979,6 +3010,7 @@ type WorkShift struct {
 	EmailIncludeEntries      bool        `json:"email_include_entries"`
 	EmailSubjectTemplate     string      `json:"email_subject_template"`
 	SortOrder                int32       `json:"sort_order"`
+	AreaID                   uuid.UUID   `json:"area_id"`
 }
 
 type WorkShiftAssignment struct {

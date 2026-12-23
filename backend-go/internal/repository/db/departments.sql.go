@@ -55,6 +55,16 @@ func (q *Queries) ClearGroupMembers(ctx context.Context, permissionGroupID uuid.
 	return err
 }
 
+const clearManagementScopeAll = `-- name: ClearManagementScopeAll :exec
+DELETE FROM management_scopes WHERE department_id IS NULL AND area_id IS NULL AND user_id = ANY($1::uuid[])
+`
+
+// Solo de esas personas (las CSM marcadas): Gestión sin marca conserva su «todo».
+func (q *Queries) ClearManagementScopeAll(ctx context.Context, userIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearManagementScopeAll, userIds)
+	return err
+}
+
 const createDepartment = `-- name: CreateDepartment :one
 INSERT INTO departments (name, sort_order)
 VALUES ($1, COALESCE((SELECT max(sort_order) + 1 FROM departments), 0))
@@ -112,6 +122,43 @@ DELETE FROM departments WHERE id = $1
 func (q *Queries) DeleteDepartment(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteDepartment, id)
 	return err
+}
+
+const hasManagementScopeAll = `-- name: HasManagementScopeAll :one
+SELECT EXISTS (SELECT 1 FROM management_scopes WHERE user_id = $1 AND department_id IS NULL AND area_id IS NULL)
+`
+
+// La CSM ve todo (fila sin departamento ni área, 000080).
+func (q *Queries) HasManagementScopeAll(ctx context.Context, userID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasManagementScopeAll, userID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const listClientsOfCSM = `-- name: ListClientsOfCSM :many
+SELECT id FROM organizations WHERE csm_user_id = $1 AND archived_at IS NULL
+`
+
+// Los clientes que la CSM tiene a cargo: mira sus tickets en cualquier área.
+func (q *Queries) ListClientsOfCSM(ctx context.Context, csmUserID pgtype.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listClientsOfCSM, csmUserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listClientsWithTicketsInAreas = `-- name: ListClientsWithTicketsInAreas :many
@@ -223,13 +270,38 @@ func (q *Queries) ListDepartments(ctx context.Context) ([]ListDepartmentsRow, er
 	return items, nil
 }
 
+const listManagementScopeAllUsers = `-- name: ListManagementScopeAllUsers :many
+SELECT user_id FROM management_scopes WHERE department_id IS NULL AND area_id IS NULL
+`
+
+func (q *Queries) ListManagementScopeAllUsers(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listManagementScopeAllUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listManagementScopeAreas = `-- name: ListManagementScopeAreas :many
 SELECT DISTINCT a.id FROM management_scopes s
 JOIN areas a ON a.id = s.area_id OR a.department_id = s.department_id
 WHERE s.user_id = $1
 `
 
-// Las áreas que ve una CSM con alcance (por sus departamentos o áreas).
+// Las áreas que ve una CSM con alcance (por sus departamentos o áreas). La
+// fila «todo» no entra acá: la mira HasManagementScopeAll.
 func (q *Queries) ListManagementScopeAreas(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listManagementScopeAreas, userID)
 	if err != nil {
@@ -363,6 +435,45 @@ func (q *Queries) ListSharedSets(ctx context.Context) ([]ListSharedSetsRow, erro
 	for rows.Next() {
 		var i ListSharedSetsRow
 		if err := rows.Scan(&i.DepartmentID, &i.Codes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserDepartmentAreas = `-- name: ListUserDepartmentAreas :many
+WITH mine AS (
+  SELECT DISTINCT pa.area_id FROM user_permission_groups upg
+  JOIN permission_groups pg ON pg.id = upg.permission_group_id AND pg.active
+  JOIN permission_group_areas pa ON pa.permission_group_id = pg.id
+  WHERE upg.user_id = $1
+)
+SELECT a.id, a.department_id FROM areas a
+WHERE a.id IN (SELECT area_id FROM mine)
+   OR a.department_id IN (SELECT a2.department_id FROM areas a2 JOIN mine ON mine.area_id = a2.id)
+`
+
+type ListUserDepartmentAreasRow struct {
+	ID           uuid.UUID   `json:"id"`
+	DepartmentID pgtype.UUID `json:"department_id"`
+}
+
+// Lo que alguien ve por departamento (spec/16 §3.7.5): sus áreas y las demás
+// de sus departamentos. department_id NULL: un área que no está en ninguno.
+func (q *Queries) ListUserDepartmentAreas(ctx context.Context, userID uuid.UUID) ([]ListUserDepartmentAreasRow, error) {
+	rows, err := q.db.Query(ctx, listUserDepartmentAreas, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUserDepartmentAreasRow
+	for rows.Next() {
+		var i ListUserDepartmentAreasRow
+		if err := rows.Scan(&i.ID, &i.DepartmentID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

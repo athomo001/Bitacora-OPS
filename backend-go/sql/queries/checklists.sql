@@ -30,6 +30,9 @@ SELECT * FROM shift_checks
 WHERE (sqlc.narg('work_shift_id')::uuid IS NULL OR work_shift_id = sqlc.narg('work_shift_id'))
   AND (sqlc.narg('from_date')::timestamptz IS NULL OR check_date >= sqlc.narg('from_date'))
   AND (sqlc.narg('to_date')::timestamptz IS NULL OR check_date < sqlc.narg('to_date'))
+  -- Los checklists se ven en el departamento del área de su turno (000082).
+  AND (sqlc.narg('visible_areas')::uuid[] IS NULL
+    OR work_shift_id IN (SELECT ws.id FROM work_shifts ws WHERE ws.area_id = ANY(sqlc.narg('visible_areas')::uuid[])))
 ORDER BY check_date DESC LIMIT sqlc.arg('page_size') OFFSET sqlc.arg('page_offset');
 
 -- name: GetLatestShiftCheck :one
@@ -61,7 +64,19 @@ UPDATE shift_closures SET sent_via = $2, sent_status = $3, sent_error = sqlc.nar
 SELECT * FROM shift_closures WHERE id = $1;
 
 -- name: GetLatestShiftClosure :one
-SELECT * FROM shift_closures ORDER BY shift_end_at DESC LIMIT 1;
+-- El último cierre de los turnos que se ven (el área del turno, 000082).
+SELECT c.* FROM shift_closures c
+JOIN shift_checks sc ON sc.id = c.closure_check_id
+JOIN work_shifts ws ON ws.id = sc.work_shift_id
+WHERE sqlc.narg('visible_areas')::uuid[] IS NULL OR ws.area_id = ANY(sqlc.narg('visible_areas')::uuid[])
+ORDER BY c.shift_end_at DESC LIMIT 1;
+
+-- name: GetShiftClosureArea :one
+-- El área del turno de un cierre.
+SELECT ws.area_id FROM shift_closures c
+JOIN shift_checks sc ON sc.id = c.closure_check_id
+JOIN work_shifts ws ON ws.id = sc.work_shift_id
+WHERE c.id = $1;
 
 -- name: ListPendingShiftClosures :many
 SELECT * FROM shift_closures WHERE sent_status = 'pending' ORDER BY shift_end_at ASC;
@@ -227,5 +242,5 @@ SELECT id FROM shift_checks WHERE id = $1 FOR NO KEY UPDATE;
 -- name: GetShiftCheckForEntry :one
 -- El checklist que originó una entrada de bitácora: mismo turno y tipo, el más cercano en el tiempo.
 SELECT * FROM shift_checks
-WHERE work_shift_id = $1 AND check_type = $2::checklist_check_type
-ORDER BY abs(extract(epoch FROM check_date - $3::timestamptz)) LIMIT 1;
+WHERE work_shift_id = sqlc.arg('work_shift_id') AND check_type = sqlc.arg('check_type')::checklist_check_type
+ORDER BY abs(extract(epoch FROM check_date - sqlc.arg('at')::timestamptz)) LIMIT 1;

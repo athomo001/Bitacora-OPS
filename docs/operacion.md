@@ -100,6 +100,19 @@ Después vuelve el asistente `/setup`, que pide el **código** que muestra la pa
 
 ## 3. Actualizar a una versión nueva
 
+> [!IMPORTANT]
+> **Si vienes de una versión anterior al 2026-12-23: los departamentos ya no comparten información** (migraciones `000080` a `000083`). Antes de actualizar, lee [qué ve cada uno](guia-de-uso.md#departamentos-qué-ve-cada-uno) y revisa la lista de abajo. Después de actualizar:
+>
+> 1. **Arma los departamentos** en *Administración → Áreas y niveles*. Un área sin departamento no comparte con nadie: si SOC y NOC tienen que ver los mismos turnos, escalamientos y checklists, ponlas en el mismo departamento.
+> 2. **Ubica a todos en un área.** Quien no tiene áreas ya no ve tickets (salvo los que creó), inventario ni agenda. *Usuarios y grupos* lo marca con **Sin área**.
+> 3. **Revisa el alcance de las CSM.** Las que no tenían alcance quedaron con «todo» para que nadie pierda acceso; acótalas en la pestaña **CSM** de cada departamento.
+> 4. **Revisa qué departamentos atienden a cada cliente** (*Catálogos → Organizaciones*, columna Departamentos). Por defecto, todos.
+> 5. **Lo que ya existía quedó en SOC**: incidentes, pools y RACI de escalamiento, turnos de trabajo (con sus checklists y cierres), historial de reportes y el pizarrón de la sala. Las políticas de SOC y NOC quedaron visibles para las dos. Cambia el área dueña de lo que corresponda a otro departamento (*Administración → Turnos*, *Escalamiento*).
+> 6. **Vuelve a crear los enlaces de TV de Teletrabajo** eligiendo sus áreas: los anteriores, sin áreas, siguen mostrando a todos.
+> 7. **Nombra a los admins de departamento** si los quieres (*Áreas y niveles → un departamento → Admins*). Los administradores actuales siguen viendo y administrando todo.
+>
+> La Bitácora pasa a ser solo del perfil Operativo de SOC y NOC (más el administrador y el auditor): TI y las demás áreas trabajan desde la Ticketera.
+
 > **Si vienes de una versión sin el volumen `bitacora-backups`** (anterior al 2026-12-15): las copias antiguas están dentro del contenedor y se pierden al recrearlo. Descárgalas antes desde *Administración → Respaldos*, o con `docker cp bitacora-ops-app:/backups ./respaldos-antiguos` (si no existe, mira `BACKUP_DIR`).
 >
 > Desde esa versión, `docker compose` exige `POSTGRES_PASSWORD`, `JWT_SIGNING_KEY` y `APP_ENCRYPTION_KEY` en el `.env`, y la aplicación no arranca con los valores de ejemplo si `PUBLIC_BASE_URL` no es local. Si tu servidor usaba la `APP_ENCRYPTION_KEY` de ejemplo, al cambiarla hay que volver a escribir lo que estaba cifrado con ella (contraseña SMTP, MFA, tokens, contactos): planifícalo antes de actualizar.
@@ -125,7 +138,7 @@ curl -s http://127.0.0.1:8081/api/health/ready
 docker compose logs bitacora-ops-app | grep migraciones   # qué versión aplicó
 ```
 
-- **Las migraciones vienen dentro de la imagen.** Al arrancar, la app aplica las que falten (con un candado en Postgres: nunca dos a la vez) y recién entonces atiende. Si una falla, la app no arranca y el log dice cuál. La última de este repositorio es `000078_contact_kind`.
+- **Las migraciones vienen dentro de la imagen.** Al arrancar, la app aplica las que falten (con un candado en Postgres: nunca dos a la vez) y recién entonces atiende. Si una falla, la app no arranca y el log dice cuál. La última de este repositorio es `000083_admin_departamento`.
 - **Si cambió el `docker-compose.yml` o el `Caddyfile`** (lo dice la nota de la versión): `git pull` antes del paso 2.
 - **Para migrar a mano** (por ejemplo, para revisar antes): `MIGRATE_ON_START=false` en el `.env` y [`migrate`](https://github.com/golang-migrate/migrate) `-path backend-go/sql/migrations … up`.
 - **Volver atrás una migración:** `migrate … down 1` ejecuta el `down.sql` de la última. Algunas migraciones reordenan datos: prueba primero sobre una copia.

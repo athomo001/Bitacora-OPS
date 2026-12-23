@@ -9,7 +9,7 @@ GROUP BY 1, 2;
 
 -- name: ReportEntryTopTags :many
 -- Temas: se dejan fuera las etiquetas de rutina de turno y las que son solo números.
-SELECT t AS tag, count(*)::int AS n
+SELECT t::text AS tag, count(*)::int AS n
 FROM entries, unnest(tags) AS t
 WHERE user_id = ANY(sqlc.arg(user_ids)::uuid[]) AND created_at >= sqlc.arg(from_at) AND created_at < sqlc.arg(to_at)
   AND t !~ '^[0-9]+$' AND lower(t) NOT IN ('iniciodeturno', 'cierredeturno')

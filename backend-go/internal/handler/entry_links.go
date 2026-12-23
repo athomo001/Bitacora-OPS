@@ -31,7 +31,7 @@ func (h *EntriesHandler) entryLinks(ctx context.Context, dto *entryDetailDTO, ti
 	if ticketID.Valid {
 		// Solo si quien mira ve ese ticket (su área): no filtra el título de otra (S-46).
 		scope, serr := loadTicketScope(ctx, h.Queries)
-		if t, err := h.Queries.GetTicket(ctx, ticketID.Bytes); err == nil && serr == nil && scope.canView(t.AreaID, t.RequestedAreaID) {
+		if t, err := h.Queries.GetTicket(ctx, ticketID.Bytes); err == nil && serr == nil && scope.canView(ticketRef{area: t.AreaID, requested: t.RequestedAreaID, client: t.ClientID, createdBy: t.CreatedBy}) {
 			dto.Ticket = &entryTicketDTO{ID: t.ID, Number: t.TicketNumber, Title: t.Title}
 		}
 	}
@@ -76,6 +76,10 @@ func (h *EntriesHandler) SetGlpiTicket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	if !entryVisible(ctx, h.Queries, id) {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "entrada no encontrada")
+		return
+	}
 	value := pgtype.Text{String: number, Valid: number != ""}
 	if _, err := h.Queries.SetEntryGlpiTicket(ctx, db.SetEntryGlpiTicketParams{ID: id, GlpiTicketID: value}); errors.Is(err, pgx.ErrNoRows) {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "entrada no encontrada")
@@ -102,7 +106,7 @@ func (h *TicketsHandler) UnlinkEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	row, err := h.Queries.GetEntry(ctx, entryID)
-	if err != nil {
+	if err != nil || !canSeeEntryScope(ctx, row.Scope) {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "entrada no encontrada")
 		return
 	}

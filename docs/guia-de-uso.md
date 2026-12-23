@@ -3,6 +3,7 @@
 Qué hace cada pantalla de Bitácora Ops y cómo se usa en el día a día. Las pantallas que ves dependen de los módulos encendidos (SOC, NOC, Ticketera) y de tu rol. Lo que no te corresponde no aparece en el menú.
 
 - [Roles](#roles)
+- [Departamentos: qué ve cada uno](#departamentos-qué-ve-cada-uno)
 - [Ingreso y perfil](#ingreso-y-perfil)
 - [Un turno típico](#un-turno-típico)
 - [Bitácora](#bitácora)
@@ -22,7 +23,8 @@ Qué hace cada pantalla de Bitácora Ops y cómo se usa en el día a día. Las p
 
 | Rol | Qué puede hacer |
 | --- | --- |
-| **Administrador** | Todo, incluida la sección Administración. |
+| **Administrador** | Todo, en todos los departamentos, incluida la sección Administración. El super admin (el que maneja el ingreso con la cuenta del dominio) también es administrador. |
+| **Admin de departamento** | Un analista al que el administrador le encarga un departamento: crea y edita a la gente y los grupos de las áreas de ese departamento y edita su pizarrón. Ver [Departamentos](#departamentos-qué-ve-cada-uno). |
 | **Analista** (`user`) | Operar: registrar en la bitácora, hacer el checklist, escalar, enviar reportes, registrar mantenciones y trabajar tickets. |
 | **Auditor** | **Solo lectura**: ve las pantallas de trabajo, consulta y exporta la **Auditoría**. No registra, comenta ni envía nada; sí maneja lo propio (su perfil, sus avisos, su libreta). No aparece en la Dotación. |
 | **Invitado** | Cuentas temporales con fecha de vencimiento que vienen del legacy. En la 2.0 no se crean invitados nuevos: los usuarios nuevos son administrador, analista o auditor. |
@@ -32,6 +34,33 @@ Además del rol, cada usuario pertenece a **grupos de permisos**. Los grupos def
 - editar o borrar en el Directorio,
 - cambiar el cliente de un ticket,
 - ser **jefatura de área** (ver *Mi equipo*).
+
+---
+
+## Departamentos: qué ve cada uno
+
+Un **departamento** agrupa áreas; por ejemplo, «CDC» con SOC y NOC, y «TI» con Mesa de ayuda e Infraestructura. Se arma en **Administración → Áreas y niveles**. **Los departamentos no comparten información entre sí**, salvo la Ticketera, la Gestión CSM, las guardias y el catálogo común. Cada persona ve lo de los departamentos de sus áreas.
+
+| Se comparte entre departamentos | Cada departamento ve solo lo suyo |
+| --- | --- |
+| **Ticketera** (también los tickets de GLPI) | **Bitácora** y sus logs: solo el perfil Operativo de SOC y NOC. SOC ve SOC y General; NOC, NOC y General |
+| **Gestión CSM**, según el alcance de cada CSM | **Escalamiento**: políticas, incidentes, intentos, pools y RACI |
+| **Guardias**: todos ven quién está de guardia (editarlas sigue siendo de la jefatura) | **Turnos**, checklists, cierres y relevo |
+| **Directorio** y lista de **clientes** | **Dotación** (TV) y el historial de **Reportes** enviados |
+| Ventanas de mantenimiento | **Pizarrón de la sala** (uno por departamento) |
+| **Inventario**: todos lo ven, pero solo el departamento dueño lo modifica | Gente y grupos: los administra el admin del departamento |
+
+**Quién ve qué**
+
+- **Administrador**: ve y administra todos los departamentos.
+- **Admin de departamento**: administra la gente y los grupos de su departamento (ver [Administración](#administración)). No ve otros departamentos.
+- **Auditor**: ve todo, en solo lectura.
+- **CSM**: tiene un alcance explícito (todo, o departamentos y áreas), en **Áreas y niveles → un departamento → CSM** o en «CSM que ven todo». Crea tickets y ve los de sus clientes en cualquier área, más la Gestión; **no ve la Bitácora**. Una CSM sin alcance no ve nada.
+- **Sin áreas no se ve nada**: quien no está en ningún área no ve tickets (salvo los que creó), inventario ni agenda. Usuarios y grupos lo marca con **Sin área**.
+
+**Clientes en varios departamentos.** El catálogo de clientes es uno solo, pero cada cliente dice qué departamentos lo atienden (Catálogos → Organizaciones, columna **Departamentos**: todos, uno o varios). Si un cliente está en CDC y en TI, cada uno tiene su servicio y su escalamiento, y cada analista ve solo el de su departamento.
+
+**Un área sin departamento** es un departamento por sí sola: no comparte con nadie. Para que SOC y NOC vean lo mismo, ponlas en el mismo departamento.
 
 ---
 
@@ -102,7 +131,7 @@ Es el registro del turno. Cada **entrada** tiene un tipo, un texto en Markdown y
 
 Al costado hay dos libretas:
 
-- **Pizarrón de la sala**: lo ve toda la sala y solo lo editan los administradores.
+- **Pizarrón de la sala**: hay uno por departamento; cada uno ve el de su departamento y lo editan el admin y los admins de ese departamento. El admin y el auditor eligen arriba qué departamento mirar. Quien no está en ningún departamento ve el general.
 - **Mi libreta**: notas que solo ves tú.
 
 Si un cliente tiene **avisos** configurados (por ejemplo "no llamar después de las 22:00"), aparecen al elegir ese cliente y hay que darlos por leídos.
@@ -125,7 +154,9 @@ Checklists anteriores con fecha, turno, analista y resultado. Se pueden filtrar 
 
 ### Dotación (TV)
 
-Matriz del personal por día: quién trabaja, teletrabajo, vacaciones, licencias y trámites médicos. Está pensada para mostrarse en una pantalla de la sala. Se puede mostrar en una TV con un **enlace público** sin login, que se crea en **Administración → Enlaces públicos**.
+Matriz del personal por día: quién trabaja, teletrabajo, vacaciones, licencias y trámites médicos. Está pensada para mostrarse en una pantalla de la sala. Se puede mostrar en una TV con un **enlace público** sin login, que se crea en **Administración → Enlaces públicos** eligiendo las áreas que muestra (por ejemplo, las de un departamento).
+
+**Cada departamento ve lo suyo.** Cada turno de trabajo tiene un área dueña (Administración → Turnos); sus checklists, cierres y relevo se ven dentro de su departamento: SOC y NOC (mismo departamento) comparten, TI ve solo lo de TI. La Dotación muestra solo a la gente de tu departamento, y el historial de Reportes, los enviados desde él. Las **guardias** sí las ven todos, para saber quién está de guardia en cualquier área (editarlas sigue siendo de la jefatura). El auditor ve todo.
 
 ---
 
@@ -177,7 +208,7 @@ Si una localidad tiene varias cosas, el punto toma el color más grave y la list
 
 ## Inventario
 
-Los equipos de tu área (dueña o responsable): servidores, computadores, equipos de red, enlaces, sitios… El admin y el perfil Gestión ven todos («Todas»).
+Servidores, computadores, equipos de red, enlaces, sitios… **Todos los que tienen un área ven todo el inventario** («Mi área» muestra los de tu área, dueña o responsable; «Todas», el resto). Cada equipo muestra su área y su **departamento dueño**, por ejemplo «Infraestructura (I+D)». **Solo el departamento dueño lo modifica**: crearlo, editarlo, cargarlo por CSV, pedir su baja y sus grupos. Un área responsable de otro departamento puede **Registrar trabajo** en el historial, pero no editar la ficha. El admin edita cualquiera; el auditor solo mira; quien no tiene áreas no ve el inventario.
 
 - **Ficha:** los datos de su tipo (un servidor: SO, versión, CPU, RAM, disco; un equipo de red: sistema, versión, puertos, PoE, rol, stack, VLAN de gestión), **varias IP** con su tipo (Red, Balanceo VIP, Administración iLO/iDRAC u Otra), **responsables** (un área, una persona o una organización externa, con de qué se encarga: por ejemplo TI configura, Infra el hardware, Datacentro la energía y la conectividad), marca y modelo, serie, cliente, localidad (opcional), rack y posición, y «otros datos» libres.
 - **Historial:** queda solo cada cambio de ficha («SO: 20.04 → 24.04»), cada **Registrar trabajo** y cada ticket resuelto cuyo lugar es el equipo. La pestaña **Tickets** muestra los tickets que lo tuvieron como lugar.
@@ -291,9 +322,9 @@ Las entradas de la Bitácora vinculadas al ticket (pestaña **Bitácora**, o «V
 
 - **Cola de mi área:** lo que resuelve tu área; lo trabajas.
 - **Pedidos por mi área:** lo que tu área le pidió a otras. Ves el avance y comentas, pero lo trabaja la otra área.
-- **Todas las áreas:** solo el administrador y el perfil Gestión (CSM).
+- **Todas las áreas:** el administrador, el auditor (solo mirando) y la CSM que ve todo.
 
-Quien todavía no tiene grupos ni áreas ve todos los tickets, como antes.
+Una CSM ve y trabaja los tickets de las áreas de su alcance (se asigna en **Departamentos y áreas**: «todo», o departamentos y áreas) y mira los de los clientes que tiene a cargo. Quien no tiene áreas no ve ningún ticket, salvo los que creó.
 
 | Concepto | Cómo funciona |
 | --- | --- |
@@ -358,11 +389,15 @@ Solo para la **jefatura de área**: quien tiene un grupo con la capacidad *Jefat
 
 Cada guardia y cada política tiene un **área dueña**: la gente del área la ve (en Turnos y Escalamiento) y su jefatura la edita. La gente de TI o Infraestructura ve en Turnos las pestañas Guardias (solo mirar) y Dotación de su área.
 
+**El escalamiento no se comparte entre departamentos.** Una política la ve su área dueña y además las áreas de su departamento marcadas en **También la ven** (Administración → Escalamiento); las de SOC y NOC vienen marcadas para las dos, y se puede dejar una solo para NOC. Los incidentes, sus intentos, los pools y el RACI se ven dentro del departamento de su área dueña: SOC y NOC (mismo departamento) comparten; TI ve solo lo de TI. Un cliente atendido por dos departamentos tiene un servicio y una política en cada uno, y cada analista ve solo la de su departamento. En Escalamiento solo aparecen los servicios de los clientes de tu departamento (Catálogos → Organizaciones, columna Departamentos). El auditor ve todo; las ventanas de mantenimiento siguen siendo de todos.
+
 ---
 
 ## Administración
 
-Solo para administradores. El menú se agrupa así:
+Para administradores; el admin de departamento ve solo **Usuarios y grupos** (abajo). El menú se agrupa así:
+
+**Admin de departamento.** En **Áreas y niveles → un departamento → Admins** el admin nombra a los admins de cada departamento (personas con rol usuario). Un admin de departamento entra a Administración y ve solo **Usuarios y grupos**, con la gente de las áreas de su departamento y la que todavía no tiene área (para ubicarla): crea cuentas con rol usuario, edita correo, cargo, cumpleaños y contraseña pendiente, ubica en sus áreas con nivel y Jefe, y crea o edita grupos de sus áreas (de permisos, solo la jefatura). Lo demás de una persona —sus áreas en otros departamentos y sus permisos extra— no cambia ni se ve. El rol, dar de baja, borrar, la carga por CSV y el resto de Administración siguen siendo del admin. También edita el pizarrón de su departamento.
 
 | Grupo | Sección | Lo esencial |
 | --- | --- | --- |

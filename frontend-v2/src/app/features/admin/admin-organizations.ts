@@ -7,6 +7,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { MessageKey } from '../../core/i18n/messages';
 import { problemDetail } from '../../core/http-error';
 import { ModuleAccessService } from '../../core/auth/module-access.service';
+import { AreasService, Department } from '../../core/areas/areas.service';
 import { openCsvImport } from '../../shared/csv-import/open-csv-import';
 
 import '../../core/i18n/packs/admin';
@@ -64,7 +65,7 @@ const DEFAULT_NAMES: Record<string, string> = { client: 'Cliente', mandante: 'Ma
       </form>
       <div class="adm-table-wrap">
         <table class="adm-table">
-          <thead><tr><th>{{ i18n.t('orgs.name') }}</th><th>{{ i18n.t('orgs.code') }}</th><th>{{ i18n.t('orgs.type') }}</th><th>{{ i18n.t('orgs.via') }}</th><th>{{ i18n.t('orgs.active') }}</th><th></th></tr></thead>
+          <thead><tr><th>{{ i18n.t('orgs.name') }}</th><th>{{ i18n.t('orgs.code') }}</th><th>{{ i18n.t('orgs.type') }}</th><th>{{ i18n.t('orgs.via') }}</th>@if (departments().length) { <th>{{ i18n.t('orgs.departments') }}</th> }<th>{{ i18n.t('orgs.active') }}</th><th></th></tr></thead>
           <tbody>
             @for (org of visibleOrgs(); track org.id) {
               @if (editingId() === org.id) {
@@ -92,10 +93,20 @@ const DEFAULT_NAMES: Record<string, string> = { client: 'Cliente', mandante: 'Ma
                       @for (o of viaOptions(org); track o.id) { <option [value]="o.id">{{ o.name }}</option> }
                     </select>
                   </td>
+                  @if (departments().length) {
+                    <td>
+                      <span class="org__deps" role="group" [attr.aria-label]="i18n.t('orgs.departments')">
+                        <button type="button" class="seg" [attr.aria-pressed]="editAllDeps()" (click)="editAllDeps.set(true)">{{ i18n.t('orgs.deptAll') }}</button>
+                        @for (d of departments(); track d.id) {
+                          <button type="button" class="seg" [attr.aria-pressed]="!editAllDeps() && editDeps().includes(d.id)" (click)="toggleDept(d.id)">{{ d.name }}</button>
+                        }
+                      </span>
+                    </td>
+                  }
                   <td></td>
                   <td class="adm-num org__actions">
                     <button type="button" class="adm-btn" (click)="editingId.set(null)">{{ i18n.t('adminChecklist.cancel') }}</button>
-                    <button type="button" class="adm-btn adm-btn--primary" [disabled]="busy() || !editName().trim() || !editCode().trim()" (click)="saveEdit(org)"><mat-icon>save</mat-icon>{{ i18n.t('admin.save') }}</button>
+                    <button type="button" class="adm-btn adm-btn--primary" [disabled]="busy() || !editName().trim() || !editCode().trim() || (!editAllDeps() && !editDeps().length)" (click)="saveEdit(org)"><mat-icon>save</mat-icon>{{ i18n.t('admin.save') }}</button>
                   </td>
                 </tr>
               } @else {
@@ -104,6 +115,7 @@ const DEFAULT_NAMES: Record<string, string> = { client: 'Cliente', mandante: 'Ma
                   <td class="mono adm-secondary">{{ org.code }}</td>
                   <td><span class="pill" [class]="typeTone(org.type)">{{ typeLabel(org.type) }}</span></td>
                   <td class="adm-secondary">{{ org.viaName ?? '—' }}</td>
+                  @if (departments().length) { <td class="adm-secondary org__dept">{{ deptLabel(org) }}</td> }
                   <td>
                     <label class="switch">
                       <input class="switch__input" type="checkbox" role="switch" [checked]="org.active" [disabled]="busy()" (change)="toggleOrg(org)" [attr.aria-label]="org.name" />
@@ -308,6 +320,8 @@ const DEFAULT_NAMES: Record<string, string> = { client: 'Cliente', mandante: 'Ma
     .org__move { width: auto; min-width: 120px; }
     .org__client { align-self: center; flex: 0 0 auto; }
     .org__editing td { vertical-align: middle; }
+    .org__deps { display: flex; flex-wrap: wrap; gap: 4px; }
+    .org__dept { white-space: nowrap; }
     .org__name { display: inline-flex; align-items: center; gap: 8px; }
     /* Placa blanca: los logos suelen venir hechos para fondo claro. */
     .org__logo { height: 24px; width: auto; max-width: 72px; object-fit: contain; padding: 2px; border-radius: 4px; background: white; }
@@ -329,6 +343,7 @@ export class AdminOrganizationsComponent implements OnInit {
   private readonly api = inject(OrganizationsService);
   private readonly injector = inject(Injector);
   private readonly modules = inject(ModuleAccessService);
+  private readonly areasApi = inject(AreasService);
 
   protected readonly organizations = signal<Organization[]>([]);
   protected readonly kinds = signal<OrganizationKind[]>([]);
@@ -343,6 +358,10 @@ export class AdminOrganizationsComponent implements OnInit {
   protected readonly editCode = signal('');
   protected readonly editType = signal('client');
   protected readonly editVia = signal('');
+  /** Departamentos (spec/16 §3.7): el cliente es de todos o de los que lo atienden. */
+  protected readonly departments = signal<Department[]>([]);
+  protected readonly editAllDeps = signal(true);
+  protected readonly editDeps = signal<string[]>([]);
   protected readonly typeName = signal('');
   protected readonly typeCode = signal('');
   protected readonly typeIsClient = signal(true);
@@ -443,6 +462,26 @@ export class AdminOrganizationsComponent implements OnInit {
     this.editCode.set(org.code);
     this.editType.set(org.type);
     this.editVia.set(org.viaOrganizationId ?? '');
+    this.editAllDeps.set(org.allDepartments ?? true);
+    this.editDeps.set((org.departments ?? []).map((d) => d.id));
+  }
+
+  /** «Todos» o los departamentos que lo atienden. */
+  protected deptLabel(org: Organization): string {
+    return org.allDepartments !== false ? this.i18n.t('orgs.deptAll') : (org.departments ?? []).map((d) => d.name).join(', ') || '—';
+  }
+
+  protected toggleDept(id: string): void {
+    const current = this.editAllDeps() ? [] : this.editDeps();
+    this.editAllDeps.set(false);
+    this.editDeps.set(current.includes(id) ? current.filter((d) => d !== id) : [...current, id]);
+  }
+
+  /** Solo si cambió: todos ↔ algunos, o cuáles. */
+  private deptsChanged(org: Organization): boolean {
+    const before = org.allDepartments !== false ? null : (org.departments ?? []).map((d) => d.id).sort().join(',');
+    const after = this.editAllDeps() ? null : [...this.editDeps()].sort().join(',');
+    return before !== after;
   }
 
   protected logoUrl(org: Organization): string | null {
@@ -462,13 +501,15 @@ export class AdminOrganizationsComponent implements OnInit {
 
   protected async saveEdit(org: Organization): Promise<void> {
     await this.run(
-      () =>
-        this.api.patch(org.id, {
+      async () => {
+        await this.api.patch(org.id, {
           name: this.editName().trim(),
           code: this.editCode().trim(),
           type: this.editType(),
           viaOrganizationId: this.editVia() || null,
-        }),
+        });
+        if (this.departments().length && this.deptsChanged(org)) await this.api.setDepartments(org.id, this.editAllDeps(), this.editAllDeps() ? [] : this.editDeps());
+      },
       () => this.editingId.set(null),
     );
   }
@@ -579,8 +620,9 @@ export class AdminOrganizationsComponent implements OnInit {
 
   private async reload(): Promise<void> {
     try {
-      const [orgs, kinds, sources] = await Promise.all([this.api.list(), this.api.listTypes(), this.api.listLogSources()]);
+      const [orgs, kinds, sources, departments] = await Promise.all([this.api.list(), this.api.listTypes(), this.api.listLogSources(), this.areasApi.departments().catch(() => [])]);
       this.organizations.set(orgs);
+      this.departments.set(departments);
       this.kinds.set(kinds);
       this.sources.set(sources);
     } catch (error) {

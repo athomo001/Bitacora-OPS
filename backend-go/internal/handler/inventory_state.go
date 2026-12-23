@@ -29,8 +29,8 @@ func (h *InventoryHandler) AddEvent(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !acc.canEdit(areas) {
-		problemdetails.Write(w, r, http.StatusForbidden, "area-not-member", "solo anotan trabajos las áreas del equipo o un administrador")
+	if !acc.canWork(a.AreaID, areas) {
+		problemdetails.Write(w, r, http.StatusForbidden, "area-not-member", "solo anotan trabajos el departamento dueño, las áreas responsables o un administrador")
 		return
 	}
 	var req struct {
@@ -176,12 +176,12 @@ func (h *InventoryHandler) Request(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	a, areas, ok := h.loadAssetFor(w, r, acc)
+	a, _, ok := h.loadAssetFor(w, r, acc)
 	if !ok {
 		return
 	}
-	if !acc.canEdit(areas) {
-		problemdetails.Write(w, r, http.StatusForbidden, "area-not-member", "solo piden la baja las áreas del equipo")
+	if !acc.canEdit(a.AreaID) {
+		problemdetails.Write(w, r, http.StatusForbidden, "area-not-member", "solo pide la baja el departamento dueño del equipo")
 		return
 	}
 	var req struct {

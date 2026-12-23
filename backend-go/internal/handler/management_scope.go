@@ -8,17 +8,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Qué ve cada CSM en Gestión (spec/16 §3.5.1, decisión del dueño
-// 2026-10-22): sin alcance, todo (como antes); con alcance (departamentos o
-// áreas, Administración → Departamentos y áreas), los tickets, metas e
-// indicadores de esas áreas y los clientes que atienden, más los suyos.
+// Qué ve cada CSM en Gestión (spec/16 §3.5.1 y §3.7.3): su alcance es
+// explícito (Administración → Departamentos y áreas): «todo», o
+// departamentos y áreas, con los tickets, metas e indicadores de esas áreas
+// y los clientes que atienden, más los suyos. Sin alcance no ve nada
+// (decisión del dueño 2026-12-23; antes, sin alcance veía todo).
 
 // loadManagementScope: las áreas del alcance de una persona con perfil
-// Gestión (nil = ve todo).
+// Gestión (nil = ve todo; vacío = nada).
 func loadManagementScope(ctx context.Context, q *db.Queries, id uuid.UUID) (map[uuid.UUID]bool, error) {
-	rows, err := q.ListManagementScopeAreas(ctx, id)
-	if err != nil || len(rows) == 0 {
+	all, err := q.HasManagementScopeAll(ctx, id)
+	if err != nil || all {
 		return nil, err
+	}
+	rows, err := q.ListManagementScopeAreas(ctx, id)
+	if err != nil {
+		return map[uuid.UUID]bool{}, err
 	}
 	out := make(map[uuid.UUID]bool, len(rows))
 	for _, a := range rows {
@@ -83,7 +88,7 @@ func (h *ManagementHandler) clientVisible(ctx context.Context, u agendaUser, cli
 }
 
 // csmCover: una CSM marcada y los clientes que cubre por su alcance (nil =
-// todos: sin alcance, o con todas las áreas activas en él).
+// todos: alcance «todo», o con todas las áreas activas en él).
 type csmCover struct {
 	id      uuid.UUID
 	name    string

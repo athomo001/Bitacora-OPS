@@ -49,12 +49,11 @@ var ipKinds = map[string]string{"network": "Red", "vip": "Balanceo (VIP)", "mana
 
 // resolvedInput: lo que se guarda, ya validado.
 type resolvedInput struct {
-	in       inventoryInput
-	kind     db.AssetKind
-	fields   []kindField
-	areaID   uuid.UUID
-	resp     []db.AddAssetResponsibleParams
-	respArea []uuid.UUID
+	in     inventoryInput
+	kind   db.AssetKind
+	fields []kindField
+	areaID uuid.UUID
+	resp   []db.AddAssetResponsibleParams
 }
 
 // resolve valida el equipo contra su tipo, sus áreas y sus responsables.
@@ -155,7 +154,6 @@ func (h *InventoryHandler) resolve(ctx context.Context, in inventoryInput) (reso
 				return out, "área responsable desconocida: " + rs.Area
 			}
 			p.AreaID = pgtype.UUID{Bytes: aid, Valid: true}
-			out.respArea = append(out.respArea, aid)
 		case rs.UserID != nil:
 			p.UserID = pgtype.UUID{Bytes: *rs.UserID, Valid: true}
 		case rs.OrganizationID != nil:
@@ -418,8 +416,8 @@ func (h *InventoryHandler) Create(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-asset", msg)
 		return
 	}
-	if !acc.canEdit(append([]uuid.UUID{ri.areaID}, ri.respArea...)) {
-		problemdetails.Write(w, r, http.StatusForbidden, "area-not-member", "solo creas equipos de tus áreas")
+	if !acc.canEdit(ri.areaID) {
+		problemdetails.Write(w, r, http.StatusForbidden, "area-not-member", "solo creas equipos de las áreas de tu departamento")
 		return
 	}
 	tx, err := h.Pool.Begin(ctx)
@@ -459,8 +457,8 @@ func (h *InventoryHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !acc.canEdit(areas) {
-		problemdetails.Write(w, r, http.StatusForbidden, "area-not-member", "solo editan este equipo sus áreas o un administrador")
+	if !acc.canEdit(a.AreaID) {
+		problemdetails.Write(w, r, http.StatusForbidden, "area-not-member", "solo edita este equipo el departamento de su área dueña o un administrador")
 		return
 	}
 	var in inventoryInput
@@ -474,8 +472,8 @@ func (h *InventoryHandler) Update(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-asset", msg)
 		return
 	}
-	if !acc.admin && !acc.canEdit(append([]uuid.UUID{ri.areaID}, ri.respArea...)) {
-		problemdetails.Write(w, r, http.StatusForbidden, "area-not-member", "el equipo tiene que quedar en una de tus áreas")
+	if !acc.canEdit(ri.areaID) {
+		problemdetails.Write(w, r, http.StatusForbidden, "area-not-member", "el equipo tiene que quedar en un área de tu departamento")
 		return
 	}
 	before, err := h.detail(ctx, a, areas, acc)

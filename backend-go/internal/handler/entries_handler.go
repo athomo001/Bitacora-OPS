@@ -263,8 +263,9 @@ func (h *EntriesHandler) List(w http.ResponseWriter, r *http.Request) {
 		pageSize = maxEntriesPageSize
 	}
 	ctx := r.Context()
+	allowed := visibleEntryScopes(ctx)
 	rows, err := h.Queries.ListEntries(ctx, db.ListEntriesParams{
-		Scope: f.Scope, EntryType: f.EntryType, Tag: f.Tag, FromDate: f.FromDate, ToDate: f.ToDate, Q: f.Q, AuthorID: f.AuthorID, ClientID: f.ClientID, FollowUpOpen: f.FollowUpOpen,
+		Scope: f.Scope, AllowedScopes: allowed, EntryType: f.EntryType, Tag: f.Tag, FromDate: f.FromDate, ToDate: f.ToDate, Q: f.Q, AuthorID: f.AuthorID, ClientID: f.ClientID, FollowUpOpen: f.FollowUpOpen,
 		PageSize: int32(pageSize), PageOffset: int32((page - 1) * pageSize),
 	})
 	if err != nil {
@@ -272,7 +273,7 @@ func (h *EntriesHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	total, err := h.Queries.CountEntries(ctx, db.CountEntriesParams{
-		Scope: f.Scope, EntryType: f.EntryType, Tag: f.Tag, FromDate: f.FromDate, ToDate: f.ToDate, Q: f.Q, AuthorID: f.AuthorID, ClientID: f.ClientID, FollowUpOpen: f.FollowUpOpen,
+		Scope: f.Scope, AllowedScopes: allowed, EntryType: f.EntryType, Tag: f.Tag, FromDate: f.FromDate, ToDate: f.ToDate, Q: f.Q, AuthorID: f.AuthorID, ClientID: f.ClientID, FollowUpOpen: f.FollowUpOpen,
 	})
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron contar las entradas")
@@ -340,7 +341,7 @@ func (h *EntriesHandler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	row, err := h.Queries.GetEntry(ctx, id)
-	if err != nil {
+	if err != nil || !canSeeEntryScope(ctx, row.Scope) { // de otro ámbito: como si no existiera
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "entrada no encontrada")
 		return
 	}
@@ -450,7 +451,7 @@ func (h *EntriesHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	existing, err := h.Queries.GetEntry(ctx, id)
-	if err != nil {
+	if err != nil || !canSeeEntryScope(ctx, existing.Scope) { // de otro ámbito: como si no existiera
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "entrada no encontrada")
 		return
 	}
@@ -513,7 +514,7 @@ func (h *EntriesHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	existing, err := h.Queries.GetEntry(ctx, id)
-	if err != nil {
+	if err != nil || !canSeeEntryScope(ctx, existing.Scope) { // de otro ámbito: como si no existiera
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "entrada no encontrada")
 		return
 	}
@@ -588,7 +589,7 @@ func (h *EntriesHandler) Export(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	rows, err := h.Queries.ListEntriesForExport(ctx, db.ListEntriesForExportParams{
-		Scope: f.Scope, EntryType: f.EntryType, Tag: f.Tag, FromDate: f.FromDate, ToDate: f.ToDate, Q: f.Q, AuthorID: f.AuthorID, ClientID: f.ClientID, FollowUpOpen: f.FollowUpOpen,
+		Scope: f.Scope, AllowedScopes: visibleEntryScopes(ctx), EntryType: f.EntryType, Tag: f.Tag, FromDate: f.FromDate, ToDate: f.ToDate, Q: f.Q, AuthorID: f.AuthorID, ClientID: f.ClientID, FollowUpOpen: f.FollowUpOpen,
 	})
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo exportar")
@@ -636,7 +637,7 @@ func (h *EntriesHandler) AddComment(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	entry, err := h.Queries.GetEntry(ctx, entryID)
-	if err != nil {
+	if err != nil || !canSeeEntryScope(ctx, entry.Scope) { // de otro ámbito: como si no existiera
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "entrada no encontrada")
 		return
 	}
@@ -695,6 +696,10 @@ func (h *EntriesHandler) SetFollowUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	if !entryVisible(ctx, h.Queries, id) {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "entrada no encontrada")
+		return
+	}
 	user, _ := middleware.UserFromContext(ctx)
 	row, err := h.Queries.SetEntryFollowUp(ctx, db.SetEntryFollowUpParams{ID: id, Open: req.Open, ClosedBy: pgUUIDOf(user.ID),
 		Note: pgtype.Text{String: note, Valid: note != ""}})
@@ -774,6 +779,12 @@ func (h *EntriesHandler) ServeAttachment(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer el adjunto")
+		return
+	}
+	// Ya reclamada, la imagen es de su entrada y se ve con su ámbito. Una sin
+	// reclamar (recién pegada en el redactor) solo se conoce por su id.
+	if attachment.EntryID.Valid && !entryVisible(r.Context(), h.Queries, uuid.UUID(attachment.EntryID.Bytes)) {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "adjunto no encontrado")
 		return
 	}
 	w.Header().Set("Content-Type", attachment.MimeType)

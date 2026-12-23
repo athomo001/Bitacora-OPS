@@ -3022,3 +3022,65 @@ CREATE TABLE entry_edits (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_entry_edits_entry ON entry_edits(entry_id, created_at);
+
+-- ===== 000080: aislamiento por departamento, base =====
+-- Alcance de la CSM explícito: una fila sin departamento ni área es «todo».
+ALTER TABLE management_scopes DROP CONSTRAINT management_scopes_check;
+ALTER TABLE management_scopes ADD CONSTRAINT management_scopes_one_target CHECK (department_id IS NULL OR area_id IS NULL);
+CREATE UNIQUE INDEX idx_management_scopes_all ON management_scopes(user_id) WHERE department_id IS NULL AND area_id IS NULL;
+
+-- Clientes y departamentos: de todos o de los que lo atienden.
+ALTER TABLE organizations ADD COLUMN all_departments BOOLEAN NOT NULL DEFAULT true;
+
+CREATE TABLE organization_departments (
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  department_id UUID NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+  PRIMARY KEY (organization_id, department_id)
+);
+CREATE INDEX idx_organization_departments_department ON organization_departments(department_id);
+
+-- ===== 000081: escalamiento por departamento =====
+-- Áreas marcadas de cada política: la ven además de su área dueña (un trigger
+-- marca SOC y NOC en las de esas dos áreas).
+CREATE TABLE escalation_policy_areas (
+  policy_id UUID NOT NULL REFERENCES escalation_policies(id) ON DELETE CASCADE,
+  area_id UUID NOT NULL REFERENCES areas(id) ON DELETE CASCADE,
+  PRIMARY KEY (policy_id, area_id)
+);
+CREATE INDEX idx_escalation_policy_areas_area ON escalation_policy_areas(area_id);
+
+-- Incidentes, pools y RACI con área dueña (se ven dentro de su departamento).
+ALTER TABLE escalation_incidents
+  ADD COLUMN area_id UUID NOT NULL DEFAULT 'a0000000-0000-4000-8000-000000000001' REFERENCES areas(id) ON DELETE RESTRICT;
+CREATE INDEX idx_escalation_incidents_area ON escalation_incidents(area_id);
+ALTER TABLE escalation_pools
+  ADD COLUMN area_id UUID NOT NULL DEFAULT 'a0000000-0000-4000-8000-000000000001' REFERENCES areas(id) ON DELETE RESTRICT;
+CREATE INDEX idx_escalation_pools_area ON escalation_pools(area_id);
+ALTER TABLE raci_activities
+  ADD COLUMN area_id UUID NOT NULL DEFAULT 'a0000000-0000-4000-8000-000000000001' REFERENCES areas(id) ON DELETE RESTRICT;
+CREATE INDEX idx_raci_activities_area ON raci_activities(area_id);
+
+-- ===== 000082: turnos y reportes por departamento =====
+-- Turnos y reportes enviados con área dueña; los checklists y cierres toman la
+-- de su turno.
+ALTER TABLE work_shifts
+  ADD COLUMN area_id UUID NOT NULL DEFAULT 'a0000000-0000-4000-8000-000000000001' REFERENCES areas(id) ON DELETE RESTRICT;
+CREATE INDEX idx_work_shifts_area ON work_shifts(area_id);
+ALTER TABLE report_history
+  ADD COLUMN area_id UUID NOT NULL DEFAULT 'a0000000-0000-4000-8000-000000000001' REFERENCES areas(id) ON DELETE RESTRICT;
+CREATE INDEX idx_report_history_area ON report_history(area_id, created_at DESC);
+
+-- ===== 000083: admin de departamento y pizarrón por departamento =====
+CREATE TABLE department_admins (
+  department_id UUID NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (department_id, user_id)
+);
+CREATE INDEX idx_department_admins_user ON department_admins(user_id);
+
+CREATE TABLE department_notes (
+  department_id UUID PRIMARY KEY REFERENCES departments(id) ON DELETE CASCADE,
+  content TEXT NOT NULL DEFAULT '',
+  last_edited_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
