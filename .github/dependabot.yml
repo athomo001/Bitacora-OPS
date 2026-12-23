@@ -13,7 +13,7 @@ updates:
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
-    directory: /backend-go
+    directories: [/backend-go, /proxy]
     schedule: { interval: weekly }
   - package-ecosystem: docker-compose
     directory: /

@@ -1,0 +1,36 @@
+name: Proxy
+
+# Prueba la imagen del proxy (proxy/Dockerfile: Caddyfile y script de arranque
+# adentro) y que los dos compose se lean.
+on:
+  push:
+    paths:
+      - "Caddyfile*"
+      - "proxy/**"
+      - "docker-compose*.yml"
+      - "scripts/proxy-arranque*"
+      - ".github/workflows/proxy.yml"
+  pull_request:
+    paths:
+      - "Caddyfile*"
+      - "proxy/**"
+      - "docker-compose*.yml"
+      - "scripts/proxy-arranque*"
+      - ".github/workflows/proxy.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  arranque:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Modos de HTTPS_MODE y sus errores
+        run: sh scripts/proxy-arranque.test.sh
+
+      - name: Los dos compose se leen con .env.example
+        run: |
+          docker compose --env-file .env.example -f docker-compose.yml config -q
+          docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.produccion.yml config -q

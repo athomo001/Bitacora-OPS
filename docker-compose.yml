@@ -80,24 +80,32 @@ services:
       - bitacora-ops-net
 
   bitacora-ops-proxy:
-    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    # Caddy con el Caddyfile y el script de arranque adentro (proxy/Dockerfile):
+    # en el servidor no hace falta ningún archivo más que este y el .env.
+    image: ghcr.io/athomo001/bitacora-ops-proxy:latest
+    build:
+      context: .
+      dockerfile: proxy/Dockerfile
     container_name: bitacora-ops-proxy
     restart: unless-stopped
     depends_on:
       - bitacora-ops-app
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # El certificado propio (solo con HTTPS_MODE both u only).
       - ${TLS_DIR:-./certs}:/etc/caddy/certs:ro
+    # HTTPS_MODE (off, both, only) decide HTTP, HTTPS o los dos; el arranque
+    # revisa que certificado, URL y puertos calcen antes de levantar Caddy.
     environment:
+      HTTPS_MODE: ${HTTPS_MODE:-off}
+      TLS_DIR: ${TLS_DIR:-./certs}
       TLS_CERT_FILE: ${TLS_CERT_FILE:-cert.pem}
       TLS_KEY_FILE: ${TLS_KEY_FILE:-key.pem}
-    # HTTPS solo si el certificado existe; sin él, Caddy levanta igual por HTTP.
-    command:
-      - sh
-      - -c
-      - |
-        if [ -f "/etc/caddy/certs/$$TLS_CERT_FILE" ]; then export CADDY_HTTPS=con-https; fi
-        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://127.0.0.1:8081}
+      COMPLEMENTS_PUBLIC_URL: ${COMPLEMENTS_PUBLIC_URL:-http://127.0.0.1:8082}
+      HTTP_BIND_PORT: ${HTTP_BIND_PORT:-${APP_PORT:-8081}}
+      HTTPS_BIND_PORT: ${HTTPS_BIND_PORT:-8443}
+      COMPLEMENTS_BIND_PORT: ${COMPLEMENTS_BIND_PORT:-${COMPLEMENTS_PORT:-8082}}
+      COMPLEMENTS_HTTPS_BIND_PORT: ${COMPLEMENTS_HTTPS_BIND_PORT:-8444}
     # Puertos y dirección se eligen en .env (ver .env.example).
     # CADDY_BIND_ADDR: 127.0.0.1 en local; 0.0.0.0 en QA para que la app se
     # alcance desde la red. APP_PORT y COMPLEMENTS_PORT son los nombres

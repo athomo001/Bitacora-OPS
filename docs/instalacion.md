@@ -175,7 +175,7 @@ BOOTSTRAP_ADMIN_PASSWORD=
 
 ### Paso 3. HTTPS y puertos
 
-El repositorio trae `docker-compose.produccion.yml` y `Caddyfile.produccion` listos: no hay que editarlos, toman las direcciones del `.env`. Agrega esta línea al `.env` y desde ahí todos los `docker compose …` de esta guía los usan solos (Docker Compose 2.24 o más nuevo):
+El repositorio trae `docker-compose.produccion.yml` listo (su `Caddyfile.produccion` viene dentro de la imagen del proxy): no hay que editarlo, toma las direcciones del `.env`. Agrega esta línea al `.env` y desde ahí todos los `docker compose …` de esta guía los usan solos (Docker Compose 2.24 o más nuevo):
 
 ```dotenv
 COMPOSE_FILE=docker-compose.yml:docker-compose.produccion.yml
@@ -184,7 +184,7 @@ COMPOSE_FILE=docker-compose.yml:docker-compose.produccion.yml
 En Windows el separador es `;` en vez de `:`.
 
 - Caddy obtiene y renueva el certificado solo (Let's Encrypt) y manda HTTP a HTTPS. El servidor necesita los puertos 80, 443 y 8443 abiertos y el dominio apuntando a él.
-- **Red interna sin salida a internet:** Let's Encrypt no sirve. `Caddyfile.produccion` explica arriba cómo usar el certificado de tu organización o uno propio de Caddy.
+- **Red interna sin salida a internet:** Let's Encrypt no sirve. Usa el certificado de tu organización con `HTTPS_MODE` (más abajo, [HTTPS con un certificado propio](#https-con-un-certificado-propio)), sin `docker-compose.produccion.yml`.
 - HTTPS no es solo por seguridad: sin él, el navegador admite 6 conexiones por sitio y con 6 pestañas abiertas la aplicación se queda esperando.
 
 Si ya tenías tu propio `Caddyfile` y un `docker-compose.override.yml`, pueden seguir igual: este paso es para instalaciones nuevas.
@@ -200,6 +200,72 @@ CADDY_BIND_ADDR=0.0.0.0     # 127.0.0.1 = solo se entra desde el propio servidor
 ```
 
 Pon la dirección con la que entra la gente, no `127.0.0.1`. Con ella se arman los enlaces de los correos, los enlaces públicos y el calendario, y desde ella se cargan los complementos. Con `127.0.0.1`, además, la app se comporta como en un equipo de desarrollo: acepta los secretos de ejemplo.
+
+#### HTTPS con un certificado propio
+
+Para un servidor interno con el certificado de tu organización (por IP o por un nombre interno), sin Let's Encrypt y sin `docker-compose.produccion.yml`. Se parte del ejemplo anterior por HTTP y se enciende HTTPS con una sola variable del `.env`:
+
+| `HTTPS_MODE` | Qué queda |
+| --- | --- |
+| `off` (por defecto) | Solo HTTP. |
+| `both` | HTTP y HTTPS a la vez, cada uno en su puerto. |
+| `only` | Solo HTTPS. Los puertos HTTP no muestran la app: redirigen a las URL `https://` (quien tenga guardada la dirección vieja llega igual). |
+
+1. **Deja el certificado y su llave en una carpeta del servidor**, en PEM. El certificado debe incluir la cadena intermedia y nombrar la IP o el nombre con que se entra (SAN). Por ejemplo:
+
+   ```bash
+   sudo mkdir -p /opt/certs/bitacora
+   sudo cp cert.pem key.pem /opt/certs/bitacora/
+   sudo chmod 750 /opt/certs/bitacora && sudo chmod 600 /opt/certs/bitacora/key.pem
+   ```
+
+   La llave puede ser de root con permisos `600`: el proxy corre como root. Para comprobar que la llave es la del certificado, los dos comandos deben dar lo mismo:
+
+   ```bash
+   sudo openssl x509 -in /opt/certs/bitacora/cert.pem -noout -pubkey | sha256sum
+   sudo openssl pkey -in /opt/certs/bitacora/key.pem -pubout | sha256sum
+   ```
+
+2. **Configura el `.env`.** Ejemplo de solo HTTPS:
+
+   ```dotenv
+   HTTPS_MODE=only
+   TLS_DIR=/opt/certs/bitacora
+   TLS_CERT_FILE=cert.pem
+   TLS_KEY_FILE=key.pem
+   CADDY_BIND_ADDR=0.0.0.0
+   HTTPS_BIND_PORT=9443
+   COMPLEMENTS_HTTPS_BIND_PORT=9444
+   PUBLIC_BASE_URL=https://10.0.0.5:9443
+   COMPLEMENTS_PUBLIC_URL=https://10.0.0.5:9444
+   HTTP_BIND_PORT=4400          # con only, solo redirige a PUBLIC_BASE_URL
+   COMPLEMENTS_BIND_PORT=4401   # con only, solo redirige a COMPLEMENTS_PUBLIC_URL
+   ```
+
+   - Los cuatro puertos (`HTTP_BIND_PORT`, `HTTPS_BIND_PORT`, `COMPLEMENTS_BIND_PORT`, `COMPLEMENTS_HTTPS_BIND_PORT`) se publican en todos los modos: tienen que estar libres en el servidor (`ss -ltnp` muestra los ocupados).
+   - Los puertos de las URL tienen que ser los publicados: el de `PUBLIC_BASE_URL` es `HTTPS_BIND_PORT` si la URL es `https://`, o `HTTP_BIND_PORT` si es `http://`. Lo mismo con los complementos. Si no coinciden, el proxy lo avisa en su log (puede estar bien si un NAT o un balanceador reenvía los puertos).
+   - **Con `both`**, las dos direcciones funcionan, pero `PUBLIC_BASE_URL` decide cuál va en los correos y enlaces. Los complementos solo abren desde esa dirección, y su URL tiene que ser `https://`. Si la gente debe entrar por las dos, usa `only`.
+
+3. **Levanta.** No hay archivos que copiar: la configuración del proxy viene dentro de su imagen y todo lo demás sale del `.env`.
+
+   ```bash
+   docker compose pull
+   docker compose up -d
+   docker compose logs bitacora-ops-proxy | head
+   ```
+
+   La primera línea del log dice el modo, por ejemplo `bitacora-ops-proxy: HTTPS_MODE=only (app https://10.0.0.5:9443, …)`. Si algo no calza, el proxy no levanta y el log dice qué corregir:
+
+   | Mensaje | Qué hacer |
+   | --- | --- |
+   | `necesita el certificado …` o `necesita la llave …` | El archivo no está en `TLS_DIR` con ese nombre (`TLS_CERT_FILE`, `TLS_KEY_FILE`). |
+   | `necesita COMPLEMENTS_PUBLIC_URL con https://` | Con HTTPS encendido los complementos van por HTTPS: `https://<host>:<COMPLEMENTS_HTTPS_BIND_PORT>`. |
+   | `HTTPS_MODE=only necesita PUBLIC_BASE_URL con https://` | Cambia la URL a `https://<host>:<HTTPS_BIND_PORT>`, o usa `both`. |
+   | `HTTPS_MODE vale «…»` | Solo valen `off`, `both` y `only`. |
+
+4. **Prueba desde otro equipo**: `curl --cacert ca.pem -I https://10.0.0.5:9443` (con `ca.pem` la autoridad de tu organización) debe responder, y el navegador no debe mostrar aviso de certificado. Con un certificado de una autoridad interna, esa autoridad tiene que estar instalada en los equipos de los usuarios.
+
+Para volver a HTTP basta `HTTPS_MODE=off` y URLs `http://` en el `.env`, y otra vez `docker compose up -d`.
 
 ### Paso 4. Carpeta de respaldos
 

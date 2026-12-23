@@ -1,13 +1,17 @@
-# Reverse proxy de desarrollo para el stack de la reescritura (Fase 2 del
-# roadmap). En producción real, Caddy también termina TLS (Let's Encrypt
-# automático) — acá alcanza con el proxy plano sobre HTTP local, ver
-# spec/02-alcance-y-roadmap.md sección 5 Fase 2 tarea 2 y
-# spec/07-backend-arquitectura-go.md sección 3 (por qué Caddy y no un
-# SNICallback custom en Go).
+# Proxy del stack: va dentro de la imagen bitacora-ops-proxy (proxy/Dockerfile).
+# HTTP, HTTP + HTTPS o solo HTTPS con un certificado propio, según HTTPS_MODE en
+# .env: scripts/proxy-arranque.sh lo revisa al arrancar y elige con CADDY_HTTP y
+# CADDY_HTTPS qué bloques de acá se encienden. No hay que editar este archivo.
+# Para HTTPS con Let's Encrypt, ver Caddyfile.produccion. Guía:
+# docs/instalacion.md, sección 5.
 #
 # Los puertos del servidor se eligen en .env (HTTP_BIND_PORT, HTTPS_BIND_PORT,
 # COMPLEMENTS_BIND_PORT, COMPLEMENTS_HTTPS_BIND_PORT); acá Caddy escucha
 # siempre en los del contenedor.
+#
+# Los complementos van en un origen aislado (spec/11 §2): otro puerto (:8082 y
+# :8443), así un complemento no puede leer la sesión de la app (localStorage es
+# por origen). El binario solo sirve ahí archivos publicados y browser-state.
 
 # Lo que comparten la app por HTTP (:80) y por HTTPS (:443).
 (app) {
@@ -24,33 +28,39 @@
 	}
 }
 
-:80 {
-	import app
+# HTTP (:80 y :8082): la app y los complementos (HTTPS_MODE off o both)...
+(http-app) {
+	:80 {
+		import app
+	}
+	:8082 {
+		reverse_proxy bitacora-ops-app:8082
+	}
 }
+# ...o solo una redirección a las URL https:// del .env (HTTPS_MODE only).
+(http-redirige) {
+	:80 {
+		redir {$PUBLIC_BASE_URL}{uri} permanent
+	}
+	:8082 {
+		redir {$COMPLEMENTS_PUBLIC_URL}{uri} permanent
+	}
+}
+import {$CADDY_HTTP:http-app}
 
-# HTTPS con un certificado propio (TLS_DIR en .env, montado en
-# /etc/caddy/certs). Sin Let's Encrypt. El arranque del contenedor
-# (docker-compose.yml) pone CADDY_HTTPS=con-https solo si el certificado
-# existe; si no, queda sin-https y la app sigue por HTTP en vez de no levantar.
+# HTTPS (:443 y :8443) con el certificado de TLS_DIR, montado en
+# /etc/caddy/certs (HTTPS_MODE both u only). Los complementos también van por
+# HTTPS: una app por HTTPS no puede abrirlos por HTTP (contenido mixto).
 (sin-https) {
 }
-(con-https) {
+(https-app) {
 	:443 {
 		tls /etc/caddy/certs/{$TLS_CERT_FILE} /etc/caddy/certs/{$TLS_KEY_FILE}
 		import app
 	}
-	# Complementos por HTTPS: una app por HTTPS no puede abrirlos por HTTP
-	# (el navegador bloquea el contenido mixto).
 	:8443 {
 		tls /etc/caddy/certs/{$TLS_CERT_FILE} /etc/caddy/certs/{$TLS_KEY_FILE}
 		reverse_proxy bitacora-ops-app:8082
 	}
 }
 import {$CADDY_HTTPS:sin-https}
-
-# Origen aislado de los complementos (spec/11 §2): otro puerto, así un
-# complemento no puede leer la sesión de la app (localStorage es por origen).
-# El binario solo sirve ahí archivos publicados y browser-state.
-:8082 {
-	reverse_proxy bitacora-ops-app:8082
-}

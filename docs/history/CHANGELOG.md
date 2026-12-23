@@ -4,6 +4,14 @@ Registro de cambios relevantes del proyecto.
 
 > Las entradas `[Rewrite]` registran avance de la reescritura Go/Angular especificada en `spec/` (ver `spec/02-alcance-y-roadmap.md`), fase por fase. No llevan número de versión de `package.json` porque documentan spec/decisiones/código de un sistema todavía no desplegado — el sistema en producción sigue siendo el de las entradas versionadas de abajo hasta el corte (Fase 14).
 
+## [Rewrite] HTTPS con certificado propio: HTTPS_MODE - 2026-12-23
+
+- **`HTTPS_MODE` en `.env`**: `off` (por defecto) solo HTTP, `both` HTTP y HTTPS a la vez, `only` solo HTTPS con los puertos HTTP redirigiendo a las URL `https://`. Usa el certificado de `TLS_DIR`, sin Let's Encrypt ([instalación](../instalacion.md#https-con-un-certificado-propio), [configuración](../configuracion.md)).
+- **El proxy revisa la configuración al arrancar** (`scripts/proxy-arranque.sh`) y no levanta si algo no calza: falta el certificado o la llave, complementos por HTTP con HTTPS encendido, `PUBLIC_BASE_URL` sin `https://` con `only`, un modo desconocido o una URL sin esquema. Avisa, sin detenerse, si el puerto de una URL no es el publicado. El motivo sale en `docker compose logs bitacora-ops-proxy`.
+- **Imagen propia del proxy** (`ghcr.io/athomo001/bitacora-ops-proxy`, misma versión que la app): trae adentro el `Caddyfile`, el `Caddyfile.produccion` y el script de arranque. En el servidor bastan `docker-compose.yml` y `.env`; la instalación y las actualizaciones son `docker compose pull` y `docker compose up -d`.
+- **Al actualizar**: baja el `docker-compose.yml` nuevo una vez (ahora usa la imagen del proxy) y luego `docker compose pull && docker compose up -d`. **Cambia el comportamiento**: antes, un certificado en `TLS_DIR` encendía HTTPS solo. Ahora hace falta `HTTPS_MODE=both` u `only`; sin eso, queda solo HTTP. `docker-compose.produccion.yml` (Let's Encrypt) no cambia.
+- **CI**: workflow `Proxy`, que prueba los tres modos y los errores con la imagen del proxy (`scripts/proxy-arranque.test.sh`) y lee los dos compose.
+
 ## [Rewrite] Aislamiento por departamento - 2026-12-23
 
 **Cambio grande: los departamentos ya no comparten información** ([ADR 0014](../adr/0014-aislamiento-por-departamento.md), [qué ve cada uno](../guia-de-uso.md#departamentos-qué-ve-cada-uno)). Se comparten la Ticketera, la Gestión CSM, las guardias, el directorio y los clientes; el inventario lo ven todos y lo modifica su departamento dueño. Se hizo en seis fases:

@@ -140,7 +140,9 @@ openssl rand -base64 32   # APP_ENCRYPTION_KEY  ← keep a copy outside the serv
 #    PUBLIC_BASE_URL=http://10.0.0.5:4400       APP_PORT=4400
 #    COMPLEMENTS_PUBLIC_URL=http://10.0.0.5:4401 COMPLEMENTS_PORT=4401
 #    CADDY_BIND_ADDR=0.0.0.0
-#    With a domain and HTTPS: guide, section 5, step 3.
+#    HTTPS with your organization's certificate: HTTPS_MODE=only (or both) and TLS_DIR,
+#    guide, section 5, "HTTPS con un certificado propio".
+#    With a domain and Let's Encrypt: guide, section 5, step 3.
 
 # 3. Pull the published image and start (no --build: nothing is compiled).
 #    On start, the app creates any missing tables.

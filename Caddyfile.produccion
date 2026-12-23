@@ -1,12 +1,10 @@
-# HTTPS para producción. Lo usa docker-compose.produccion.yml; no hay que
+# HTTPS para producción con Let's Encrypt. Va dentro de la imagen
+# bitacora-ops-proxy y lo usa docker-compose.produccion.yml; no hay que
 # editarlo: las dos direcciones salen del .env. Caddy pide y renueva los
-# certificados solo (Let's Encrypt) y manda HTTP a HTTPS. Guía completa:
-# docs/instalacion.md, sección 5.
+# certificados solo y manda HTTP a HTTPS. Guía: docs/instalacion.md, sección 5.
 #
-# Sin salida a internet o con un nombre interno, Let's Encrypt no sirve. Agrega
-# dentro de los dos bloques una de estas líneas:
-#   tls internal                          (autoridad propia de Caddy: hay que instalarla en los equipos)
-#   tls /certs/bitacora.pem /certs/bitacora.key   (certificado de tu organización, montado en /certs)
+# Sin salida a internet o con un nombre interno, Let's Encrypt no sirve: usa el
+# certificado de tu organización con HTTPS_MODE en el .env (Caddyfile).
 
 {$PUBLIC_BASE_URL} {
 	encode zstd gzip

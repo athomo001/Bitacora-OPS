@@ -139,7 +139,7 @@ docker compose logs bitacora-ops-app | grep migraciones   # qué versión aplic�
 ```
 
 - **Las migraciones vienen dentro de la imagen.** Al arrancar, la app aplica las que falten (con un candado en Postgres: nunca dos a la vez) y recién entonces atiende. Si una falla, la app no arranca y el log dice cuál. La última de este repositorio es `000083_admin_departamento`.
-- **Si cambió el `docker-compose.yml` o el `Caddyfile`** (lo dice la nota de la versión): `git pull` antes del paso 2.
+- **Si cambió el `docker-compose.yml`** (lo dice la nota de la versión): baja el nuevo antes del paso 2. La configuración del proxy viene dentro de su imagen (`bitacora-ops-proxy`): no hay que copiarla.
 - **Para migrar a mano** (por ejemplo, para revisar antes): `MIGRATE_ON_START=false` en el `.env` y [`migrate`](https://github.com/golang-migrate/migrate) `-path backend-go/sql/migrations … up`.
 - **Volver atrás una migración:** `migrate … down 1` ejecuta el `down.sql` de la última. Algunas migraciones reordenan datos: prueba primero sobre una copia.
 - **Volver atrás la versión completa:** baja las migraciones que agregó la versión nueva, vuelve al código anterior (`git checkout <tag>`) y reconstruye con `docker compose up -d --build`. Si algo sale mal, restaura la copia del paso 1.
