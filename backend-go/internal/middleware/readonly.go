@@ -24,7 +24,9 @@ func ReadOnlyRoles(next http.Handler) http.Handler {
 }
 
 // RequireOperational: perfil Operativo de SOC o NOC (la regla con que el menú
-// muestra Reportes, spec/16 §3.2), el administrador o el auditor.
+// muestra Reportes y la Bitácora, spec/16 §3.2), el administrador o el
+// auditor. Deja en el contexto el alcance (ModuleScopeFromContext) para que el
+// handler filtre por ámbito: el admin y el auditor, ScopeBoth.
 func RequireOperational(access ModuleAccess) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -33,6 +35,7 @@ func RequireOperational(access ModuleAccess) func(http.Handler) http.Handler {
 				problemdetails.Write(w, r, http.StatusUnauthorized, "missing-token", "no autenticado")
 				return
 			}
+			scope := modules.ScopeBoth
 			if user.Role != "admin" && user.Role != "auditor" {
 				flags, err := access.InstanceFlags(r.Context())
 				var codes []string
@@ -43,12 +46,12 @@ func RequireOperational(access ModuleAccess) func(http.Handler) http.Handler {
 					problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer el alcance del usuario")
 					return
 				}
-				if modules.EffectiveScope(flags, codes) == modules.ScopeNone {
+				if scope = modules.EffectiveScope(flags, codes); scope == modules.ScopeNone {
 					problemdetails.Write(w, r, http.StatusForbidden, "module-not-in-scope", "esta sección es del perfil Operativo de SOC o NOC")
 					return
 				}
 			}
-			next.ServeHTTP(w, r)
+			next.ServeHTTP(w, r.WithContext(WithModuleScope(r.Context(), scope)))
 		})
 	}
 }

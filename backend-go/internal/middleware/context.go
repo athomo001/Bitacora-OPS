@@ -6,6 +6,7 @@ package middleware
 import (
 	"context"
 
+	"github.com/athomo001/Bitacora-OPS/backend-go/internal/modules"
 	"github.com/google/uuid"
 )
 
@@ -30,4 +31,17 @@ func WithUser(ctx context.Context, user AuthenticatedUser) context.Context {
 func UserFromContext(ctx context.Context) (AuthenticatedUser, bool) {
 	user, ok := ctx.Value(userContextKey{}).(AuthenticatedUser)
 	return user, ok
+}
+
+type moduleScopeKey struct{}
+
+// WithModuleScope guarda qué abre de SOC/NOC quien llama (lo pone RequireOperational).
+func WithModuleScope(ctx context.Context, scope modules.Scope) context.Context {
+	return context.WithValue(ctx, moduleScopeKey{}, scope)
+}
+
+// ModuleScopeFromContext: false si la request no pasó por RequireOperational.
+func ModuleScopeFromContext(ctx context.Context) (modules.Scope, bool) {
+	scope, ok := ctx.Value(moduleScopeKey{}).(modules.Scope)
+	return scope, ok
 }

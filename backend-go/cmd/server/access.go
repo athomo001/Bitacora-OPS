@@ -67,6 +67,22 @@ func (a *app) operational(h http.HandlerFunc) http.Handler {
 	return a.selfService(middleware.RequireOperational(a.moduleAccess)(h).ServeHTTP)
 }
 
+// logbook: la Bitácora es del Operativo de SOC/NOC, el admin y el auditor; deja
+// en el contexto qué ámbitos ve cada uno (SOC: SOC y General; NOC: NOC y General).
+func (a *app) logbook(h http.HandlerFunc) http.Handler {
+	return a.authed(middleware.RequireOperational(a.moduleAccess)(h).ServeHTTP)
+}
+
+// operatorLogbook: lo de la Bitácora que escribe en GLPI (no auditor ni invitado).
+func (a *app) operatorLogbook(h http.HandlerFunc) http.Handler {
+	return a.operator(middleware.RequireOperational(a.moduleAccess)(h).ServeHTTP)
+}
+
+// ticketLogbook: acciones de la Ticketera sobre una entrada de la Bitácora.
+func (a *app) ticketLogbook(h http.HandlerFunc) http.Handler {
+	return a.ticketAuthed(middleware.RequireOperational(a.moduleAccess)(h).ServeHTTP)
+}
+
 func (a *app) nocAuthed(h http.HandlerFunc) http.Handler {
 	return a.authMW.RequireAuth(a.apiRateLimit(middleware.RequireNotForcedPasswordChange(middleware.RequireModule(a.moduleAccess, modules.NOC)(h))))
 }

@@ -819,6 +819,7 @@ type Querier interface {
 	// servicio o del activo de la entrada, o de la etiqueta cliente:X que dejó el
 	// ETL cuando el cliente tenía varios servicios. Con «En seguimiento», primero
 	// lo que tuvo un seguimiento más reciente.
+	// allowed_scopes: los ámbitos que ve quien llama (NULL = todos; spec/16 §3.2).
 	ListEntries(ctx context.Context, arg ListEntriesParams) ([]ListEntriesRow, error)
 	// ===== API de integraciones: datos =====
 	// Entradas de la Bitácora para una llave: de sus clientes (NULL = todos;

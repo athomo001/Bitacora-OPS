@@ -29,12 +29,14 @@ WHERE e.id = $1;
 -- servicio o del activo de la entrada, o de la etiqueta cliente:X que dejó el
 -- ETL cuando el cliente tenía varios servicios. Con «En seguimiento», primero
 -- lo que tuvo un seguimiento más reciente.
+-- allowed_scopes: los ámbitos que ve quien llama (NULL = todos; spec/16 §3.2).
 SELECT p.*, u.username AS author_username,
   (SELECT count(*) FROM entry_comments c WHERE c.entry_id = p.id)::int AS follow_up_count,
   (SELECT max(c.created_at) FROM entry_comments c WHERE c.entry_id = p.id)::timestamptz AS last_follow_up_at
 FROM (
   SELECT e.* FROM entries e
 WHERE (sqlc.narg('scope')::entry_scope IS NULL OR e.scope = sqlc.narg('scope'))
+  AND (sqlc.narg('allowed_scopes')::text[] IS NULL OR e.scope::text = ANY(sqlc.narg('allowed_scopes')::text[]))
   AND (sqlc.narg('entry_type')::entry_type IS NULL OR e.entry_type = sqlc.narg('entry_type'))
   AND (sqlc.narg('tag')::text IS NULL OR sqlc.narg('tag') = ANY(e.tags))
   AND (sqlc.narg('from_date')::timestamptz IS NULL OR e.created_at >= sqlc.narg('from_date'))
@@ -58,6 +60,7 @@ ORDER BY CASE WHEN sqlc.narg('follow_up_open')::boolean THEN COALESCE((SELECT ma
 -- name: CountEntries :one
 SELECT count(*) FROM entries e
 WHERE (sqlc.narg('scope')::entry_scope IS NULL OR e.scope = sqlc.narg('scope'))
+  AND (sqlc.narg('allowed_scopes')::text[] IS NULL OR e.scope::text = ANY(sqlc.narg('allowed_scopes')::text[]))
   AND (sqlc.narg('entry_type')::entry_type IS NULL OR e.entry_type = sqlc.narg('entry_type'))
   AND (sqlc.narg('tag')::text IS NULL OR sqlc.narg('tag') = ANY(e.tags))
   AND (sqlc.narg('from_date')::timestamptz IS NULL OR e.created_at >= sqlc.narg('from_date'))
@@ -77,6 +80,7 @@ WHERE (sqlc.narg('scope')::entry_scope IS NULL OR e.scope = sqlc.narg('scope'))
 SELECT e.*, u.username AS author_username
 FROM entries e JOIN users u ON u.id = e.user_id
 WHERE (sqlc.narg('scope')::entry_scope IS NULL OR e.scope = sqlc.narg('scope'))
+  AND (sqlc.narg('allowed_scopes')::text[] IS NULL OR e.scope::text = ANY(sqlc.narg('allowed_scopes')::text[]))
   AND (sqlc.narg('entry_type')::entry_type IS NULL OR e.entry_type = sqlc.narg('entry_type'))
   AND (sqlc.narg('tag')::text IS NULL OR sqlc.narg('tag') = ANY(e.tags))
   AND (sqlc.narg('from_date')::timestamptz IS NULL OR e.created_at >= sqlc.narg('from_date'))

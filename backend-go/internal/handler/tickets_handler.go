@@ -290,8 +290,13 @@ func (h *TicketsHandler) LinkEntry(w http.ResponseWriter, r *http.Request) {
 	if !h.allowTicket(w, r, h.Queries, ticket, false) {
 		return
 	}
+	current, err := h.Queries.GetEntry(r.Context(), entryID)
+	if err != nil || !canSeeEntryScope(r.Context(), current.Scope) {
+		problemdetails.Write(w, r, 404, "not-found", "entrada no encontrada")
+		return
+	}
 	// Enlazar otro ticket suelta el anterior: también hay que poder verlo.
-	if current, err := h.Queries.GetEntry(r.Context(), entryID); err == nil && !h.allowLinkedTicket(w, r, current.TicketID) {
+	if !h.allowLinkedTicket(w, r, current.TicketID) {
 		return
 	}
 	entry, err := h.Queries.LinkEntryToTicket(r.Context(), db.LinkEntryToTicketParams{ID: entryID, TicketID: pgtype.UUID{Bytes: ticket.ID, Valid: true}})
@@ -335,7 +340,7 @@ func (h *TicketsHandler) ConvertEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	entry, err := h.Queries.GetEntry(r.Context(), entryID)
-	if err != nil {
+	if err != nil || !canSeeEntryScope(r.Context(), entry.Scope) {
 		problemdetails.Write(w, r, 404, "not-found", "entrada no encontrada")
 		return
 	}
@@ -401,7 +406,7 @@ func (h *TicketsHandler) ResolveEntry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	entry, err := h.Queries.GetEntry(r.Context(), entryID)
-	if err != nil {
+	if err != nil || !canSeeEntryScope(r.Context(), entry.Scope) {
 		problemdetails.Write(w, r, 404, "not-found", "entrada no encontrada")
 		return
 	}

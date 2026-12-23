@@ -17,6 +17,7 @@ import (
 
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/audit"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/middleware"
+	"github.com/athomo001/Bitacora-OPS/backend-go/internal/modules"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/ratelimit"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository/db"
@@ -79,6 +80,50 @@ func TestEditarEntrada_GuardaLoAnteriorYVacia(t *testing.T) {
 	edits, _ := q.ListEntryEdits(ctx, id)
 	if len(edits) != 3 || !edits[2].BySuperAdmin || edits[0].ContentBefore != before {
 		t.Fatalf("historial: %+v", edits)
+	}
+}
+
+// Aislamiento de la Bitácora (spec/16 §3.7): el NOC ve NOC y General; una
+// entrada SOC es para él como si no existiera, y no escribe en SOC.
+func TestBitacora_CadaAmbitoVeLoSuyo(t *testing.T) {
+	tx, _ := securityTx(t)
+	ctx := context.Background()
+	q := db.New(tx)
+	h := &EntriesHandler{Queries: q, AuditLog: audit.NewLogger(&repository.AuditStore{Queries: q}, slog.Default())}
+	n := uuid.NewString()[:8]
+	user := insertID(t, tx, `INSERT INTO users (username, email, password_hash) VALUES ($1, $1 || '@test.local', 'x') RETURNING id`, "noc"+n)
+	ids := map[string]uuid.UUID{}
+	for _, scope := range []string{"soc", "noc", "general"} {
+		ids[scope] = insertID(t, tx, `INSERT INTO entries (user_id, entry_type, scope, content) VALUES ($1, 'operativa', $2::entry_scope, $3) RETURNING id`, user, scope, "aislamiento "+scope+" "+n)
+	}
+	noc := middleware.WithModuleScope(middleware.WithUser(ctx, middleware.AuthenticatedUser{ID: user, Username: "noc" + n, Role: "user"}), modules.ScopeNOC)
+
+	code, data := call(h.List, noc, "")
+	if code != 200 {
+		t.Fatalf("listar: %d", code)
+	}
+	seen := map[string]bool{}
+	for _, raw := range data["items"].([]any) {
+		item := raw.(map[string]any)
+		if item["scope"] == "soc" {
+			t.Fatalf("el NOC ve una entrada SOC: %v", item["id"])
+		}
+		seen[item["id"].(string)] = true
+	}
+	if !seen[ids["noc"].String()] || !seen[ids["general"].String()] {
+		t.Fatalf("faltan las entradas NOC o General: %v", seen)
+	}
+	if code, _ := call(h.Get, noc, "", "id", ids["soc"].String()); code != 404 {
+		t.Fatalf("detalle SOC desde NOC: %d", code)
+	}
+	if code, _ := call(h.Get, noc, "", "id", ids["general"].String()); code != 200 {
+		t.Fatalf("detalle General desde NOC: %d", code)
+	}
+	if code, _ := call(h.AddComment, noc, `{"comment":"x"}`, "id", ids["soc"].String()); code != 404 {
+		t.Fatalf("seguimiento SOC desde NOC: %d", code)
+	}
+	if code, _ := call(h.Create, noc, `{"entryType":"operativa","scope":"soc","content":"x"}`); code != 403 {
+		t.Fatalf("escribir en SOC desde NOC: %d", code)
 	}
 }
 

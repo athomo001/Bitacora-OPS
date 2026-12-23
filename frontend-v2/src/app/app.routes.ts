@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { ShellComponent } from './shell/shell';
 import { authGuard } from './core/auth/auth.guard';
+import { operationalGuard } from './core/auth/operational.guard';
 import { nocGuard, socOrNocGuard } from './core/setup/setup.guard';
 import { setupCompletedGuard, setupPendingGuard } from './core/setup/setup.guard';
 
@@ -48,7 +49,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'entries' },
       {
         path: 'entries',
-        canActivate: [socOrNocGuard],
+        canActivate: [socOrNocGuard, operationalGuard],
         loadComponent: () => import('./features/entries/entries').then((module) => module.EntriesComponent),
       },
       {

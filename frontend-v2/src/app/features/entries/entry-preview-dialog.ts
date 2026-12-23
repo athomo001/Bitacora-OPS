@@ -60,7 +60,9 @@ export interface EntryPreviewData {
         }
       </div>
       <footer class="ep__foot">
-        <a class="adm-btn" routerLink="/entries" [queryParams]="{ entry: data.entryId }" (click)="ref.close()"><mat-icon>open_in_new</mat-icon>{{ i18n.t('entries.preview.open') }}</a>
+        @if (entry()) {
+          <a class="adm-btn" routerLink="/entries" [queryParams]="{ entry: data.entryId }" (click)="ref.close()"><mat-icon>open_in_new</mat-icon>{{ i18n.t('entries.preview.open') }}</a>
+        }
         <button type="button" class="adm-btn adm-btn--primary" (click)="ref.close()">{{ i18n.t('common.close') }}</button>
       </footer>
     </div>
