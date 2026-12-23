@@ -4,7 +4,13 @@
 # spec/02-alcance-y-roadmap.md sección 5 Fase 2 tarea 2 y
 # spec/07-backend-arquitectura-go.md sección 3 (por qué Caddy y no un
 # SNICallback custom en Go).
-:80 {
+#
+# Los puertos del servidor se eligen en .env (HTTP_BIND_PORT, HTTPS_BIND_PORT,
+# COMPLEMENTS_BIND_PORT, COMPLEMENTS_HTTPS_BIND_PORT); acá Caddy escucha
+# siempre en los del contenedor.
+
+# Lo que comparten la app por HTTP (:80) y por HTTPS (:443).
+(app) {
 	# No comprime text/event-stream: los eventos en vivo siguen saliendo al instante.
 	encode zstd gzip
 	# flush_interval -1 es obligatorio para SSE (/api/stream/events): sin él,
@@ -17,6 +23,30 @@
 		flush_interval -1
 	}
 }
+
+:80 {
+	import app
+}
+
+# HTTPS con un certificado propio (TLS_DIR en .env, montado en
+# /etc/caddy/certs). Sin Let's Encrypt. El arranque del contenedor
+# (docker-compose.yml) pone CADDY_HTTPS=con-https solo si el certificado
+# existe; si no, queda sin-https y la app sigue por HTTP en vez de no levantar.
+(sin-https) {
+}
+(con-https) {
+	:443 {
+		tls /etc/caddy/certs/{$TLS_CERT_FILE} /etc/caddy/certs/{$TLS_KEY_FILE}
+		import app
+	}
+	# Complementos por HTTPS: una app por HTTPS no puede abrirlos por HTTP
+	# (el navegador bloquea el contenido mixto).
+	:8443 {
+		tls /etc/caddy/certs/{$TLS_CERT_FILE} /etc/caddy/certs/{$TLS_KEY_FILE}
+		reverse_proxy bitacora-ops-app:8082
+	}
+}
+import {$CADDY_HTTPS:sin-https}
 
 # Origen aislado de los complementos (spec/11 §2): otro puerto, así un
 # complemento no puede leer la sesión de la app (localStorage es por origen).
