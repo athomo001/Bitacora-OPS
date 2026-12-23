@@ -24,7 +24,7 @@
       <button type="button" class="mc__row" [class.mc__row--nt]="!withTickets()" [attr.aria-current]="selected() === c.id" (click)="select(c.id)">
         <mat-icon class="text-{{ healthTone[c.health.state] }}" [attr.aria-label]="i18n.t(healthKey(c.health.state))">{{ healthIcon[c.health.state] }}</mat-icon>
         <span class="mc__cell">
-          <b>{{ c.name }}</b>@if (scope() === 'all' && !c.mine && c.csmName) { <span class="adm-hint"> ({{ c.csmName }})</span> }
+          <b>@if (logoUrl(c); as src) { <img class="mc__logo" [appAuthSrc]="src" alt="" /> }{{ c.name }}</b>@if (scope() === 'all' && !c.mine && c.csmName) { <span class="adm-hint"> ({{ c.csmName }})</span> }
           <span class="mc__line">
             <span class="adm-hint" [title]="allReasons(c)">{{ reason(c) }}</span>
             @if (c.renewalDays != null && (c.renewalDays <= 90 || sort() === 'renew')) {
@@ -50,6 +50,7 @@
     @if (detail(); as d) {
       @let c = d.client;
       <div class="mc__head">
+        @if (logoUrl(c); as src) { <img class="mc__logo mc__logo--big" [appAuthSrc]="src" alt="" /> }
         <div><h2>{{ c.name }}</h2><span class="adm-hint">{{ c.csmName ? i18n.tf('mg.csm', c.csmName) : i18n.t('mg.noCsm') }}</span>
           <button type="button" class="mc__link" (click)="editAccount()"><mat-icon>edit</mat-icon>{{ i18n.t('mg.account') }}</button></div>
         <span class="mc__btns">

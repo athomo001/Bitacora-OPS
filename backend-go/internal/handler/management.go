@@ -249,7 +249,9 @@ type mgmtClientDTO struct {
 	Breached     int32      `json:"breached"`
 	LateActions  int32      `json:"lateActions"`
 	Health       healthDTO  `json:"health"`
-	NextAction   *struct {
+	// LogoVersion: hay logo (GET /api/organizations/{id}/logo?v=…).
+	LogoVersion *int64 `json:"logoVersion,omitempty"`
+	NextAction  *struct {
 		Name string `json:"name"`
 		Due  string `json:"due"`
 	} `json:"nextAction,omitempty"`
@@ -267,6 +269,10 @@ func (h *ManagementHandler) clientDTO(row db.ListManagementClientsRow, c mgmtClo
 	d := mgmtClientDTO{ID: row.ID, Name: row.Name, Active: row.Active, CsmID: uuidPtr(row.CsmUserID), CsmName: row.CsmName,
 		Mine: uuidEq(row.CsmUserID, me), ServiceStart: dateStrPtr(row.ServiceStartDate), Renewal: dateStrPtr(row.RenewalDate),
 		OpenTickets: row.OpenTickets, Breached: row.BreachedTickets, LateActions: row.LateActions}
+	if row.LogoUpdatedAt.Valid {
+		v := row.LogoUpdatedAt.Time.UnixMilli()
+		d.LogoVersion = &v
+	}
 	if row.SlaTarget.Valid {
 		d.SLATarget = &row.SlaTarget.Int32
 	}
@@ -323,7 +329,8 @@ func (h *ManagementHandler) Clients(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]mgmtClientDTO, 0, len(rows))
 	for _, row := range rows {
-		if !clientAllowed(scope, row.ID, row.CsmUserID, u.id) {
+		// Un cliente desactivado en Organizaciones deja de estar en la cartera.
+		if !row.Active || !clientAllowed(scope, row.ID, row.CsmUserID, u.id) {
 			continue
 		}
 		out = append(out, h.clientDTO(row, c, settings, u.id))

@@ -106,37 +106,28 @@ Después vuelve el asistente `/setup`, que pide el **código** que muestra la pa
 
 ```mermaid
 flowchart LR
-    A[Copia completa<br/>con frase] --> B[Bajar el código nuevo]
-    B --> C[Bajar o construir<br/>la imagen]
-    C --> D[Aplicar migraciones]
-    D --> E[Levantar todo]
-    E --> F[Verificar]
+    A[Copia completa<br/>con frase] --> B[Bajar la imagen]
+    B --> C[Levantar: la app<br/>migra la base]
+    C --> D[Verificar]
 ```
 
 ```bash
 # 1. Copia completa con frase (desde Administración → Respaldos) y, opcional, pg_dump.
 
-# 2. Código nuevo (trae también las migraciones y el docker-compose.yml)
-git pull
+# 2. Imagen nueva (la app sigue funcionando mientras tanto)
+docker compose pull
 
-# 3. Imagen nueva (la app sigue funcionando mientras tanto). Una de las dos:
-docker compose pull bitacora-ops-app     # la última versión publicada
-docker compose build bitacora-ops-app    # o compilarla en el servidor
-
-# 4. Migraciones pendientes (sin migrate instalado: la variante con Docker de docs/instalacion.md)
-PGPASS=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
-migrate -path backend-go/sql/migrations \
-  -database "postgres://bitacora:${PGPASS}@127.0.0.1:25432/bitacora?sslmode=disable" up
-
-# 5. Reemplazar el contenedor y asegurar que Caddy esté arriba
-docker compose up -d bitacora-ops-app
+# 3. Levantar: la app aplica sola los cambios de la base antes de atender
 docker compose up -d
 
-# 6. Verificar
+# 4. Verificar
 curl -s http://127.0.0.1:8081/api/health/ready
+docker compose logs bitacora-ops-app | grep migraciones   # qué versión aplicó
 ```
 
-- **Qué migraciones faltan:** `migrate … version` muestra la versión actual. La última de este repositorio es `000078_contact_kind`.
+- **Las migraciones vienen dentro de la imagen.** Al arrancar, la app aplica las que falten (con un candado en Postgres: nunca dos a la vez) y recién entonces atiende. Si una falla, la app no arranca y el log dice cuál. La última de este repositorio es `000078_contact_kind`.
+- **Si cambió el `docker-compose.yml` o el `Caddyfile`** (lo dice la nota de la versión): `git pull` antes del paso 2.
+- **Para migrar a mano** (por ejemplo, para revisar antes): `MIGRATE_ON_START=false` en el `.env` y [`migrate`](https://github.com/golang-migrate/migrate) `-path backend-go/sql/migrations … up`.
 - **Volver atrás una migración:** `migrate … down 1` ejecuta el `down.sql` de la última. Algunas migraciones reordenan datos: prueba primero sobre una copia.
 - **Volver atrás la versión completa:** baja las migraciones que agregó la versión nueva, vuelve al código anterior (`git checkout <tag>`) y reconstruye con `docker compose up -d --build`. Si algo sale mal, restaura la copia del paso 1.
 
@@ -247,7 +238,7 @@ Con el secreto vacío la ruta no existe (404). Déjalo vacío cuando no lo neces
 | Síntoma | Qué revisar |
 | --- | --- |
 | La app no abre | `docker compose ps`: los tres contenedores deben estar `Up` y la base `healthy`. Si falta Caddy, `docker compose up -d`. |
-| Errores 500 tras actualizar | ¿Se aplicaron las migraciones? `migrate … version` debe dar la última. |
+| La app se reinicia sola tras actualizar | Falló una migración: `docker compose logs bitacora-ops-app` dice cuál y por qué. |
 | `ready` falla pero `live` responde | La app no llega a la base: revisa `bitacora-ops-db` y la contraseña. |
 | Las pantallas no se actualizan solas | El proxy retiene los eventos SSE: `flush_interval -1` en Caddy. |
 | No llegan correos | *Administración → Correo → Enviar prueba* muestra el error del servidor SMTP. |

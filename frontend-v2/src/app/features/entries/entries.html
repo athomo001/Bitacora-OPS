@@ -118,12 +118,14 @@
             }
           </span>
           <span class="adm-hint">{{ i18n.t(typeHintKey(draft().entryType)) }}</span>
-          @if (targetOptions().length) {
+          @if (targetGroups().length) {
             <label class="en__target en__push">
               <span class="en__label">{{ i18n.t('entries.target') }}</span>
               <select class="adm-input" name="target" [ngModel]="draft().target" (ngModelChange)="updateDraft({ target: $event })">
                 <option value="">{{ i18n.t('entries.noTarget') }}</option>
-                @for (o of targetOptions(); track o.id) { <option [value]="o.id">{{ o.label }}</option> }
+                @for (g of targetGroups(); track g.label) {
+                  <optgroup [label]="g.label">@for (o of g.options; track o.id) { <option [value]="o.id">{{ o.label }}</option> }</optgroup>
+                }
               </select>
             </label>
           }

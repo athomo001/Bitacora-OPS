@@ -475,3 +475,23 @@ button.mc__row:hover {
 
 .mc__ct { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); }
 .mc__ctd { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; }
+
+/* Logo del cliente sobre fondo claro: la mayoría están hechos para fondo blanco. */
+.mc__logo {
+  height: 18px;
+  width: auto;
+  max-width: 64px;
+  margin-right: 6px;
+  padding: 2px;
+  border-radius: 4px;
+  background: white;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+.mc__logo--big {
+  height: 44px;
+  max-width: 120px;
+  margin: 0;
+  padding: 4px;
+}

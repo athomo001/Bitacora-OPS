@@ -1486,7 +1486,7 @@ func (q *Queries) ListRaciLetters(ctx context.Context, activityIds []uuid.UUID) 
 
 const listServices = `-- name: ListServices :many
 
-SELECT s.id, s.organization_id, s.name, s.code, s.active, o.name AS organization_name FROM services s JOIN organizations o ON o.id = s.organization_id
+SELECT s.id, s.organization_id, s.name, s.code, s.active, o.name AS organization_name, o.active AS organization_active FROM services s JOIN organizations o ON o.id = s.organization_id
 WHERE ($1::uuid IS NULL OR s.organization_id = $1)
   AND ($2::boolean IS NULL OR s.active = $2)
 ORDER BY o.name, s.name
@@ -1498,12 +1498,13 @@ type ListServicesParams struct {
 }
 
 type ListServicesRow struct {
-	ID               uuid.UUID `json:"id"`
-	OrganizationID   uuid.UUID `json:"organization_id"`
-	Name             string    `json:"name"`
-	Code             string    `json:"code"`
-	Active           bool      `json:"active"`
-	OrganizationName string    `json:"organization_name"`
+	ID                 uuid.UUID `json:"id"`
+	OrganizationID     uuid.UUID `json:"organization_id"`
+	Name               string    `json:"name"`
+	Code               string    `json:"code"`
+	Active             bool      `json:"active"`
+	OrganizationName   string    `json:"organization_name"`
+	OrganizationActive bool      `json:"organization_active"`
 }
 
 // ===== Servicios (módulo SOC) =====
@@ -1523,6 +1524,7 @@ func (q *Queries) ListServices(ctx context.Context, arg ListServicesParams) ([]L
 			&i.Code,
 			&i.Active,
 			&i.OrganizationName,
+			&i.OrganizationActive,
 		); err != nil {
 			return nil, err
 		}
@@ -2071,18 +2073,20 @@ func (q *Queries) UpdateRaciActivity(ctx context.Context, arg UpdateRaciActivity
 const updateService = `-- name: UpdateService :one
 UPDATE services SET
   name = COALESCE($2, name),
-  active = COALESCE($3, active)
+  code = COALESCE($3, code),
+  active = COALESCE($4, active)
 WHERE id = $1 RETURNING id, organization_id, name, code, active
 `
 
 type UpdateServiceParams struct {
 	ID     uuid.UUID   `json:"id"`
 	Name   pgtype.Text `json:"name"`
+	Code   pgtype.Text `json:"code"`
 	Active pgtype.Bool `json:"active"`
 }
 
 func (q *Queries) UpdateService(ctx context.Context, arg UpdateServiceParams) (Service, error) {
-	row := q.db.QueryRow(ctx, updateService, arg.ID, arg.Name, arg.Active)
+	row := q.db.QueryRow(ctx, updateService, arg.ID, arg.Name, arg.Code, arg.Active)
 	var i Service
 	err := row.Scan(
 		&i.ID,

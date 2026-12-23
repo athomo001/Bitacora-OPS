@@ -1,7 +1,7 @@
 -- ===== Servicios (módulo SOC) =====
 
 -- name: ListServices :many
-SELECT s.*, o.name AS organization_name FROM services s JOIN organizations o ON o.id = s.organization_id
+SELECT s.*, o.name AS organization_name, o.active AS organization_active FROM services s JOIN organizations o ON o.id = s.organization_id
 WHERE (sqlc.narg('organization_id')::uuid IS NULL OR s.organization_id = sqlc.narg('organization_id'))
   AND (sqlc.narg('active')::boolean IS NULL OR s.active = sqlc.narg('active'))
 ORDER BY o.name, s.name;
@@ -15,6 +15,7 @@ INSERT INTO services (organization_id, name, code) VALUES ($1, $2, $3) RETURNING
 -- name: UpdateService :one
 UPDATE services SET
   name = COALESCE(sqlc.narg('name'), name),
+  code = COALESCE(sqlc.narg('code'), code),
   active = COALESCE(sqlc.narg('active'), active)
 WHERE id = $1 RETURNING *;
 

@@ -154,6 +154,15 @@ func newApp(ctx context.Context, logger *slog.Logger) (*app, error) {
 		return nil, err
 	}
 	a.queries = db.New(a.pool)
+	// Las migraciones vienen en la imagen y se aplican aquí, antes de atender:
+	// actualizar es bajar la imagen nueva y levantarla. MIGRATE_ON_START=false
+	// vuelve al paso manual (`migrate up`).
+	if os.Getenv("MIGRATE_ON_START") != "false" {
+		if err := repository.Migrate(ctx, a.pool, a.logger); err != nil {
+			a.pool.Close()
+			return nil, err
+		}
+	}
 
 	// ===== Primitivos =====
 	jwtIssuer := auth.NewJWTIssuer([]byte(jwtSigningKey))

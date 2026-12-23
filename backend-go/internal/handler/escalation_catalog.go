@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/problemdetails"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository/db"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -38,6 +40,11 @@ func (h *EscalationHandler) ListServices(w http.ResponseWriter, r *http.Request)
 	}
 	dtos := make([]serviceDTO, 0, len(rows))
 	for _, s := range rows {
+		// Los de un cliente desactivado en Organizaciones no se ofrecen en
+		// ninguna parte (se vuelven a ver al reactivarlo).
+		if !s.OrganizationActive {
+			continue
+		}
 		dtos = append(dtos, serviceDTO{ID: s.ID, OrganizationID: s.OrganizationID, OrganizationName: s.OrganizationName, Name: s.Name, Code: s.Code, Active: s.Active})
 	}
 	writeData(w, http.StatusOK, dtos)
@@ -71,6 +78,59 @@ func (h *EscalationHandler) CreateService(w http.ResponseWriter, r *http.Request
 	}
 	h.AuditLog.Log(ctx, "service.create", audit.LevelInfo, audit.Success(), map[string]any{"serviceId": s.ID.String(), "code": s.Code})
 	writeData(w, http.StatusCreated, serviceDTO{ID: s.ID, OrganizationID: s.OrganizationID, Name: s.Name, Code: s.Code, Active: s.Active})
+}
+
+// PatchService es PATCH /api/services/{id} {name?, code?, active?}: corregir
+// el nombre o el código, o desactivarlo (deja de ofrecerse; lo hecho queda).
+func (h *EscalationHandler) PatchService(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-id", "id inválido")
+		return
+	}
+	var req struct {
+		Name   *string `json:"name"`
+		Code   *string `json:"code"`
+		Active *bool   `json:"active"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "cuerpo de la request inválido")
+		return
+	}
+	p := db.UpdateServiceParams{ID: id}
+	for _, f := range []struct {
+		in  *string
+		out *pgtype.Text
+	}{{req.Name, &p.Name}, {req.Code, &p.Code}} {
+		if f.in == nil {
+			continue
+		}
+		v := strings.TrimSpace(*f.in)
+		if v == "" {
+			problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "el nombre y el código no pueden quedar vacíos")
+			return
+		}
+		*f.out = pgtype.Text{String: v, Valid: true}
+	}
+	if req.Active != nil {
+		p.Active = pgtype.Bool{Bool: *req.Active, Valid: true}
+	}
+	s, err := h.Queries.UpdateService(ctx, p)
+	if errors.Is(err, pgx.ErrNoRows) {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "servicio no encontrado")
+		return
+	}
+	if isUniqueViolation(err) {
+		problemdetails.Write(w, r, http.StatusConflict, "duplicate-code", "ya existe un servicio con ese código o nombre en esa organización")
+		return
+	}
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo guardar el servicio")
+		return
+	}
+	h.AuditLog.Log(ctx, "service.update", audit.LevelInfo, audit.Success(), map[string]any{"serviceId": s.ID.String(), "code": s.Code, "active": s.Active})
+	writeData(w, http.StatusOK, serviceDTO{ID: s.ID, OrganizationID: s.OrganizationID, Name: s.Name, Code: s.Code, Active: s.Active})
 }
 
 // ===== Políticas y pasos =====

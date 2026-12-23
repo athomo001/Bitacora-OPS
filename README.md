@@ -122,7 +122,7 @@ Guía completa por pantalla: **[docs/guia-de-uso.md](docs/guia-de-uso.md)**.
 > [!IMPORTANT]
 > **¿Vas a instalarla en un servidor?** Sigue la **[guía de instalación](docs/instalacion.md#5-instalación-en-producción)**. Ahí están los secretos propios, los puertos, la dirección pública, HTTPS y los respaldos. Lo de abajo resume los pasos; la guía explica cada uno y qué hacer si algo falla.
 
-Necesitas **Docker con Docker Compose v2**. Las migraciones de la base se aplican con [`golang-migrate`](https://github.com/golang-migrate/migrate) o con su imagen de Docker, sin instalar nada.
+Necesitas **Docker con Docker Compose v2** y nada más: la aplicación crea y actualiza las tablas sola al arrancar.
 
 ### En un servidor
 
@@ -139,34 +139,23 @@ openssl rand -base64 32   # APP_ENCRYPTION_KEY  ← guárdala fuera del servidor
 #    CADDY_BIND_ADDR=0.0.0.0
 #    Con dominio y HTTPS: guía, sección 5, paso 3.
 
-# 3. Bajar la imagen publicada y levantar (sin --build: no compila nada)
+# 3. Bajar la imagen publicada y levantar (sin --build: no compila nada).
+#    Al arrancar, la app crea las tablas que falten.
 docker compose pull
 docker compose up -d
 
-# 4. Crear las tablas: la aplicación NO migra sola (sin esto no se puede entrar)
-PGPASS=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
-docker run --rm --network bitacora-rewrite_bitacora-ops-net \
-  -v "$PWD/backend-go/sql/migrations:/migrations:ro" migrate/migrate:v4.18.3 \
-  -path=/migrations \
-  -database "postgres://bitacora:${PGPASS}@bitacora-ops-db:5432/bitacora?sslmode=disable" up
-docker compose restart bitacora-ops-app
-
-# 5. Abrir la dirección de PUBLIC_BASE_URL → asistente /setup (módulos y primer administrador)
+# 4. Abrir la dirección de PUBLIC_BASE_URL → asistente /setup (módulos y primer administrador)
 ```
 
 **Imagen publicada:** cada versión trae su imagen `ghcr.io/athomo001/bitacora-ops:X.Y.Z` ([releases](https://github.com/athomo001/Bitacora-OPS/releases)); `docker compose pull` baja la última.
 
-**Para actualizar** a una versión nueva: respaldo de la base, `git pull`, `docker compose pull && docker compose up -d` y otra vez el paso 4. Detalle en [docs/operacion.md](docs/operacion.md#3-actualizar-a-una-versión-nueva).
+**Para actualizar** a una versión nueva: `docker compose pull && docker compose up -d`. La app aplica sola los cambios de la base al arrancar (conviene un respaldo antes). Detalle en [docs/operacion.md](docs/operacion.md#3-actualizar-a-una-versión-nueva).
 
 ### En tu equipo (desarrollo)
 
 ```bash
 cp .env.example .env        # los valores de ejemplo sirven tal cual
 docker compose up -d --build
-PGPASS=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
-migrate -path backend-go/sql/migrations \
-  -database "postgres://bitacora:${PGPASS}@127.0.0.1:25432/bitacora?sslmode=disable" up
-docker compose restart bitacora-ops-app
 # http://127.0.0.1:8081 → asistente /setup
 ```
 

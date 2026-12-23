@@ -169,12 +169,26 @@ export class EntriesComponent implements OnInit {
     return map;
   });
 
-  /** Opciones del selector según el ámbito elegido: servicios (SOC), activos (NOC) o ambos (General). */
-  protected readonly targetOptions = computed(() => {
+  /**
+   * Opciones del selector según el ámbito: servicios (SOC) agrupados por su
+   * cliente, equipos (NOC) o ambos (General). Solo los servicios activos.
+   */
+  protected readonly targetGroups = computed(() => {
     const scope = this.draft().scope;
-    const svc = scope !== 'noc' ? this.services().map((s) => ({ id: 'svc:' + s.id, label: `${s.organizationName ? s.organizationName + ' · ' : ''}${s.name}` })) : [];
-    const ast = scope !== 'soc' ? this.assets().map((a) => ({ id: 'asset:' + a.id, label: `${a.name} (${a.code})` })) : [];
-    return [...svc, ...ast];
+    const groups: { label: string; options: { id: string; label: string }[] }[] = [];
+    if (scope !== 'noc') {
+      for (const s of this.services()) {
+        if (!s.active) continue;
+        const label = s.organizationName ?? '';
+        let g = groups.find((x) => x.label === label);
+        if (!g) groups.push((g = { label, options: [] }));
+        g.options.push({ id: 'svc:' + s.id, label: s.name });
+      }
+    }
+    if (scope !== 'soc' && this.assets().length) {
+      groups.push({ label: this.i18n.t('entries.targetAssets'), options: this.assets().map((a) => ({ id: 'asset:' + a.id, label: `${a.name} (${a.code})` })) });
+    }
+    return groups;
   });
 
   async ngOnInit(): Promise<void> {

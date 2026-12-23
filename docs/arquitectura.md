@@ -173,7 +173,7 @@ PostgreSQL 18 con 78 tablas. Las principales por área:
 | Reportes | `report_history`, `report_events`, `report_operation_types`, `client_alert_rules` |
 | Sistema | `audit_log`, `system_events`, `system_features`, `app_config`, `smtp_config`, `app_branding`, `backup_runs`, `backup_config`, `complements` |
 
-- **Migraciones:** `backend-go/sql/migrations/NNNNNN_nombre.{up,down}.sql`. Se aplican con `golang-migrate` y la aplicación nunca las ejecuta sola.
+- **Migraciones:** `backend-go/sql/migrations/NNNNNN_nombre.{up,down}.sql`. Van dentro del binario (`backend-go/sql/migrations.go`) y la aplicación las aplica al arrancar con `golang-migrate`, antes de atender. `MIGRATE_ON_START=false` lo apaga.
 - **Esquema espejo:** `sql/schema/0001_init_schema.sql` tiene el esquema completo para que `sqlc` tipe las consultas. Cada migración nueva se agrega también ahí.
 - **Diagramas:** [modelo-de-datos.md](modelo-de-datos.md), generado desde el esquema espejo, con todas las tablas por dominio.
 - **Inmutables:** `escalation_action_logs` no admite `UPDATE` ni `DELETE` (lo impide un trigger), porque es la evidencia de cada intento de contacto.

@@ -139,4 +139,4 @@ jobs:
           V: ${{ steps.v.outputs.app_version }}
         run: |
           gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes \
-            --notes "Imagen: \`docker pull $IMAGE:$V\`. Antes de actualizar: respaldo de la base y \`migrate … up\` (docs/operacion.md)."
+            --notes "Imagen: \`docker pull $IMAGE:$V\`. Para actualizar: \`docker compose pull && docker compose up -d\`; la app migra la base al arrancar (docs/operacion.md)."

@@ -414,6 +414,10 @@ export class EscalationService {
     return (await firstValueFrom(this.http.post<ApiEnvelope<SocService>>('/api/services', service))).data;
   }
 
+  async updateService(id: string, patch: { name?: string; code?: string; active?: boolean }): Promise<SocService> {
+    return (await firstValueFrom(this.http.patch<ApiEnvelope<SocService>>(`/api/services/${id}`, patch))).data;
+  }
+
   async listAssets(): Promise<Asset[]> {
     return (await firstValueFrom(this.http.get<ApiEnvelope<Asset[]>>('/api/assets'))).data;
   }

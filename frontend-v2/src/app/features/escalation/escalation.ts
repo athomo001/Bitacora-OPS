@@ -182,6 +182,7 @@ export class EscalationComponent implements OnInit {
         return this.units().filter((u) => u.active).map((u) => ({ id: u.id, label: u.name, hint: u.code, depth: u.depth }));
       default:
         return this.services()
+          .filter((s) => s.active)
           .map((s) => ({ id: s.id, label: [s.organizationName, s.name].filter(Boolean).join(' · '), hint: '', search: s.code }))
           .sort((a, b) => a.label.localeCompare(b.label));
     }
