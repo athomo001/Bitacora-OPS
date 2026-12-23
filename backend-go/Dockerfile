@@ -8,7 +8,7 @@
 FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS frontend-build
 WORKDIR /src/frontend-v2
 # Node 26 ya no trae corepack: pnpm se instala con la versión exacta de `packageManager`.
-RUN npm install -g pnpm@12.4.2
+RUN npm install -g pnpm@12.30.1
 COPY frontend-v2/package.json frontend-v2/pnpm-lock.yaml frontend-v2/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend-v2/ ./
