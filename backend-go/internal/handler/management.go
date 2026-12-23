@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/agenda"
@@ -235,20 +236,23 @@ func withoutTickets(rows []db.ListManagementClientsRow) {
 // ===== Cartera =====
 
 type mgmtClientDTO struct {
-	ID           uuid.UUID  `json:"id"`
-	Name         string     `json:"name"`
-	Active       bool       `json:"active"`
-	CsmID        *uuid.UUID `json:"csmId,omitempty"`
-	CsmName      string     `json:"csmName,omitempty"`
-	Mine         bool       `json:"mine"`
-	ServiceStart *string    `json:"serviceStart,omitempty"`
-	Renewal      *string    `json:"renewal,omitempty"`
-	RenewalDays  *int       `json:"renewalDays,omitempty"`
-	SLATarget    *int32     `json:"slaTarget,omitempty"`
-	OpenTickets  int32      `json:"openTickets"`
-	Breached     int32      `json:"breached"`
-	LateActions  int32      `json:"lateActions"`
-	Health       healthDTO  `json:"health"`
+	ID      uuid.UUID  `json:"id"`
+	Name    string     `json:"name"`
+	Active  bool       `json:"active"`
+	CsmID   *uuid.UUID `json:"csmId,omitempty"`
+	CsmName string     `json:"csmName,omitempty"`
+	// CsmInherited: no tiene CSM a cargo; CsmName son las que lo cubren por
+	// su alcance (Departamentos y áreas).
+	CsmInherited bool      `json:"csmInherited,omitempty"`
+	Mine         bool      `json:"mine"`
+	ServiceStart *string   `json:"serviceStart,omitempty"`
+	Renewal      *string   `json:"renewal,omitempty"`
+	RenewalDays  *int      `json:"renewalDays,omitempty"`
+	SLATarget    *int32    `json:"slaTarget,omitempty"`
+	OpenTickets  int32     `json:"openTickets"`
+	Breached     int32     `json:"breached"`
+	LateActions  int32     `json:"lateActions"`
+	Health       healthDTO `json:"health"`
 	// LogoVersion: hay logo (GET /api/organizations/{id}/logo?v=…).
 	LogoVersion *int64 `json:"logoVersion,omitempty"`
 	NextAction  *struct {
@@ -265,10 +269,18 @@ func dateStrPtr(d pgtype.Date) *string {
 	return &s
 }
 
-func (h *ManagementHandler) clientDTO(row db.ListManagementClientsRow, c mgmtClock, settings db.ManagementSetting, me uuid.UUID) mgmtClientDTO {
+func (h *ManagementHandler) clientDTO(row db.ListManagementClientsRow, c mgmtClock, settings db.ManagementSetting, me uuid.UUID, cov csmCoverage) mgmtClientDTO {
 	d := mgmtClientDTO{ID: row.ID, Name: row.Name, Active: row.Active, CsmID: uuidPtr(row.CsmUserID), CsmName: row.CsmName,
 		Mine: uuidEq(row.CsmUserID, me), ServiceStart: dateStrPtr(row.ServiceStartDate), Renewal: dateStrPtr(row.RenewalDate),
 		OpenTickets: row.OpenTickets, Breached: row.BreachedTickets, LateActions: row.LateActions}
+	if !row.CsmUserID.Valid {
+		var names []string
+		for _, p := range cov.of(row.ID) {
+			names = append(names, p.name)
+			d.Mine = d.Mine || p.id == me
+		}
+		d.CsmName, d.CsmInherited = strings.Join(names, ", "), len(names) > 0
+	}
 	if row.LogoUpdatedAt.Valid {
 		v := row.LogoUpdatedAt.Time.UnixMilli()
 		d.LogoVersion = &v
@@ -327,13 +339,18 @@ func (h *ManagementHandler) Clients(w http.ResponseWriter, r *http.Request) {
 		mgmtFail(w, r)
 		return
 	}
+	cov, err := h.loadCSMCoverage(ctx)
+	if err != nil {
+		mgmtFail(w, r)
+		return
+	}
 	out := make([]mgmtClientDTO, 0, len(rows))
 	for _, row := range rows {
 		// Un cliente desactivado en Organizaciones deja de estar en la cartera.
 		if !row.Active || !clientAllowed(scope, row.ID, row.CsmUserID, u.id) {
 			continue
 		}
-		out = append(out, h.clientDTO(row, c, settings, u.id))
+		out = append(out, h.clientDTO(row, c, settings, u.id, cov))
 	}
 	writeData(w, http.StatusOK, out)
 }
@@ -467,7 +484,12 @@ func (h *ManagementHandler) Client(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "cliente no encontrado")
 		return
 	}
-	d := mgmtClientDetailDTO{Client: h.clientDTO(row, c, settings, u.id), Tickets: []mgmtTicketDTO{}, Actions: []mgmtActionDTO{},
+	cov, err := h.loadCSMCoverage(ctx)
+	if err != nil {
+		mgmtFail(w, r)
+		return
+	}
+	d := mgmtClientDetailDTO{Client: h.clientDTO(row, c, settings, u.id, cov), Tickets: []mgmtTicketDTO{}, Actions: []mgmtActionDTO{},
 		Goals: []goalDTO{}, Comms: []mgmtCommDTO{}, Timeline: []mgmtTimelineDTO{}, Renewal: []mgmtRenewalStepDTO{}, Applied: map[string]string{}}
 
 	// Cifras del mes en curso.

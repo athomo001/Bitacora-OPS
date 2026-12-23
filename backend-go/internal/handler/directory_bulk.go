@@ -19,6 +19,7 @@ type bulkContactsRequest struct {
 	// Solo para bulk-update; lo que no se manda no cambia.
 	OrganizationID *uuid.UUID `json:"organizationId"`
 	Scope          *string    `json:"scope"`
+	Kind           *string    `json:"kind"`
 }
 
 func (h *DirectoryHandler) readBulk(w http.ResponseWriter, r *http.Request) (bulkContactsRequest, bool) {
@@ -49,7 +50,7 @@ func (h *DirectoryHandler) BulkDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 // BulkUpdate es POST /api/directory/bulk-update (capacidad directory:write): mueve de organización
-// y/o cambia el ámbito (internal | external) de varios contactos.
+// y/o cambia el ámbito (internal | external) o el tipo (person | list) de varios contactos.
 func (h *DirectoryHandler) BulkUpdate(w http.ResponseWriter, r *http.Request) {
 	req, ok := h.readBulk(w, r)
 	if !ok {
@@ -71,8 +72,15 @@ func (h *DirectoryHandler) BulkUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 		p.OrganizationID = pgtype.UUID{Bytes: *req.OrganizationID, Valid: true}
 	}
-	if !p.OrganizationID.Valid && !p.Scope.Valid {
-		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "indica organizationId o scope")
+	if req.Kind != nil {
+		if !validContactKind(*req.Kind) {
+			problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "kind debe ser person o list")
+			return
+		}
+		p.Kind = pgtype.Text{String: *req.Kind, Valid: true}
+	}
+	if !p.OrganizationID.Valid && !p.Scope.Valid && !p.Kind.Valid {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "indica organizationId, scope o kind")
 		return
 	}
 	n, err := h.Queries.BulkUpdateContacts(ctx, p)
@@ -80,6 +88,6 @@ func (h *DirectoryHandler) BulkUpdate(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron actualizar los contactos")
 		return
 	}
-	h.AuditLog.Log(ctx, "directory.contact.bulk_update", audit.LevelWarn, audit.Success(), map[string]any{"requested": len(req.IDs), "updated": n, "organizationId": req.OrganizationID, "scope": req.Scope})
+	h.AuditLog.Log(ctx, "directory.contact.bulk_update", audit.LevelWarn, audit.Success(), map[string]any{"requested": len(req.IDs), "updated": n, "organizationId": req.OrganizationID, "scope": req.Scope, "kind": req.Kind})
 	writeData(w, http.StatusOK, map[string]int{"requested": len(req.IDs), "changed": int(n), "skipped": len(req.IDs) - int(n)})
 }

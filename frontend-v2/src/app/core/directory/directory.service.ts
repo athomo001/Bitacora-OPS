@@ -112,7 +112,7 @@ export class DirectoryService {
     return (await firstValueFrom(this.http.post<ApiEnvelope<{ changed: number; skipped: number }>>('/api/directory/bulk-delete', { ids }))).data;
   }
 
-  async bulkUpdate(ids: string[], change: { organizationId?: string; scope?: 'internal' | 'external' }): Promise<{ changed: number; skipped: number }> {
+  async bulkUpdate(ids: string[], change: { organizationId?: string; scope?: 'internal' | 'external'; kind?: ContactKind }): Promise<{ changed: number; skipped: number }> {
     return (await firstValueFrom(this.http.post<ApiEnvelope<{ changed: number; skipped: number }>>('/api/directory/bulk-update', { ids, ...change }))).data;
   }
 

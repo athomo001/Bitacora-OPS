@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { PermissionsService } from '../../core/auth/permissions.service';
-import { ContactForm, DirectoryContact, DirectoryService, ImportCsvResult } from '../../core/directory/directory.service';
+import { ContactForm, DirectoryContact, DirectoryService, ImportCsvResult, ContactKind } from '../../core/directory/directory.service';
 import { Organization, OrganizationsService } from '../../core/organizations/organizations.service';
 import { PageMeta } from '../../core/territory/territory.models';
 import { problemDetail } from '../../core/http-error';
@@ -85,6 +85,7 @@ export class DirectoryComponent implements OnInit {
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
   protected readonly bulkOrg = signal('');
   protected readonly bulkScope = signal('');
+  protected readonly bulkKind = signal('');
   protected readonly confirmBulkDelete = signal(false);
   protected readonly bulkBusy = signal(false);
   protected readonly allSelected = computed(() => this.contacts().length > 0 && this.contacts().every((c) => this.selected().has(c.id)));
@@ -282,12 +283,13 @@ export class DirectoryComponent implements OnInit {
     }
   }
 
-  protected async bulkUpdate(change: { organizationId?: string; scope?: 'internal' | 'external' }): Promise<void> {
+  protected async bulkUpdate(change: { organizationId?: string; scope?: 'internal' | 'external'; kind?: ContactKind }): Promise<void> {
     this.bulkBusy.set(true);
     try {
       this.bulkDone(await this.directory.bulkUpdate([...this.selected()], change));
       this.bulkOrg.set('');
       this.bulkScope.set('');
+      this.bulkKind.set('');
       await this.load();
     } catch (error) {
       this.showError(problemDetail(error, this.i18n.t('dir.bulkError')));

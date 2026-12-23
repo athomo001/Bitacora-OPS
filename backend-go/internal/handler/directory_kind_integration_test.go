@@ -68,4 +68,15 @@ func TestDirectory_TipoDeContacto(t *testing.T) {
 	if code, c := call(h.Get, "GET", nil, persona.ID.String()); code != http.StatusOK || c.Kind != "list" {
 		t.Fatalf("después de editar: %d %+v", code, c)
 	}
+
+	// En masa, desde la barra de seleccionados.
+	if code, _ := call(h.BulkUpdate, "POST", map[string]any{"ids": []string{persona.ID.String()}, "kind": "person"}, ""); code != http.StatusOK {
+		t.Fatalf("cambiar el tipo en masa: %d", code)
+	}
+	if code, c := call(h.Get, "GET", nil, persona.ID.String()); code != http.StatusOK || c.Kind != "person" {
+		t.Fatalf("después del cambio en masa: %d %+v", code, c)
+	}
+	if code, _ := call(h.BulkUpdate, "POST", map[string]any{"ids": []string{persona.ID.String()}, "kind": "grupo"}, ""); code != http.StatusBadRequest {
+		t.Fatalf("tipo desconocido en masa: %d", code)
+	}
 }

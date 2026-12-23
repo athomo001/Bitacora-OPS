@@ -731,19 +731,21 @@ const bulkUpdateContacts = `-- name: BulkUpdateContacts :execrows
 UPDATE contacts SET
   organization_id = COALESCE($1::uuid, organization_id),
   scope = COALESCE($2::contact_scope, scope),
+  kind = COALESCE($3::text, kind),
   updated_at = now()
-WHERE id = ANY($3::uuid[]) AND active AND source <> 'user_sync'
+WHERE id = ANY($4::uuid[]) AND active AND source <> 'user_sync'
 `
 
 type BulkUpdateContactsParams struct {
 	OrganizationID pgtype.UUID      `json:"organization_id"`
 	Scope          NullContactScope `json:"scope"`
+	Kind           pgtype.Text      `json:"kind"`
 	Ids            []uuid.UUID      `json:"ids"`
 }
 
-// Mueve de organización y/o cambia el ámbito de varios contactos a la vez; lo que viene NULL no cambia.
+// Mueve de organización y/o cambia el ámbito o el tipo de varios contactos a la vez; lo que viene NULL no cambia.
 func (q *Queries) BulkUpdateContacts(ctx context.Context, arg BulkUpdateContactsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, bulkUpdateContacts, arg.OrganizationID, arg.Scope, arg.Ids)
+	result, err := q.db.Exec(ctx, bulkUpdateContacts, arg.OrganizationID, arg.Scope, arg.Kind, arg.Ids)
 	if err != nil {
 		return 0, err
 	}

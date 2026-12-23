@@ -85,6 +85,12 @@
             <option value="external">{{ i18n.t('dir.external') }}</option>
           </select>
           <button type="button" class="adm-btn" [disabled]="!bulkScope() || bulkBusy()" (click)="bulkUpdate({ scope: bulkScope() === 'internal' ? 'internal' : 'external' })">{{ i18n.t('dir.bulkApply') }}</button>
+          <select class="adm-input" [attr.aria-label]="i18n.t('dir.bulkKind')" [ngModel]="bulkKind()" (ngModelChange)="bulkKind.set($event)">
+            <option value="">{{ i18n.t('dir.bulkKind') }}</option>
+            <option value="person">{{ i18n.t('dir.kindPerson') }}</option>
+            <option value="list">{{ i18n.t('dir.kindList') }}</option>
+          </select>
+          <button type="button" class="adm-btn" [disabled]="!bulkKind() || bulkBusy()" (click)="bulkUpdate({ kind: bulkKind() === 'list' ? 'list' : 'person' })">{{ i18n.t('dir.bulkApply') }}</button>
         }
         <span class="adm-push"></span>
         @if (perms.canDeleteDirectory()) {

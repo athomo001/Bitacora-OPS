@@ -66,6 +66,8 @@ const ES = {
   'mg.k.other': 'Otra',
 
   'mg.csm': 'CSM: {v}',
+  'mg.csmInherited': 'CSM: {v} (por su alcance)',
+  'mg.csmInheritedHint': 'Sin CSM a cargo propia: la cubre la CSM asignada en Departamentos y áreas (o la que ve todo). Para fijar una solo para este cliente, usa Datos de la cuenta.',
   'mg.noCsm': 'Sin CSM a cargo',
   'mg.account': 'Datos de la cuenta',
   'mg.export': 'Exportar resumen',
@@ -497,6 +499,8 @@ const EN: Record<ManagementKey, string> = {
   'mg.k.other': 'Other',
 
   'mg.csm': 'CSM: {v}',
+  'mg.csmInherited': 'CSM: {v} (by scope)',
+  'mg.csmInheritedHint': 'No CSM of its own: covered by the CSM assigned in Departments and areas (or the one who sees everything). To set one just for this client, use Account details.',
   'mg.noCsm': 'No CSM in charge',
   'mg.account': 'Account details',
   'mg.export': 'Export summary',
