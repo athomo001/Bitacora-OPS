@@ -61,6 +61,25 @@ func TestEditarEntrada_GuardaLoAnteriorYVacia(t *testing.T) {
 	if e, _ := q.GetEntry(ctx, id); e.ServiceID.Valid || len(e.Tags) != 0 || e.Content != "Texto nuevo" {
 		t.Fatalf("no se vació: %+v", e)
 	}
+
+	// Tope de 2 ediciones para el autor; el historial guarda lo anterior.
+	if code, _ := call(h.Patch, me, `{"content":"Tercera"}`, "id", id.String()); code != 409 {
+		t.Fatalf("tercera edición del autor: %d", code)
+	}
+	// Otro usuario no edita; el super admin sí, sin tope y marcado.
+	other := insertID(t, tx, `INSERT INTO users (username, email, password_hash) VALUES ($1, $1 || '@test.local', 'x') RETURNING id`, "ot"+n)
+	asOther := middleware.WithUser(ctx, middleware.AuthenticatedUser{ID: other, Username: "ot" + n, Role: "admin"})
+	if code, _ := call(h.Patch, asOther, `{"content":"Ajena"}`, "id", id.String()); code != 403 {
+		t.Fatalf("admin no super sobre entrada ajena: %d", code)
+	}
+	asSuper := middleware.WithUser(ctx, middleware.AuthenticatedUser{ID: other, Username: "ot" + n, Role: "admin", IsSuperAdmin: true})
+	if code, _ := call(h.Patch, asSuper, `{"content":"Del super admin"}`, "id", id.String()); code != 200 {
+		t.Fatalf("super admin sobre entrada ajena: %d", code)
+	}
+	edits, _ := q.ListEntryEdits(ctx, id)
+	if len(edits) != 3 || !edits[2].BySuperAdmin || edits[0].ContentBefore != before {
+		t.Fatalf("historial: %+v", edits)
+	}
 }
 
 func TestAltaDeUsuario_ValidaYDistingueElDuplicado(t *testing.T) {

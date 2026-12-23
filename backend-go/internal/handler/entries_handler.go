@@ -463,13 +463,6 @@ func (h *EntriesHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusForbidden, "forbidden", "solo el autor o el super admin pueden editar esta entrada")
 		return
 	}
-	if n, err := h.Queries.CountEntryEdits(ctx, id); err != nil {
-		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo comprobar el historial de ediciones")
-		return
-	} else if n >= maxEntryEdits && !user.IsSuperAdmin {
-		problemdetails.Write(w, r, http.StatusConflict, "edit-limit-reached", "esta entrada ya se editó el máximo de veces (2): te quedan 0 intentos")
-		return
-	}
 	var req patchEntryRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "cuerpo de la request inválido")
@@ -483,29 +476,21 @@ func (h *EntriesHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		}
 		scope = db.NullEntryScope{EntryScope: db.EntryScope(*req.Scope), Valid: true}
 	}
-	tx, err := h.Pool.Begin(ctx)
-	if err != nil {
-		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo iniciar la operación")
-		return
-	}
-	defer tx.Rollback(ctx)
-	q := h.Queries.WithTx(tx)
-	entry, err := q.PatchEntry(ctx, db.PatchEntryParams{
-		ID: id, Scope: scope, Content: nonEmptyText(req.Content), Tags: req.Tags,
+	entry, err := h.Queries.PatchEntry(ctx, db.PatchEntryParams{
+		ID: id, Unlimited: user.IsSuperAdmin, MaxEdits: maxEntryEdits, EditorID: user.ID,
+		BySuperAdmin: user.IsSuperAdmin && existing.UserID != user.ID, Scope: scope, Content: nonEmptyText(req.Content), Tags: req.Tags,
 		SetService: req.ServiceID.Set, ServiceID: optionalUUID(req.ServiceID.Value), SetAsset: req.AssetID.Set, AssetID: optionalUUID(req.AssetID.Value),
 	})
+	if errors.Is(err, pgx.ErrNoRows) { // la sentencia no encontró cupo: tope de ediciones alcanzado
+		problemdetails.Write(w, r, http.StatusConflict, "edit-limit-reached", "esta entrada ya se editó el máximo de veces (2): te quedan 0 intentos")
+		return
+	}
 	if isForeignKeyViolation(err) {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "el servicio o activo indicado no existe")
 		return
 	}
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo actualizar la entrada")
-		return
-	}
-	if err := q.CreateEntryEdit(ctx, db.CreateEntryEditParams{
-		EntryID: id, EditorID: user.ID, BySuperAdmin: user.IsSuperAdmin && existing.UserID != user.ID, ContentBefore: existing.Content,
-	}); err != nil || tx.Commit(ctx) != nil {
-		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo guardar la edición")
 		return
 	}
 	details := entryBefore(existing, entry)
