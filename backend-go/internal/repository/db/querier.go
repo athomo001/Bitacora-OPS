@@ -385,6 +385,9 @@ type Querier interface {
 	DeleteTicket(ctx context.Context, id uuid.UUID) (string, error)
 	// La general no se borra; las áreas que usaban esta pasan a la general.
 	DeleteTicketSeries(ctx context.Context, id uuid.UUID) (int64, error)
+	// Borra un servicio creado por error: solo si nada lo usa. Con historia se
+	// desactiva, para no perder a qué servicio pertenecía cada registro.
+	DeleteUnusedService(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteUserChannel(ctx context.Context, arg DeleteUserChannelParams) (int64, error)
 	// Solo funciona si no tiene historial: entradas, tickets, Auditoría y el
 	// resto lo referencian sin ON DELETE y la base lo rechaza.

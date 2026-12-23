@@ -19,6 +19,18 @@ UPDATE services SET
   active = COALESCE(sqlc.narg('active'), active)
 WHERE id = $1 RETURNING *;
 
+-- name: DeleteUnusedService :execrows
+-- Borra un servicio creado por error: solo si nada lo usa. Con historia se
+-- desactiva, para no perder a qué servicio pertenecía cada registro.
+DELETE FROM services s WHERE s.id = $1
+  AND NOT EXISTS (SELECT 1 FROM entries x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM tickets x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM escalation_policies x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM escalation_incidents x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM maintenance_windows x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM maintenance_window_series x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM report_history x WHERE x.service_id = s.id);
+
 -- ===== Políticas y pasos =====
 
 -- name: ListPolicies :many

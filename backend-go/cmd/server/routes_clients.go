@@ -144,6 +144,7 @@ func (a *app) clientsRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/services", a.socOrArea(a.escalationHandler.ListServices))
 	mux.Handle("POST /api/services", a.socAdmin(a.escalationHandler.CreateService))
 	mux.Handle("PATCH /api/services/{id}", a.socAdmin(a.escalationHandler.PatchService))
+	mux.Handle("DELETE /api/services/{id}", a.socAdmin(a.escalationHandler.DeleteService))
 	mux.Handle("GET /api/client-alerts", a.admin(a.reportsHandler.ListClientAlerts))
 	mux.Handle("GET /api/client-alerts/active", a.authed(a.reportsHandler.ActiveClientAlerts))
 	mux.Handle("POST /api/client-alerts/{id}/ack", a.authed(a.reportsHandler.AckClientAlert))

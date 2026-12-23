@@ -418,6 +418,10 @@ export class EscalationService {
     return (await firstValueFrom(this.http.patch<ApiEnvelope<SocService>>(`/api/services/${id}`, patch))).data;
   }
 
+  async deleteService(id: string): Promise<void> {
+    await firstValueFrom(this.http.delete(`/api/services/${id}`));
+  }
+
   async listAssets(): Promise<Asset[]> {
     return (await firstValueFrom(this.http.get<ApiEnvelope<Asset[]>>('/api/assets'))).data;
   }

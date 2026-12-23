@@ -133,6 +133,37 @@ func (h *EscalationHandler) PatchService(w http.ResponseWriter, r *http.Request)
 	writeData(w, http.StatusOK, serviceDTO{ID: s.ID, OrganizationID: s.OrganizationID, Name: s.Name, Code: s.Code, Active: s.Active})
 }
 
+// DeleteService es DELETE /api/services/{id}: para corregir uno creado por
+// error. Si ya tiene entradas, tickets, políticas u otros registros, se desactiva.
+func (h *EscalationHandler) DeleteService(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-id", "id inválido")
+		return
+	}
+	s, err := h.Queries.GetService(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "servicio no encontrado")
+		return
+	}
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer el servicio")
+		return
+	}
+	n, err := h.Queries.DeleteUnusedService(ctx, id)
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo borrar el servicio")
+		return
+	}
+	if n == 0 {
+		problemdetails.Write(w, r, http.StatusConflict, "service-in-use", "el servicio ya tiene registros (entradas, tickets, políticas…): desactívalo en vez de borrarlo")
+		return
+	}
+	h.AuditLog.Log(ctx, "service.delete", audit.LevelWarn, audit.Success(), map[string]any{"serviceId": s.ID.String(), "code": s.Code, "name": s.Name})
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // ===== Políticas y pasos =====
 
 type policyDTO struct {

@@ -127,6 +127,34 @@ func TestBitacora_CadaAmbitoVeLoSuyo(t *testing.T) {
 	}
 }
 
+// Un servicio creado por error se borra; uno con registros, no (se desactiva).
+func TestBorrarServicio_SoloSiNadaLoUsa(t *testing.T) {
+	tx, log := securityTx(t)
+	ctx := context.Background()
+	q := db.New(tx)
+	h := &EscalationHandler{Queries: q, AuditLog: log}
+	n := uuid.NewString()[:8]
+	user := insertID(t, tx, `INSERT INTO users (username, email, password_hash) VALUES ($1, $1 || '@test.local', 'x') RETURNING id`, "sv"+n)
+	org := insertID(t, tx, `INSERT INTO organizations (code, name, type) VALUES ($1, $1, 'client') RETURNING id`, "ORG"+n)
+	unused := insertID(t, tx, `INSERT INTO services (organization_id, code, name) VALUES ($1, $2, $2) RETURNING id`, org, "A"+n)
+	used := insertID(t, tx, `INSERT INTO services (organization_id, code, name) VALUES ($1, $2, $2) RETURNING id`, org, "B"+n)
+	insertID(t, tx, `INSERT INTO entries (user_id, entry_type, content, service_id) VALUES ($1, 'operativa', 'x', $2) RETURNING id`, user, used)
+	admin := middleware.WithUser(ctx, middleware.AuthenticatedUser{ID: user, Username: "sv" + n, Role: "admin"})
+
+	if code, _ := call(h.DeleteService, admin, "", "id", used.String()); code != 409 {
+		t.Fatalf("con una entrada: %d", code)
+	}
+	if code, _ := call(h.DeleteService, admin, "", "id", unused.String()); code != 204 {
+		t.Fatalf("sin uso: %d", code)
+	}
+	if _, err := q.GetService(ctx, unused); err == nil {
+		t.Fatal("el servicio sin uso sigue ahí")
+	}
+	if code, _ := call(h.DeleteService, admin, "", "id", unused.String()); code != 404 {
+		t.Fatalf("ya borrado: %d", code)
+	}
+}
+
 func TestAltaDeUsuario_ValidaYDistingueElDuplicado(t *testing.T) {
 	tx, log := securityTx(t)
 	h := &UsersHandler{Queries: db.New(tx), AuditLog: log}

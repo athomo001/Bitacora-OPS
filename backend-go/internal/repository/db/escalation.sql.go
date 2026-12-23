@@ -458,6 +458,27 @@ func (q *Queries) DeleteStepTeam(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const deleteUnusedService = `-- name: DeleteUnusedService :execrows
+DELETE FROM services s WHERE s.id = $1
+  AND NOT EXISTS (SELECT 1 FROM entries x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM tickets x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM escalation_policies x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM escalation_incidents x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM maintenance_windows x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM maintenance_window_series x WHERE x.service_id = s.id)
+  AND NOT EXISTS (SELECT 1 FROM report_history x WHERE x.service_id = s.id)
+`
+
+// Borra un servicio creado por error: solo si nada lo usa. Con historia se
+// desactiva, para no perder a qué servicio pertenecía cada registro.
+func (q *Queries) DeleteUnusedService(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUnusedService, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const findPolicyByAsset = `-- name: FindPolicyByAsset :one
 SELECT id FROM escalation_policies WHERE asset_id = $1 AND active
 `
