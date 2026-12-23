@@ -138,9 +138,11 @@
               </td>
               <td>
                 @if (person.phone) { <button type="button" class="dir__copy mono" [title]="i18n.t('dir.clickToCopy')" (click)="copy(person.phone, i18n.t('dir.phone'))">{{ person.phone }}</button> } @else { — }
+                @for (c of person.channels; track c.id) { @if (['call','whatsapp','sms'].includes(c.channelType) && c.value !== person.phone) { <button type="button" class="dir__copy dir__extra mono" [title]="i18n.t('dir.clickToCopy')" (click)="copy(c.value, i18n.t('dir.phone'))">{{ c.value }}</button> } }
               </td>
               <td>
                 @if (person.email) { <button type="button" class="dir__copy mono" [title]="i18n.t('dir.clickToCopy')" (click)="copy(person.email, i18n.t('dir.email'))">{{ person.email }}</button> } @else { — }
+                @for (c of person.channels; track c.id) { @if (['email'].includes(c.channelType) && c.value !== person.email) { <button type="button" class="dir__copy dir__extra mono" [title]="i18n.t('dir.clickToCopy')" (click)="copy(c.value, i18n.t('dir.email'))">{{ c.value }}</button> } }
               </td>
               <td class="adm-secondary">{{ person.organizationName }}</td>
               <td><span class="pill" [class]="person.kind === 'list' ? 'tone-warn' : 'tone-neutral'">{{ i18n.t(person.kind === 'list' ? 'dir.kindList' : 'dir.kindPerson') }}</span></td>

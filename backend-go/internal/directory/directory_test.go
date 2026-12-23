@@ -104,7 +104,8 @@ func TestGroupDuplicates(t *testing.T) {
 	records := []Record{
 		{ID: "a", EmailHash: "E1", NormName: "juan perez", OrganizationID: "org1"},
 		{ID: "b", PhoneHash: "P1", NormName: "juan perez", OrganizationID: "org1"}, // mismo nombre+org que a
-		{ID: "c", PhoneHash: "P1", NormName: "j. perez", OrganizationID: "org2"},   // mismo teléfono que b
+		{ID: "c", EmailHash: "E1", NormName: "j. perez", OrganizationID: "org2"},   // mismo correo que a
+		{ID: "f", PhoneHash: "P1", NormName: "otra", OrganizationID: "org3"},       // mismo teléfono que b: NO une
 		{ID: "d", NormName: "juan perez", OrganizationID: "org9"},                  // mismo nombre, OTRA org, sin dato común
 		{ID: "e", EmailHash: "E2", NormName: "ana"},
 	}

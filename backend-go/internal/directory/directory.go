@@ -103,11 +103,11 @@ type Record struct {
 }
 
 // GroupDuplicates une contactos que comparten índice de correo, índice de
-// teléfono, o nombre normalizado dentro de la MISMA organización (union-find,
+// o nombre normalizado dentro de la MISMA organización (union-find,
 // como mergeDirectoryDuplicates() del legacy). A diferencia del legacy NO une
 // por nombre solo ni por similitud difusa (Levenshtein): dos "Juan Pérez" de
 // empresas distintas pueden ser personas distintas, y la spec pide consolidar
-// por email_hash/phone_hash. Devuelve solo grupos de 2+, con IDs en el orden
+// por email_hash (el teléfono ya no une: contactos distintos pueden compartir línea). Devuelve solo grupos de 2+, con IDs en el orden
 // de entrada (el primero es el más antiguo si la entrada viene ordenada así).
 func GroupDuplicates(records []Record) [][]string {
 	parent := make([]int, len(records))
@@ -137,9 +137,6 @@ func GroupDuplicates(records []Record) [][]string {
 		keys := []string{}
 		if r.EmailHash != "" {
 			keys = append(keys, "e:"+r.EmailHash)
-		}
-		if r.PhoneHash != "" {
-			keys = append(keys, "p:"+r.PhoneHash)
 		}
 		if r.NormName != "" && r.OrganizationID != "" {
 			keys = append(keys, "n:"+r.OrganizationID+"|"+r.NormName)
