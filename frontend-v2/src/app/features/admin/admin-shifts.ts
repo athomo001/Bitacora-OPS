@@ -3,6 +3,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { OrganizationsService, TeamDetail, TeamSummary } from '../../core/organizations/organizations.service';
+import { Area, AreasService } from '../../core/areas/areas.service';
 import {
   CurrentGuard,
   NotificationFrequency,
@@ -92,6 +93,7 @@ export class AdminShiftsComponent implements OnInit {
   private readonly prefs = inject(PreferencesService);
   private readonly orgs = inject(OrganizationsService);
   private readonly api = inject(ShiftsService);
+  private readonly areasApi = inject(AreasService);
 
   /** Domingo..sábado en el idioma elegido (0 = domingo, como el backend). */
   protected readonly weekdays = computed(() => {
@@ -118,6 +120,8 @@ export class AdminShiftsComponent implements OnInit {
   protected readonly wsIncludeChecklist = signal(true);
   protected readonly wsIncludeEntries = signal(true);
   protected readonly wsSubject = signal(DEFAULT_REPORT_SUBJECT);
+  protected readonly wsArea = signal('soc');
+  protected readonly areaList = signal<Area[]>([]);
 
   // Rotación de guardia
   protected readonly teams = signal<TeamSummary[]>([]);
@@ -165,12 +169,22 @@ export class AdminShiftsComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.run(async () => {
-      const [teams, shifts, schedules] = await Promise.all([this.orgs.listTeams(), this.api.listWorkShifts(), this.api.listNotificationSchedules()]);
+      const [teams, shifts, schedules, areas] = await Promise.all([
+        this.orgs.listTeams(),
+        this.api.listWorkShifts(),
+        this.api.listNotificationSchedules(),
+        this.areasApi.areas().catch(() => [] as Area[]),
+      ]);
+      this.areaList.set(areas.filter((a) => a.active));
       this.teams.set(teams);
       this.workShifts.set(shifts);
       this.schedules.set(schedules);
       if (teams.length > 0) await this.selectTeam(teams[0].id);
     });
+  }
+
+  protected areaName(code?: string): string {
+    return this.areaList().find((a) => a.code === code)?.name ?? code ?? '';
   }
 
   protected weekday(day: number): string {
@@ -189,6 +203,7 @@ export class AdminShiftsComponent implements OnInit {
     this.wsIncludeChecklist.set(shift.emailIncludeChecklist ?? true);
     this.wsIncludeEntries.set(shift.emailIncludeEntries ?? true);
     this.wsSubject.set(shift.emailSubjectTemplate || DEFAULT_REPORT_SUBJECT);
+    this.wsArea.set(shift.area ?? 'soc');
   }
 
   protected resetShiftForm(): void {
@@ -201,11 +216,12 @@ export class AdminShiftsComponent implements OnInit {
     this.wsIncludeChecklist.set(true);
     this.wsIncludeEntries.set(true);
     this.wsSubject.set(DEFAULT_REPORT_SUBJECT);
+    this.wsArea.set('soc');
   }
 
   protected async saveShift(): Promise<void> {
     if (!this.wsName().trim()) return;
-    const draft = { name: this.wsName().trim(), startTime: this.wsStart(), endTime: this.wsEnd(), timezone: this.wsTimezone().trim(), emailRecipients: splitList(this.wsEmails()) };
+    const draft = { name: this.wsName().trim(), startTime: this.wsStart(), endTime: this.wsEnd(), timezone: this.wsTimezone().trim(), emailRecipients: splitList(this.wsEmails()), area: this.wsArea() };
     const report = { emailIncludeChecklist: this.wsIncludeChecklist(), emailIncludeEntries: this.wsIncludeEntries(), emailSubjectTemplate: this.wsSubject().trim() || DEFAULT_REPORT_SUBJECT };
     const editing = this.editingShiftId();
     await this.run(async () => {

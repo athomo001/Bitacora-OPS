@@ -945,6 +945,7 @@ erDiagram
         boolean email_include_entries
         text email_subject_template
         int sort_order
+        uuid area_id FK
     }
     WORK_SHIFT_MEMBERS {
         uuid id PK
@@ -1063,6 +1064,7 @@ erDiagram
         uuid organization_id FK
     }
 
+    AREAS ||--o{ WORK_SHIFTS : "area_id"
     CHECKLIST_TEMPLATES |o--o{ WORK_SHIFTS : "checklist_template_end_id"
     CHECKLIST_TEMPLATES |o--o{ WORK_SHIFTS : "checklist_template_start_id"
     ORGANIZATIONS |o--o{ PUBLIC_SHARE_LINKS : "organization_id"
@@ -1666,6 +1668,7 @@ erDiagram
         text error
         uuid sent_by FK
         text sent_by_username
+        uuid area_id FK
     }
     REPORT_OPERATION_TYPES {
         uuid id PK
@@ -1707,6 +1710,7 @@ erDiagram
         timestamptz acked_at
     }
 
+    AREAS ||--o{ REPORT_HISTORY : "area_id"
     CLIENT_ALERT_RULES ||--o{ CLIENT_ALERT_ACKS : "rule_id"
     ORGANIZATIONS |o--o{ REPORT_HISTORY : "organization_id"
     ORGANIZATIONS ||--o{ CLIENT_ALERT_RULES : "organization_id"

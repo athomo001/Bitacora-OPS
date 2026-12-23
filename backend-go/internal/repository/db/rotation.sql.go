@@ -131,8 +131,8 @@ func (q *Queries) CreateRotationSlot(ctx context.Context, arg CreateRotationSlot
 const createWorkShift = `-- name: CreateWorkShift :one
 INSERT INTO work_shifts (
   rotation_cycle_id, name, start_time, end_time, timezone, shift_type,
-  checklist_template_start_id, checklist_template_end_id, email_recipients, sort_order
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, (SELECT COALESCE(max(sort_order), 0) + 1 FROM work_shifts)) RETURNING id, rotation_cycle_id, name, start_time, end_time, timezone, shift_type, checklist_template_start_id, checklist_template_end_id, email_recipients, active, email_include_checklist, email_include_entries, email_subject_template, sort_order
+  checklist_template_start_id, checklist_template_end_id, email_recipients, sort_order, area_id
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, (SELECT COALESCE(max(sort_order), 0) + 1 FROM work_shifts), $10) RETURNING id, rotation_cycle_id, name, start_time, end_time, timezone, shift_type, checklist_template_start_id, checklist_template_end_id, email_recipients, active, email_include_checklist, email_include_entries, email_subject_template, sort_order, area_id
 `
 
 type CreateWorkShiftParams struct {
@@ -145,6 +145,7 @@ type CreateWorkShiftParams struct {
 	ChecklistTemplateStartID pgtype.UUID `json:"checklist_template_start_id"`
 	ChecklistTemplateEndID   pgtype.UUID `json:"checklist_template_end_id"`
 	EmailRecipients          []string    `json:"email_recipients"`
+	AreaID                   uuid.UUID   `json:"area_id"`
 }
 
 // Un turno nuevo queda al final del orden.
@@ -159,6 +160,7 @@ func (q *Queries) CreateWorkShift(ctx context.Context, arg CreateWorkShiftParams
 		arg.ChecklistTemplateStartID,
 		arg.ChecklistTemplateEndID,
 		arg.EmailRecipients,
+		arg.AreaID,
 	)
 	var i WorkShift
 	err := row.Scan(
@@ -177,6 +179,7 @@ func (q *Queries) CreateWorkShift(ctx context.Context, arg CreateWorkShiftParams
 		&i.EmailIncludeEntries,
 		&i.EmailSubjectTemplate,
 		&i.SortOrder,
+		&i.AreaID,
 	)
 	return i, err
 }
@@ -449,7 +452,7 @@ func (q *Queries) ListRotationSlotsByCycle(ctx context.Context, cycleID uuid.UUI
 }
 
 const listWorkShifts = `-- name: ListWorkShifts :many
-SELECT id, rotation_cycle_id, name, start_time, end_time, timezone, shift_type, checklist_template_start_id, checklist_template_end_id, email_recipients, active, email_include_checklist, email_include_entries, email_subject_template, sort_order FROM work_shifts
+SELECT id, rotation_cycle_id, name, start_time, end_time, timezone, shift_type, checklist_template_start_id, checklist_template_end_id, email_recipients, active, email_include_checklist, email_include_entries, email_subject_template, sort_order, area_id FROM work_shifts
 WHERE ($1::boolean IS NULL OR active = $1)
 ORDER BY sort_order, start_time, name
 `
@@ -479,6 +482,7 @@ func (q *Queries) ListWorkShifts(ctx context.Context, active pgtype.Bool) ([]Wor
 			&i.EmailIncludeEntries,
 			&i.EmailSubjectTemplate,
 			&i.SortOrder,
+			&i.AreaID,
 		); err != nil {
 			return nil, err
 		}
@@ -582,11 +586,12 @@ UPDATE work_shifts SET
   timezone = COALESCE($4, timezone),
   email_recipients = COALESCE($5::text[], email_recipients),
   active = COALESCE($6, active),
-  email_include_checklist = COALESCE($7, email_include_checklist),
-  email_include_entries = COALESCE($8, email_include_entries),
-  email_subject_template = COALESCE($9, email_subject_template)
-WHERE id = $10
-RETURNING id, rotation_cycle_id, name, start_time, end_time, timezone, shift_type, checklist_template_start_id, checklist_template_end_id, email_recipients, active, email_include_checklist, email_include_entries, email_subject_template, sort_order
+  area_id = COALESCE($7, area_id),
+  email_include_checklist = COALESCE($8, email_include_checklist),
+  email_include_entries = COALESCE($9, email_include_entries),
+  email_subject_template = COALESCE($10, email_subject_template)
+WHERE id = $11
+RETURNING id, rotation_cycle_id, name, start_time, end_time, timezone, shift_type, checklist_template_start_id, checklist_template_end_id, email_recipients, active, email_include_checklist, email_include_entries, email_subject_template, sort_order, area_id
 `
 
 type UpdateWorkShiftParams struct {
@@ -596,6 +601,7 @@ type UpdateWorkShiftParams struct {
 	Timezone              pgtype.Text `json:"timezone"`
 	EmailRecipients       []string    `json:"email_recipients"`
 	Active                pgtype.Bool `json:"active"`
+	AreaID                pgtype.UUID `json:"area_id"`
 	EmailIncludeChecklist pgtype.Bool `json:"email_include_checklist"`
 	EmailIncludeEntries   pgtype.Bool `json:"email_include_entries"`
 	EmailSubjectTemplate  pgtype.Text `json:"email_subject_template"`
@@ -612,6 +618,7 @@ func (q *Queries) UpdateWorkShift(ctx context.Context, arg UpdateWorkShiftParams
 		arg.Timezone,
 		arg.EmailRecipients,
 		arg.Active,
+		arg.AreaID,
 		arg.EmailIncludeChecklist,
 		arg.EmailIncludeEntries,
 		arg.EmailSubjectTemplate,
@@ -634,6 +641,7 @@ func (q *Queries) UpdateWorkShift(ctx context.Context, arg UpdateWorkShiftParams
 		&i.EmailIncludeEntries,
 		&i.EmailSubjectTemplate,
 		&i.SortOrder,
+		&i.AreaID,
 	)
 	return i, err
 }

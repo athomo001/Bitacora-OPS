@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -174,12 +173,7 @@ func (h *EscalationHandler) incidentArea(ctx context.Context, acc areaAccess, s 
 	if s.module() == modules.NOC {
 		def = uuid.MustParse(areaNOCID)
 	}
-	own := acc.ownAreas()
-	if len(own) > 0 && !slices.Contains(own, def) {
-		slices.SortFunc(own, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
-		return own[0]
-	}
-	return def
+	return acc.defaultArea(def)
 }
 
 // visibleIncident: el incidente existe y es del departamento de quien mira

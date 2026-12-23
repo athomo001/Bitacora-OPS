@@ -144,10 +144,12 @@ func (h *PublicLinksHandler) Create(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "el estado de un cliente necesita el cliente (y solo ese tipo lo lleva)")
 		return
 	}
-	if req.Kind != "guards" && req.Kind != "tickets" {
-		req.AreaIDs = nil // solo guardias y Ticketera se acotan por área
+	// Guardias, Ticketera y Dotación (por departamento, 000082) se acotan por área.
+	byArea := req.Kind == "guards" || req.Kind == "tickets" || req.Kind == teleworkShareSlug
+	if !byArea {
+		req.AreaIDs = nil
 	}
-	if (req.Kind == "guards" || req.Kind == "tickets") && len(req.AreaIDs) == 0 {
+	if byArea && len(req.AreaIDs) == 0 {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "elige al menos un área")
 		return
 	}

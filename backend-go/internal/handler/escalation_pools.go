@@ -68,15 +68,6 @@ type poolRequest struct {
 	Area *string `json:"area"`
 }
 
-// poolArea: el id del área indicada, o false si no existe (ya respondió el 400).
-func poolArea(w http.ResponseWriter, r *http.Request, acc areaAccess, code string) (uuid.UUID, bool) {
-	id, ok := acc.idOf(code)
-	if !ok {
-		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "área inválida")
-	}
-	return id, ok
-}
-
 func poolName(raw *string) (string, bool) {
 	if raw == nil {
 		return "", false
@@ -106,7 +97,7 @@ func (h *EscalationHandler) CreatePool(w http.ResponseWriter, r *http.Request) {
 	if req.Area != nil {
 		code = *req.Area
 	}
-	area, ok := poolArea(w, r, acc, code)
+	area, ok := areaByCode(w, r, acc, code)
 	if !ok {
 		return
 	}
@@ -158,7 +149,7 @@ func (h *EscalationHandler) PatchPool(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Area != nil {
-		area, ok := poolArea(w, r, acc, *req.Area)
+		area, ok := areaByCode(w, r, acc, *req.Area)
 		if !ok {
 			return
 		}

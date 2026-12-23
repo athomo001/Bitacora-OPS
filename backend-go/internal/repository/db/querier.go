@@ -142,7 +142,7 @@ type Querier interface {
 	CountOpenGlpiTicketsByGroup(ctx context.Context) ([]CountOpenGlpiTicketsByGroupRow, error)
 	CountOrgContacts(ctx context.Context, organizationID uuid.UUID) (int64, error)
 	CountReportEvents(ctx context.Context, q_ string) (int64, error)
-	CountReportHistory(ctx context.Context, kind pgtype.Text) (int64, error)
+	CountReportHistory(ctx context.Context, arg CountReportHistoryParams) (int64, error)
 	CountResolvedTicketsInWindow(ctx context.Context, arg CountResolvedTicketsInWindowParams) (int64, error)
 	CountSLABreachesInWindow(ctx context.Context, arg CountSLABreachesInWindowParams) (int64, error)
 	CountShiftChecksForTemplate(ctx context.Context, checklistTemplateID uuid.UUID) (int64, error)
@@ -511,7 +511,8 @@ type Querier interface {
 	GetIdempotency(ctx context.Context, arg GetIdempotencyParams) (ApiIdempotency, error)
 	GetInventoryAsset(ctx context.Context, id uuid.UUID) (GetInventoryAssetRow, error)
 	GetLatestShiftCheck(ctx context.Context, workShiftID uuid.UUID) (ShiftCheck, error)
-	GetLatestShiftClosure(ctx context.Context) (ShiftClosure, error)
+	// El último cierre de los turnos que se ven (el área del turno, 000082).
+	GetLatestShiftClosure(ctx context.Context, visibleAreas []uuid.UUID) (ShiftClosure, error)
 	// Checklist de inicio más reciente del mismo turno dentro de la ventana
 	// (loadShiftReportData del legacy).
 	GetLatestStartCheckInWindow(ctx context.Context, arg GetLatestStartCheckInWindowParams) (GetLatestStartCheckInWindowRow, error)
@@ -559,6 +560,8 @@ type Querier interface {
 	// ===== Reporte de Turno por correo (formato legacy, utils/shift-report.js) =====
 	GetShiftCheckForReport(ctx context.Context, id uuid.UUID) (GetShiftCheckForReportRow, error)
 	GetShiftClosure(ctx context.Context, id uuid.UUID) (ShiftClosure, error)
+	// El área del turno de un cierre.
+	GetShiftClosureArea(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	// Un check de cierre se cierra una sola vez: un segundo POST no duplica el cierre ni el reporte.
 	GetShiftClosureByCheck(ctx context.Context, closureCheckID uuid.UUID) (ShiftClosure, error)
 	GetShiftReminder(ctx context.Context, id uuid.UUID) (ShiftReminder, error)
@@ -1175,6 +1178,8 @@ type Querier interface {
 	// Todos los grupos activos de una persona con sus áreas (vacío = grupo sin
 	// área): para saber si la jefatura puede tocarla.
 	ListUserGroupsWithAreas(ctx context.Context, userID uuid.UUID) ([]ListUserGroupsWithAreasRow, error)
+	// Las personas de varias áreas (Dotación por departamento, 000082).
+	ListUserIDsInAreas(ctx context.Context, areaIds []uuid.UUID) ([]uuid.UUID, error)
 	// Usuarios bloqueados y eliminados (decisión del dueño, 2026-10-21): al
 	// bloquear, la persona desaparece de guardias, escalamiento y pools, y antes
 	// la app avisa lo que tiene a su nombre; eliminar borra de verdad solo a quien

@@ -263,26 +263,47 @@ func (h *DotacionHandler) Matrix(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo construir la matriz de dotación")
 		return
 	}
+	// Solo la gente del departamento de quien mira (000082); el admin y el
+	// auditor, todos.
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
+	if visible := acc.deptAreas(); visible != nil {
+		if err := h.keepAreaRows(r.Context(), &matrix, visible); err != nil {
+			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer tus áreas")
+			return
+		}
+	}
 	// ?area=: solo la gente de esa área (Turnos de TI o Infra, 9e).
 	if code := r.URL.Query().Get("area"); code != "" {
-		ids, err := h.Queries.ListAreaUserIDs(r.Context(), code)
-		if err != nil {
+		id, _ := acc.idOf(code)
+		if err := h.keepAreaRows(r.Context(), &matrix, []uuid.UUID{id}); err != nil {
 			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer el área")
 			return
 		}
-		in := map[string]bool{}
-		for _, id := range ids {
-			in[id.String()] = true
-		}
-		rows := matrix.Rows[:0]
-		for _, row := range matrix.Rows {
-			if in[row.UserID] {
-				rows = append(rows, row)
-			}
-		}
-		matrix.Rows = rows
 	}
 	writeData(w, http.StatusOK, matrix)
+}
+
+// keepAreaRows deja en la grilla solo a la gente de esas áreas.
+func (h *DotacionHandler) keepAreaRows(ctx context.Context, matrix *matrixDTO, areas []uuid.UUID) error {
+	ids, err := h.Queries.ListUserIDsInAreas(ctx, areas)
+	if err != nil {
+		return err
+	}
+	in := map[string]bool{}
+	for _, id := range ids {
+		in[id.String()] = true
+	}
+	rows := matrix.Rows[:0]
+	for _, row := range matrix.Rows {
+		if in[row.UserID] {
+			rows = append(rows, row)
+		}
+	}
+	matrix.Rows = rows
+	return nil
 }
 
 // ===== Asignaciones (upsert) =====
@@ -411,6 +432,11 @@ func (h *DotacionHandler) PublicTeleworkPage(w http.ResponseWriter, r *http.Requ
 	now := h.now()
 	monday := mondayOf(now)
 	matrix, err := h.buildMatrix(ctx, monday, monday.AddDate(0, 0, 4))
+	// La TV de un departamento muestra solo a su gente (enlaces con áreas,
+	// 000082); los enlaces anteriores, sin áreas, siguen mostrando a todos.
+	if err == nil && len(link.AreaIds) > 0 {
+		err = h.keepAreaRows(ctx, &matrix, link.AreaIds)
+	}
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		_, _ = w.Write([]byte(renderUnavailablePage()))

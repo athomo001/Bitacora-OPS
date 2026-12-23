@@ -94,8 +94,8 @@ ORDER BY sort_order, start_time, name;
 -- Un turno nuevo queda al final del orden.
 INSERT INTO work_shifts (
   rotation_cycle_id, name, start_time, end_time, timezone, shift_type,
-  checklist_template_start_id, checklist_template_end_id, email_recipients, sort_order
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, (SELECT COALESCE(max(sort_order), 0) + 1 FROM work_shifts)) RETURNING *;
+  checklist_template_start_id, checklist_template_end_id, email_recipients, sort_order, area_id
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, (SELECT COALESCE(max(sort_order), 0) + 1 FROM work_shifts), sqlc.arg('area_id')) RETURNING *;
 
 -- name: ReorderWorkShifts :execrows
 -- El orden es la posición en la lista (legacy PUT /api/work-shifts/reorder).
@@ -113,6 +113,7 @@ UPDATE work_shifts SET
   timezone = COALESCE(sqlc.narg('timezone'), timezone),
   email_recipients = COALESCE(sqlc.narg('email_recipients')::text[], email_recipients),
   active = COALESCE(sqlc.narg('active'), active),
+  area_id = COALESCE(sqlc.narg('area_id'), area_id),
   email_include_checklist = COALESCE(sqlc.narg('email_include_checklist'), email_include_checklist),
   email_include_entries = COALESCE(sqlc.narg('email_include_entries'), email_include_entries),
   email_subject_template = COALESCE(sqlc.narg('email_subject_template'), email_subject_template)

@@ -125,7 +125,9 @@ Checklists anteriores con fecha, turno, analista y resultado. Se pueden filtrar 
 
 ### Dotación (TV)
 
-Matriz del personal por día: quién trabaja, teletrabajo, vacaciones, licencias y trámites médicos. Está pensada para mostrarse en una pantalla de la sala. Se puede mostrar en una TV con un **enlace público** sin login, que se crea en **Administración → Enlaces públicos**.
+Matriz del personal por día: quién trabaja, teletrabajo, vacaciones, licencias y trámites médicos. Está pensada para mostrarse en una pantalla de la sala. Se puede mostrar en una TV con un **enlace público** sin login, que se crea en **Administración → Enlaces públicos** eligiendo las áreas que muestra (por ejemplo, las de un departamento).
+
+**Cada departamento ve lo suyo.** Cada turno de trabajo tiene un área dueña (Administración → Turnos); sus checklists, cierres y relevo se ven dentro de su departamento: SOC y NOC (mismo departamento) comparten, TI ve solo lo de TI. La Dotación muestra solo a la gente de tu departamento, y el historial de Reportes, los enviados desde él. Las **guardias** sí las ven todos, para saber quién está de guardia en cualquier área (editarlas sigue siendo de la jefatura). El auditor ve todo.
 
 ---
 

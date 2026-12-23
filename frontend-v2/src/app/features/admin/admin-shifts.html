@@ -28,13 +28,14 @@
   <p class="adm-card__note sa__lead">{{ i18n.t('shiftsAdmin.workShiftsHint') }}</p>
   <div class="adm-table-wrap">
     <table class="adm-table">
-      <thead><tr><th>{{ i18n.t('teams.name') }}</th><th>{{ i18n.t('shiftsAdmin.hours') }}</th><th>{{ i18n.t('shiftsAdmin.timezone') }}</th><th>{{ i18n.t('shiftsAdmin.recipients') }}</th><th>{{ i18n.t('orgs.active') }}</th><th>{{ i18n.t('shiftsAdmin.order') }}</th></tr></thead>
+      <thead><tr><th>{{ i18n.t('teams.name') }}</th><th>{{ i18n.t('shiftsAdmin.hours') }}</th><th>{{ i18n.t('shiftsAdmin.timezone') }}</th><th>{{ i18n.t('shiftsAdmin.area') }}</th><th>{{ i18n.t('shiftsAdmin.recipients') }}</th><th>{{ i18n.t('orgs.active') }}</th><th>{{ i18n.t('shiftsAdmin.order') }}</th></tr></thead>
       <tbody>
         @for (w of workShifts(); track w.id) {
           <tr class="adm-row-click" [class.adm-row--active]="editingShiftId() === w.id" appRowAction (click)="editShift(w)">
             <td><strong>{{ w.name }}</strong></td>
             <td class="mono">{{ w.startTime }}–{{ w.endTime }}</td>
             <td class="adm-secondary">{{ w.timezone }}</td>
+            <td>{{ areaName(w.area) }}</td>
             <td>
               @if (w.emailRecipients.length) {
                 <span class="adm-small adm-secondary">{{ w.emailRecipients.join(', ') }}</span>
@@ -66,6 +67,12 @@
       <label class="adm-field adm-field--narrow"><span class="adm-label">{{ i18n.t('shiftsAdmin.start') }}</span><input class="adm-input mono" name="wsStart" type="time" [ngModel]="wsStart()" (ngModelChange)="wsStart.set($event)" /></label>
       <label class="adm-field adm-field--narrow"><span class="adm-label">{{ i18n.t('shiftsAdmin.end') }}</span><input class="adm-input mono" name="wsEnd" type="time" [ngModel]="wsEnd()" (ngModelChange)="wsEnd.set($event)" /></label>
       <label class="adm-field"><span class="adm-label">{{ i18n.t('shiftsAdmin.timezone') }}</span><input class="adm-input" name="wsTz" [ngModel]="wsTimezone()" (ngModelChange)="wsTimezone.set($event)" /></label>
+      <label class="adm-field">
+        <span class="adm-label">{{ i18n.t('shiftsAdmin.area') }}</span>
+        <select class="adm-input" name="wsArea" [ngModel]="wsArea()" (ngModelChange)="wsArea.set($event)">
+          @for (a of areaList(); track a.code) { <option [value]="a.code">{{ a.name }}</option> }
+        </select>
+      </label>
     </div>
     <label class="adm-field">
       <span class="adm-label">{{ i18n.t('shiftsAdmin.reportRecipients') }}</span>

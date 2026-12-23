@@ -117,6 +117,9 @@ func (h *ChecklistsHandler) Close(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, 400, "invalid-payload", "el check de cierre no es válido")
 		return
 	}
+	if _, ok := h.visibleShift(w, r, check.WorkShiftID); !ok {
+		return
+	}
 	tx, err := h.Pool.Begin(ctx)
 	if err != nil {
 		problemdetails.Write(w, r, 500, "internal-error", "no se pudo cerrar el turno")
@@ -187,7 +190,12 @@ func (h *ChecklistsHandler) Close(w http.ResponseWriter, r *http.Request) {
 
 func (h *ChecklistsHandler) Handover(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	previous, err := h.Queries.GetLatestShiftClosure(ctx)
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
+	// El relevo es el del último cierre de los turnos de su departamento.
+	previous, err := h.Queries.GetLatestShiftClosure(ctx, acc.deptAreas())
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		problemdetails.Write(w, r, 500, "internal-error", "no se pudo cargar el cierre anterior")
 		return
@@ -230,6 +238,14 @@ func (h *ChecklistsHandler) Acknowledge(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	ctx := r.Context()
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
+	if area, err := h.Queries.GetShiftClosureArea(ctx, id); err != nil || !acc.seesArea(area) {
+		problemdetails.Write(w, r, 404, "not-found", "cierre no encontrado")
+		return
+	}
 	user, _ := middleware.UserFromContext(ctx)
 	closure, err := h.Queries.AcknowledgeShiftClosure(ctx, db.AcknowledgeShiftClosureParams{ID: id, AcknowledgedBy: pgtype.UUID{Bytes: user.ID, Valid: true}, AcknowledgedAt: pgtype.Timestamptz{Time: h.now(), Valid: true}})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -295,9 +311,8 @@ func (h *ChecklistsHandler) ShiftStats(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, 400, "invalid-parameter", "workShiftId es obligatorio")
 		return
 	}
-	shift, err := h.Queries.GetWorkShiftByID(ctx, id)
-	if err != nil {
-		problemdetails.Write(w, r, 404, "not-found", "turno no encontrado")
+	shift, ok := h.visibleShift(w, r, id)
+	if !ok {
 		return
 	}
 	start, end := shiftWindow(h.now(), shift.StartTime, shift.Timezone)

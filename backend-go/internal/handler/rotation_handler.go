@@ -111,6 +111,8 @@ type workShiftDTO struct {
 	EmailIncludeEntries      bool       `json:"emailIncludeEntries"`
 	EmailSubjectTemplate     string     `json:"emailSubjectTemplate"`
 	Active                   bool       `json:"active"`
+	// Area: código del área dueña (000082); el turno se ve en su departamento.
+	Area string `json:"area,omitempty"`
 }
 
 func toWorkShiftDTO(s db.WorkShift) workShiftDTO {
@@ -487,18 +489,34 @@ func (h *RotationHandler) CurrentSlot(w http.ResponseWriter, r *http.Request) {
 
 // ===== Turnos (work_shifts) =====
 
+// ListWorkShifts es GET /api/work-shifts: los turnos del departamento de
+// quien mira (000082); el admin y el auditor, todos.
 func (h *RotationHandler) ListWorkShifts(w http.ResponseWriter, r *http.Request) {
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
 	active := queryBool(r.URL.Query().Get("active"))
 	shifts, err := h.Queries.ListWorkShifts(r.Context(), active)
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron listar los turnos")
 		return
 	}
+	writeData(w, http.StatusOK, workShiftDTOs(acc, shifts))
+}
+
+// workShiftDTOs: los turnos que se ven, con el código de su área.
+func workShiftDTOs(acc areaAccess, shifts []db.WorkShift) []workShiftDTO {
 	out := make([]workShiftDTO, 0, len(shifts))
 	for _, s := range shifts {
-		out = append(out, toWorkShiftDTO(s))
+		if !acc.seesArea(s.AreaID) {
+			continue
+		}
+		dto := toWorkShiftDTO(s)
+		dto.Area = acc.codeOf[s.AreaID]
+		out = append(out, dto)
 	}
-	writeData(w, http.StatusOK, out)
+	return out
 }
 
 type createWorkShiftRequest struct {
@@ -511,6 +529,8 @@ type createWorkShiftRequest struct {
 	ChecklistTemplateStartID *uuid.UUID `json:"checklistTemplateStartId,omitempty"`
 	ChecklistTemplateEndID   *uuid.UUID `json:"checklistTemplateEndId,omitempty"`
 	EmailRecipients          []string   `json:"emailRecipients"`
+	// Area: código del área dueña; por defecto SOC.
+	Area string `json:"area"`
 }
 
 func (h *RotationHandler) CreateWorkShift(w http.ResponseWriter, r *http.Request) {
@@ -540,7 +560,19 @@ func (h *RotationHandler) CreateWorkShift(w http.ResponseWriter, r *http.Request
 		return
 	}
 	req.EmailRecipients = recipients
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
+	if req.Area == "" {
+		req.Area = "soc"
+	}
+	area, ok := areaByCode(w, r, acc, req.Area)
+	if !ok {
+		return
+	}
 	shift, err := h.Queries.CreateWorkShift(r.Context(), db.CreateWorkShiftParams{
+		AreaID:          area,
 		RotationCycleID: optionalUUID(req.RotationCycleID), Name: req.Name,
 		StartTime: startTime, EndTime: endTime, Timezone: timezone, ShiftType: shiftType,
 		ChecklistTemplateStartID: optionalUUID(req.ChecklistTemplateStartID),
@@ -555,8 +587,8 @@ func (h *RotationHandler) CreateWorkShift(w http.ResponseWriter, r *http.Request
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo crear el turno")
 		return
 	}
-	h.AuditLog.Log(r.Context(), "work_shift.created", audit.LevelInfo, audit.Success(), map[string]any{"workShiftId": shift.ID.String(), "name": shift.Name})
-	writeData(w, http.StatusCreated, toWorkShiftDTO(shift))
+	h.AuditLog.Log(r.Context(), "work_shift.created", audit.LevelInfo, audit.Success(), map[string]any{"workShiftId": shift.ID.String(), "name": shift.Name, "area": req.Area})
+	writeData(w, http.StatusCreated, workShiftDTOs(acc, []db.WorkShift{shift})[0])
 }
 
 // cleanRecipients deja los destinatarios sin vacíos ni duplicados y devuelve
@@ -590,6 +622,8 @@ type patchWorkShiftRequest struct {
 	EmailIncludeChecklist *bool   `json:"emailIncludeChecklist"`
 	EmailIncludeEntries   *bool   `json:"emailIncludeEntries"`
 	EmailSubjectTemplate  *string `json:"emailSubjectTemplate"`
+	// Area: cambia el área dueña (código).
+	Area *string `json:"area"`
 }
 
 // PatchWorkShift es PATCH /api/work-shifts/{id}: sin esto un turno creado sin
@@ -655,6 +689,17 @@ func (h *RotationHandler) PatchWorkShift(w http.ResponseWriter, r *http.Request)
 		}
 		params.EmailSubjectTemplate = pgtype.Text{String: subject, Valid: true}
 	}
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
+	if req.Area != nil {
+		area, ok := areaByCode(w, r, acc, *req.Area)
+		if !ok {
+			return
+		}
+		params.AreaID = pgtype.UUID{Bytes: area, Valid: true}
+	}
 	shift, err := h.Queries.UpdateWorkShift(r.Context(), params)
 	if errors.Is(err, pgx.ErrNoRows) {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "turno no encontrado")
@@ -665,9 +710,9 @@ func (h *RotationHandler) PatchWorkShift(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	h.AuditLog.Log(r.Context(), "work_shift.updated", audit.LevelInfo, audit.Success(), map[string]any{
-		"workShiftId": shift.ID.String(), "name": shift.Name, "recipients": len(shift.EmailRecipients), "active": shift.Active,
+		"workShiftId": shift.ID.String(), "name": shift.Name, "recipients": len(shift.EmailRecipients), "active": shift.Active, "area": acc.codeOf[shift.AreaID],
 	})
-	writeData(w, http.StatusOK, toWorkShiftDTO(shift))
+	writeData(w, http.StatusOK, workShiftDTOs(acc, []db.WorkShift{shift})[0])
 }
 
 // ReorderWorkShifts: PUT /api/work-shifts/reorder {ids: [...]} — el orden en
@@ -700,9 +745,9 @@ func (h *RotationHandler) ReorderWorkShifts(w http.ResponseWriter, r *http.Reque
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer los turnos")
 		return
 	}
-	out := make([]workShiftDTO, 0, len(shifts))
-	for _, s := range shifts {
-		out = append(out, toWorkShiftDTO(s))
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
 	}
-	writeData(w, http.StatusOK, out)
+	writeData(w, http.StatusOK, workShiftDTOs(acc, shifts))
 }

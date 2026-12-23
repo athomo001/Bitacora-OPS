@@ -195,7 +195,7 @@ func TestPublicLinks_ContraLaBase(t *testing.T) {
 		if code, _, _ := view(fresh); code != 404 {
 			t.Fatal("desactivado no abre")
 		}
-		tele, teleToken := create(map[string]any{"kind": "telework", "name": "Recepción"})
+		tele, teleToken := create(map[string]any{"kind": "telework", "name": "Recepción", "areaIds": []uuid.UUID{area}})
 		_ = tele
 		if code, _, _ := view(teleToken); code != 404 {
 			t.Fatal("el de teletrabajo tiene su propia página")

@@ -129,7 +129,8 @@ func TestAreaOps_GuardiasYEscalamientoPorArea(t *testing.T) {
 	if w := call(as(lead), gh.UpdateGuard, map[string]any{"mustBeCovered": true}, map[string]string{"cycleId": socCycle.String()}, ""); w.Code != http.StatusForbidden {
 		t.Fatalf("no edita guardias de SOC: %d %s", w.Code, w.Body)
 	}
-	// La persona del área ve solo la guardia de su área y no edita.
+	// La persona del área ve todas las guardias (spec/16 §3.7.1: así se sabe
+	// quién está de guardia), la suya con su integrante, y no edita.
 	w = call(as(member), gh.Timeline, nil, nil, "")
 	var tl struct {
 		Data struct {
@@ -143,7 +144,11 @@ func TestAreaOps_GuardiasYEscalamientoPorArea(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &tl); err != nil || w.Code != http.StatusOK {
 		t.Fatalf("timeline: %d %s", w.Code, w.Body)
 	}
-	if len(tl.Data.Guards) != 1 || tl.Data.Guards[0].Area != code || len(tl.Data.Slots) != 1 || len(tl.Data.EditableAreas) != 0 {
+	own := false
+	for _, g := range tl.Data.Guards {
+		own = own || g.Area == code
+	}
+	if !own || len(tl.Data.Guards) < 2 || len(tl.Data.Slots) != 1 || len(tl.Data.EditableAreas) != 0 {
 		t.Fatalf("la persona ve su guardia y no edita: %+v", tl.Data)
 	}
 

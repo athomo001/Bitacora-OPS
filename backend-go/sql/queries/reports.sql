@@ -1,9 +1,9 @@
 -- ===== Reportes (comentario del dueño #10) =====
 
 -- name: InsertReportHistory :one
-INSERT INTO report_history (kind, title, subject, organization_id, service_id, recipients, cc_recipients, html, payload, status, error, sent_by, sent_by_username)
+INSERT INTO report_history (kind, title, subject, organization_id, service_id, recipients, cc_recipients, html, payload, status, error, sent_by, sent_by_username, area_id)
 VALUES (sqlc.arg('kind'), sqlc.arg('title'), sqlc.arg('subject'), sqlc.narg('organization_id'), sqlc.narg('service_id'), sqlc.arg('recipients'), sqlc.arg('cc_recipients'),
-  sqlc.arg('html'), sqlc.narg('payload'), sqlc.arg('status'), sqlc.narg('error'), sqlc.narg('sent_by'), sqlc.arg('sent_by_username'))
+  sqlc.arg('html'), sqlc.narg('payload'), sqlc.arg('status'), sqlc.narg('error'), sqlc.narg('sent_by'), sqlc.arg('sent_by_username'), sqlc.arg('area_id'))
 RETURNING id, created_at;
 
 -- name: ListReportHistory :many
@@ -12,11 +12,13 @@ SELECT h.id, h.kind, h.title, h.subject, h.organization_id, o.name AS organizati
   h.status, h.error, h.sent_by_username, h.created_at, (h.payload IS NOT NULL)::boolean AS reusable
 FROM report_history h LEFT JOIN organizations o ON o.id = h.organization_id
 WHERE (sqlc.narg('kind')::text IS NULL OR h.kind = sqlc.narg('kind'))
+  AND (sqlc.narg('visible_areas')::uuid[] IS NULL OR h.area_id = ANY(sqlc.narg('visible_areas')::uuid[]))
 ORDER BY h.created_at DESC
 LIMIT sqlc.arg('max_rows') OFFSET sqlc.arg('skip_rows');
 
 -- name: CountReportHistory :one
-SELECT count(*) FROM report_history WHERE (sqlc.narg('kind')::text IS NULL OR kind = sqlc.narg('kind'));
+SELECT count(*) FROM report_history WHERE (sqlc.narg('kind')::text IS NULL OR kind = sqlc.narg('kind'))
+  AND (sqlc.narg('visible_areas')::uuid[] IS NULL OR area_id = ANY(sqlc.narg('visible_areas')::uuid[]));
 
 -- name: GetReportHistory :one
 SELECT h.*, o.name AS organization_name FROM report_history h LEFT JOIN organizations o ON o.id = h.organization_id WHERE h.id = $1;

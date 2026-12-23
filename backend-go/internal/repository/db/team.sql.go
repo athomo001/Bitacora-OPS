@@ -463,6 +463,35 @@ func (q *Queries) ListUserGroupsWithAreas(ctx context.Context, userID uuid.UUID)
 	return items, nil
 }
 
+const listUserIDsInAreas = `-- name: ListUserIDsInAreas :many
+SELECT DISTINCT upg.user_id
+FROM user_permission_groups upg
+JOIN permission_groups pg ON pg.id = upg.permission_group_id AND pg.active
+JOIN permission_group_areas pa ON pa.permission_group_id = pg.id
+WHERE pa.area_id = ANY($1::uuid[])
+`
+
+// Las personas de varias áreas (Dotación por departamento, 000082).
+func (q *Queries) ListUserIDsInAreas(ctx context.Context, areaIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listUserIDsInAreas, areaIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const removeUserPermissionGroup = `-- name: RemoveUserPermissionGroup :exec
 DELETE FROM user_permission_groups WHERE user_id = $1 AND permission_group_id = $2
 `

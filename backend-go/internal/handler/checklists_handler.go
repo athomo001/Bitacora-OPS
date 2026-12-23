@@ -152,10 +152,28 @@ type createShiftCheckRequest struct {
 	Services            []checkServiceRequest `json:"services"`
 }
 
+// visibleShift: el turno existe y es del departamento de quien mira (000082).
+// Si no, ya respondió el 404.
+func (h *ChecklistsHandler) visibleShift(w http.ResponseWriter, r *http.Request, id uuid.UUID) (db.WorkShift, bool) {
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return db.WorkShift{}, false
+	}
+	shift, err := h.Queries.GetWorkShiftByID(r.Context(), id)
+	if err != nil || !acc.seesArea(shift.AreaID) {
+		problemdetails.Write(w, r, 404, "not-found", "turno no encontrado")
+		return db.WorkShift{}, false
+	}
+	return shift, true
+}
+
 func (h *ChecklistsHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req createShiftCheckRequest
 	if err := decodeJSON(w, r, &req); err != nil || req.ChecklistTemplateID == uuid.Nil || req.WorkShiftID == uuid.Nil || (req.CheckType != "inicio" && req.CheckType != "cierre") {
 		problemdetails.Write(w, r, 400, "invalid-payload", "plantilla, turno, checkType y servicios son obligatorios")
+		return
+	}
+	if _, ok := h.visibleShift(w, r, req.WorkShiftID); !ok {
 		return
 	}
 	template, err := h.Queries.GetActiveChecklistTemplate(r.Context(), req.ChecklistTemplateID)
@@ -295,8 +313,12 @@ func hasRed(results map[string]checklist.Result) bool {
 }
 
 func (h *ChecklistsHandler) List(w http.ResponseWriter, r *http.Request) {
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
 	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-	params := db.ListShiftChecksParams{PageSize: 50, PageOffset: int32((page - 1) * 50)}
+	params := db.ListShiftChecksParams{PageSize: 50, PageOffset: int32((page - 1) * 50), VisibleAreas: acc.deptAreas()}
 	if id, err := uuid.Parse(r.URL.Query().Get("workShiftId")); err == nil {
 		params.WorkShiftID = pgtype.UUID{Bytes: id, Valid: true}
 	}

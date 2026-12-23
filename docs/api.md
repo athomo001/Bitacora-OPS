@@ -392,13 +392,13 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/shift-checks` | Sesión |
-| `POST` | `/api/shift-checks` | Sesión |
+| `GET` | `/api/shift-checks` | Sesión — solo los de los turnos de su departamento (el área del turno); admin y auditor, todos |
+| `POST` | `/api/shift-checks` | Sesión — en un turno de su departamento (si no, 404) |
 | `POST` | `/api/shift-checks/abandoned` | Sesión |
-| `POST` | `/api/shift-checks/close` | Sesión |
-| `GET` | `/api/shift-checks/handover` | Sesión |
-| `GET` | `/api/shift-checks/stats` | Sesión |
-| `POST` | `/api/shift-checks/closures/{id}/acknowledge` | Sesión |
+| `POST` | `/api/shift-checks/close` | Sesión — el turno del checklist debe ser de su departamento (si no, 404) |
+| `GET` | `/api/shift-checks/handover` | Sesión — el último cierre de los turnos de su departamento |
+| `GET` | `/api/shift-checks/stats` | Sesión — `?workShiftId=` de un turno de su departamento (si no, 404) |
+| `POST` | `/api/shift-checks/closures/{id}/acknowledge` | Sesión — un cierre de su departamento (si no, 404) |
 | `DELETE` | `/api/shift-checks/{id}` | Admin — `{reason}`; borra un checklist del historial (no el de un cierre: 409) y deja el detalle en Auditoría |
 
 ### Plantillas de checklist
@@ -415,14 +415,14 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/work-shifts` | Sesión |
+| `GET` | `/api/work-shifts` | Sesión — los turnos de su departamento, con `area` (código del área dueña); admin y auditor, todos |
 | `GET` | `/api/work-shifts/{id}/members` | Admin |
 | `PUT` | `/api/work-shifts/{id}/members/{userId}` | Admin |
 | `DELETE` | `/api/work-shifts/{id}/members/{userId}` | Admin |
-| `POST` | `/api/work-shifts` | Admin |
-| `PATCH` | `/api/work-shifts/{id}` | Admin |
+| `POST` | `/api/work-shifts` | Admin — `area` (código; por defecto `soc`) |
+| `PATCH` | `/api/work-shifts/{id}` | Admin — `area` cambia el área dueña |
 | `PUT` | `/api/work-shifts/reorder` | Admin — `{ids}` en el orden nuevo; devuelve los turnos ordenados |
-| `GET` | `/api/work-shifts/matrix` | Sesión |
+| `GET` | `/api/work-shifts/matrix` | Sesión — solo la gente de su departamento; `?area=` acota a un área; admin y auditor, todos |
 | `POST` | `/api/work-shifts/assignments` | Admin |
 | `GET` | `/api/work-shifts/notification-schedules` | Admin |
 | `POST` | `/api/work-shifts/notification-schedules` | Admin |
@@ -443,7 +443,7 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/guards` | Sesión |
+| `GET` | `/api/guards` | Sesión — todas las guardias, de cualquier departamento (`?area=` acota); ausencias solo de sus integrantes |
 | `PATCH` | `/api/guards/{cycleId}` | Jefatura del área o admin |
 | `POST` | `/api/guards/slots` | Jefatura del área o admin |
 | `PUT` | `/api/guards/slots/{id}` | Jefatura del área o admin |
@@ -836,7 +836,7 @@ Los tickets traídos de GLPI (spec/18) llevan `source: "glpi"` y `glpi: {id, url
 | --- | --- | --- |
 | `GET` | `/api/public-links` | Admin — los enlaces (10h): `[{id, kind: telework\|guards\|tickets\|map\|client, name, active, areaIds, organizationId?, organizationName?, createdAt, createdBy, lastAccessedAt?}]`. La URL no está: solo se ve al crear o cambiar |
 | `GET` | `/api/public-links/meta` | Admin — `{kinds}`: los tipos que se pueden crear (sin NOC no hay `map`; sin Ticketera, no hay `tickets`) |
-| `POST` | `/api/public-links` | Admin — `{kind, name, areaIds?, organizationId?}`: `guards` y `tickets` llevan al menos un área; `client`, el cliente. `201` con `url`, que no se vuelve a mostrar |
+| `POST` | `/api/public-links` | Admin — `{kind, name, areaIds?, organizationId?}`: `guards`, `tickets` y `telework` llevan al menos un área (la TV de Dotación muestra solo a la gente de esas áreas; los de teletrabajo anteriores, sin áreas, muestran a todos); `client`, el cliente. `201` con `url`, que no se vuelve a mostrar |
 | `POST` | `/api/public-links/{id}/rotate` | Admin — `{url}` nueva; la anterior deja de abrir |
 | `PATCH` | `/api/public-links/{id}` | Admin — `{name?, active?}` |
 | `DELETE` | `/api/public-links/{id}` | Admin |
@@ -853,8 +853,8 @@ Los tickets traídos de GLPI (spec/18) llevan `source: "glpi"` y `glpi: {id, url
 | `POST` | `/api/reports/{kind}/preview` | Perfil Operativo de SOC o NOC, auditor o admin |
 | `POST` | `/api/reports/{kind}/send` | Admin o analista |
 | `GET` | `/api/reports/recipients` | Perfil Operativo de SOC o NOC, auditor o admin |
-| `GET` | `/api/reports/history` | Perfil Operativo de SOC o NOC, auditor o admin |
-| `GET` | `/api/reports/history/{id}` | Perfil Operativo de SOC o NOC, auditor o admin |
+| `GET` | `/api/reports/history` | Perfil Operativo de SOC o NOC, auditor o admin — solo los enviados desde su departamento (cada reporte guarda el área de quien lo envía) |
+| `GET` | `/api/reports/history/{id}` | Perfil Operativo de SOC o NOC, auditor o admin — de otro departamento, 404 |
 | `DELETE` | `/api/reports/history/{id}` | Admin |
 | `GET` | `/api/report-operation-types` | Sesión |
 | `POST` | `/api/report-operation-types` | Admin |

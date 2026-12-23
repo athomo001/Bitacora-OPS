@@ -2525,6 +2525,7 @@ type ReportHistory struct {
 	SentBy         pgtype.UUID        `json:"sent_by"`
 	SentByUsername string             `json:"sent_by_username"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	AreaID         uuid.UUID          `json:"area_id"`
 }
 
 type ReportOperationType struct {
@@ -2997,6 +2998,7 @@ type WorkShift struct {
 	EmailIncludeEntries      bool        `json:"email_include_entries"`
 	EmailSubjectTemplate     string      `json:"email_subject_template"`
 	SortOrder                int32       `json:"sort_order"`
+	AreaID                   uuid.UUID   `json:"area_id"`
 }
 
 type WorkShiftAssignment struct {

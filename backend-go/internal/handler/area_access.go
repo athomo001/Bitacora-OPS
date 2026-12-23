@@ -3,6 +3,8 @@ package handler
 import (
 	"context"
 	"net/http"
+	"slices"
+	"strings"
 
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/middleware"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/problemdetails"
@@ -177,6 +179,26 @@ func (a areaAccess) policyMarks(owner uuid.UUID, codes []string) ([]uuid.UUID, s
 		out = append(out, id)
 	}
 	return out, ""
+}
+
+// areaByCode: el id del área indicada, o false si no existe (ya respondió el 400).
+func areaByCode(w http.ResponseWriter, r *http.Request, acc areaAccess, code string) (uuid.UUID, bool) {
+	id, ok := acc.idOf(code)
+	if !ok {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "área inválida")
+	}
+	return id, ok
+}
+
+// defaultArea: def, salvo que quien hace algo no esté en esa área: entonces
+// una de las suyas (siempre la misma).
+func (a areaAccess) defaultArea(def uuid.UUID) uuid.UUID {
+	own := a.ownAreas()
+	if len(own) > 0 && !slices.Contains(own, def) {
+		slices.SortFunc(own, func(x, y uuid.UUID) int { return strings.Compare(x.String(), y.String()) })
+		return own[0]
+	}
+	return def
 }
 
 // seesArea: lo de esa área se ve por departamento (incidentes, pools, RACI).

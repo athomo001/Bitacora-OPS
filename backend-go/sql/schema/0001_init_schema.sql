@@ -3059,3 +3059,13 @@ CREATE INDEX idx_escalation_pools_area ON escalation_pools(area_id);
 ALTER TABLE raci_activities
   ADD COLUMN area_id UUID NOT NULL DEFAULT 'a0000000-0000-4000-8000-000000000001' REFERENCES areas(id) ON DELETE RESTRICT;
 CREATE INDEX idx_raci_activities_area ON raci_activities(area_id);
+
+-- ===== 000082: turnos y reportes por departamento =====
+-- Turnos y reportes enviados con área dueña; los checklists y cierres toman la
+-- de su turno.
+ALTER TABLE work_shifts
+  ADD COLUMN area_id UUID NOT NULL DEFAULT 'a0000000-0000-4000-8000-000000000001' REFERENCES areas(id) ON DELETE RESTRICT;
+CREATE INDEX idx_work_shifts_area ON work_shifts(area_id);
+ALTER TABLE report_history
+  ADD COLUMN area_id UUID NOT NULL DEFAULT 'a0000000-0000-4000-8000-000000000001' REFERENCES areas(id) ON DELETE RESTRICT;
+CREATE INDEX idx_report_history_area ON report_history(area_id, created_at DESC);
