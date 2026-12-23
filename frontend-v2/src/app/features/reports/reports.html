@@ -151,9 +151,9 @@
           </div>
           <label class="adm-field">
             <span class="adm-label">{{ i18n.t('rpt.f.logSource') }}</span>
-            <input class="adm-input" name="logsource" list="rp-logsources" [ngModel]="f.logSource" (ngModelChange)="setIncident('logSource', $event)" />
+            <input class="adm-input" name="logsource" autocomplete="off" [placeholder]="i18n.t('rpt.f.logSourcePh')" list="rp-logsources" [ngModel]="f.logSource" (ngModelChange)="setIncident('logSource', $event)" />
             <datalist id="rp-logsources">
-              @for (s of logSources(); track s.id) { <option [value]="s.displayName"></option> }
+              @for (o of sourceOptions(); track o.value) { <option [value]="o.value" [label]="o.label"></option> }
             </datalist>
           </label>
           <label class="adm-field">

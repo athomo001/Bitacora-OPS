@@ -72,7 +72,7 @@ var domains = []domain{
 	{"Checklists", "Plantillas de checklist de inicio y cierre de turno y sus ejecuciones.",
 		[]string{"checklist_templates", "checklist_items", "shift_checks", "shift_check_services"}},
 	{"Bitácora", "Entradas, comentarios, adjuntos, borradores y eventos del sistema.",
-		[]string{"entries", "entry_comments", "entry_attachments", "entry_drafts", "system_events"}},
+		[]string{"entries", "entry_comments", "entry_attachments", "entry_edits", "entry_drafts", "system_events"}},
 	{"Reportes y avisos por cliente", "Historial de reportes enviados, tipos de operación, eventos del informe y las reglas de aviso por cliente con su acuse.",
 		[]string{"report_history", "report_operation_types", "report_events", "client_alert_rules", "client_alert_acks"}},
 	{"Auditoría, notas y alertas de sala", "Registro de auditoría (solo se agrega), notas del admin y personales, y alertas programadas en pantalla.",

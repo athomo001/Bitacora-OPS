@@ -24,6 +24,7 @@ func (s *UserLookup) GetActiveUser(ctx context.Context, id uuid.UUID) (middlewar
 		Role:               string(user.Role),
 		MustChangePassword: user.MustChangePassword,
 		Active:             user.Active,
+		IsSuperAdmin:       user.IsSuperAdmin,
 		SessionsValidFrom:  user.SessionsValidFrom.Time,
 	}, nil
 }

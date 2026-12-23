@@ -48,6 +48,14 @@ export interface EntryComment {
 
 export interface EntryDetail extends Entry {
   comments: EntryComment[];
+  /** Lo que decía antes de cada edición, quién y cuándo. */
+  edits: { editorUsername: string; bySuperAdmin: boolean; contentBefore: string; createdAt: string }[];
+  /** Intentos de edición que le quedan a quien mira; -1 si no tiene tope (super admin). */
+  editsLeft: number;
+  canEdit: boolean;
+  /** Entradas de tipo checklist: el checklist guardado, ítem por ítem. */
+  checklist?: { checkType: 'inicio' | 'cierre'; hasRedServices: boolean;
+    services: { id: string; serviceTitle: string; status: 'verde' | 'rojo'; isComputed: boolean; observation?: string }[] };
   /** Ticket interno enlazado. */
   ticket?: { id: string; number: string; title: string };
   /** Ticket de GLPI enlazado y, si GLPI está configurado, el enlace a su ficha. */

@@ -2,7 +2,7 @@
 
 > Generado por `backend-go/cmd/er-docs` desde `backend-go/sql/schema/0001_init_schema.sql`, el esquema que usa sqlc, con todas las migraciones aplicadas. **No se edita a mano**: si cambia el esquema, se regenera con `go run ./cmd/er-docs` desde `backend-go/`.
 
-128 tablas en PostgreSQL, agrupadas en 17 dominios. Notación pata de gallo: `||` uno, `|o` / `o|` cero o uno, `o{` cero o muchos. La etiqueta de cada línea es la columna que hace la referencia.
+129 tablas en PostgreSQL, agrupadas en 17 dominios. Notación pata de gallo: `||` uno, `|o` / `o|` cero o uno, `o{` cero o muchos. La etiqueta de cada línea es la columna que hace la referencia.
 
 - Cada entidad muestra todas sus columnas salvo `created_at` y `updated_at`. `PK` clave primaria, `FK` referencia a otra tabla, `UK` valor único.
 - Las tablas de otros dominios aparecen como cajas sin columnas: son la misma tabla, dibujada donde se une.
@@ -22,7 +22,7 @@
 9. [Integraciones](#9-integraciones) — 6 tablas
 10. [Notificaciones y avisos con acuse](#10-notificaciones-y-avisos-con-acuse) — 6 tablas
 11. [Checklists](#11-checklists) — 4 tablas
-12. [Bitácora](#12-bitácora) — 5 tablas
+12. [Bitácora](#12-bitácora) — 6 tablas
 13. [Reportes y avisos por cliente](#13-reportes-y-avisos-por-cliente) — 5 tablas
 14. [Auditoría, notas y alertas de sala](#14-auditoría-notas-y-alertas-de-sala) — 4 tablas
 15. [Configuración y respaldos](#15-configuración-y-respaldos) — 6 tablas
@@ -1587,6 +1587,13 @@ erDiagram
         bytea file_data
         text hash_sha256
     }
+    ENTRY_EDITS {
+        uuid id PK
+        uuid entry_id FK
+        uuid editor_id FK
+        boolean by_super_admin
+        text content_before
+    }
     ENTRY_DRAFTS {
         uuid id PK
         uuid user_id FK
@@ -1607,11 +1614,13 @@ erDiagram
     COMPLEMENTS |o--o{ ENTRIES : "owner_complement_id"
     ENTRIES |o--o{ ENTRY_ATTACHMENTS : "entry_id"
     ENTRIES ||--o{ ENTRY_COMMENTS : "entry_id"
+    ENTRIES ||--o{ ENTRY_EDITS : "entry_id"
     SERVICES |o--o{ ENTRIES : "service_id"
     TICKETS |o--o{ ENTRIES : "ticket_id"
     USERS ||--o{ ENTRIES : "user_id"
     USERS ||--o{ ENTRY_COMMENTS : "user_id"
     USERS ||--o{ ENTRY_DRAFTS : "user_id"
+    USERS ||--o{ ENTRY_EDITS : "editor_id"
     WORK_SHIFTS |o--o{ ENTRIES : "work_shift_id"
 ```
 

@@ -1829,6 +1829,15 @@ type Entry struct {
 	FollowUpCloseNote   pgtype.Text        `json:"follow_up_close_note"`
 }
 
+type EntryEdit struct {
+	ID            uuid.UUID          `json:"id"`
+	EntryID       uuid.UUID          `json:"entry_id"`
+	EditorID      uuid.UUID          `json:"editor_id"`
+	BySuperAdmin  bool               `json:"by_super_admin"`
+	ContentBefore string             `json:"content_before"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
 type EntryAttachment struct {
 	ID         uuid.UUID          `json:"id"`
 	EntryID    pgtype.UUID        `json:"entry_id"`

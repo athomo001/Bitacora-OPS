@@ -19,6 +19,7 @@ type AuthenticatedUser struct {
 	Username           string
 	Role               string
 	MustChangePassword bool
+	IsSuperAdmin       bool
 	JTI                uuid.UUID
 }
 

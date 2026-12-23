@@ -223,3 +223,9 @@ SELECT id FROM work_shifts WHERE id = $1 FOR NO KEY UPDATE;
 -- name: LockShiftCheck :exec
 -- Doble clic en cerrar turno: el segundo espera y ve el cierre del primero.
 SELECT id FROM shift_checks WHERE id = $1 FOR NO KEY UPDATE;
+
+-- name: GetShiftCheckForEntry :one
+-- El checklist que originó una entrada de bitácora: mismo turno y tipo, el más cercano en el tiempo.
+SELECT * FROM shift_checks
+WHERE work_shift_id = $1 AND check_type = $2::checklist_check_type
+ORDER BY abs(extract(epoch FROM check_date - $3::timestamptz)) LIMIT 1;

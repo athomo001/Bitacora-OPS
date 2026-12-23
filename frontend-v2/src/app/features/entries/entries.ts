@@ -90,7 +90,7 @@ export class EntriesComponent implements OnInit {
   private readonly dialog = inject(Dialog);
   private readonly notesApi = inject(NotesService);
   private readonly sse = inject(SseService);
-  private readonly auth = inject(AuthService);
+  protected readonly auth = inject(AuthService);
   private readonly features = inject(SystemFeaturesService);
   private readonly escalation = inject(EscalationService);
   private readonly orgs = inject(OrganizationsService);
@@ -394,6 +394,8 @@ export class EntriesComponent implements OnInit {
     this.confirmDelete.set(false);
     this.closingFollowUp.set(false);
     this.closeNote.set('');
+    this.editing.set(false);
+    this.showEdits.set(false);
     try {
       this.selected.set(await this.api.get(entry.id));
       this.panel.set('detail');
@@ -408,6 +410,8 @@ export class EntriesComponent implements OnInit {
     this.selected.set(null);
     this.newComment.set('');
     this.confirmDelete.set(false);
+    this.editing.set(false);
+    this.showEdits.set(false);
   }
 
   protected toggleNotes(): void {
@@ -415,6 +419,34 @@ export class EntriesComponent implements OnInit {
     else {
       this.selected.set(null);
       this.panel.set('notes');
+    }
+  }
+
+  // ===== Editar contenido (máx. 2 veces; el super admin sin tope) =====
+
+  protected readonly editing = signal(false);
+  protected readonly editText = signal('');
+  protected readonly editBusy = signal(false);
+  protected readonly showEdits = signal(false);
+
+  protected startEdit(entry: EntryDetail): void {
+    this.editText.set(entry.content);
+    this.editing.set(true);
+  }
+
+  protected async saveEdit(entry: EntryDetail): Promise<void> {
+    const content = this.editText().trim();
+    if (!content || content === entry.content || this.editBusy()) return;
+    this.editBusy.set(true);
+    try {
+      await this.api.patch(entry.id, { content });
+      this.selected.set(await this.api.get(entry.id));
+      this.patchListed(entry.id, { content });
+      this.editing.set(false);
+    } catch (error) {
+      this.error.set(problemDetail(error, this.i18n.t('entries.editError')));
+    } finally {
+      this.editBusy.set(false);
     }
   }
 

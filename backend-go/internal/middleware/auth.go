@@ -22,6 +22,7 @@ type LookedUpUser struct {
 	Role               string
 	MustChangePassword bool
 	Active             bool
+	IsSuperAdmin       bool
 	// SessionsValidFrom: los tokens emitidos antes ya no valen (cero = todos).
 	SessionsValidFrom time.Time
 }
@@ -114,7 +115,7 @@ func (a *Auth) RequireAuth(next http.Handler) http.Handler {
 
 		ctx := WithUser(r.Context(), AuthenticatedUser{
 			ID: user.ID, Username: user.Username, Role: user.Role,
-			MustChangePassword: user.MustChangePassword, JTI: claims.JTI,
+			MustChangePassword: user.MustChangePassword, IsSuperAdmin: user.IsSuperAdmin, JTI: claims.JTI,
 		})
 		ctx = audit.WithActor(ctx, audit.Actor{UserID: user.ID, Username: user.Username, Role: user.Role})
 		ctx = a.detectIPChange(ctx, claims.JTI)

@@ -155,6 +155,17 @@ export class ReportsComponent implements OnInit {
   protected readonly organizations = signal<Organization[]>([]);
   private readonly allServices = signal<SocService[]>([]);
   protected readonly logSources = signal<LogSource[]>([]);
+  /** «Cliente / Log source»: nuestros clientes primero y luego los log sources, sin repetir nombre. */
+  protected readonly sourceOptions = computed(() => {
+    const seen = new Set<string>();
+    return [
+      ...this.organizations().map((o) => ({ value: o.name, label: o.code })),
+      ...this.logSources().map((s) => ({ value: s.displayName, label: s.code })),
+    ].filter((o) => {
+      const key = o.value.trim().toLowerCase();
+      return key !== '' && !seen.has(key) && !!seen.add(key);
+    });
+  });
   protected readonly operationTypes = signal<OperationType[]>([]);
 
   // "Nombre del evento" sugiere del catálogo (catalogEvents del legacy).
@@ -459,6 +470,8 @@ export class ReportsComponent implements OnInit {
   protected async pickOrganization(id: string): Promise<void> {
     this.organizationId.set(id);
     this.serviceId.set('');
+    const name = this.organizations().find((o) => o.id === id)?.name;
+    if (name && !this.incident().logSource.trim()) this.setIncident('logSource', name);
     await this.proposeRecipients();
   }
 
@@ -745,7 +758,7 @@ export class ReportsComponent implements OnInit {
       row('Origen', f.origenConexion) +
       row('Destino', f.destino) +
       row('Reputación del origen', f.reputacionOrigen) +
-      row('Log source', f.logSource) +
+      row('Cliente / Log source', f.logSource) +
       row('Observaciones', f.observaciones) +
       row('Evidencia', f.evidenciaTexto) +
       row('Recomendación', f.recomendacion) +
