@@ -127,9 +127,10 @@ func TestAnonimizar(t *testing.T) {
 			t.Fatalf("anonimizar: %d %v", c, data)
 		}
 	}
+	// Se busca el dato exacto: los dígitos sueltos aparecen al azar en el id y en las marcas de tiempo.
 	var left, kept int
 	if err := pool.QueryRow(ctx, `SELECT
-		(SELECT count(*) FROM users u WHERE to_jsonb(u)::text ~* 'soto|569|1990') + (SELECT count(*) FROM audit_log a WHERE to_jsonb(a)::text ~* 'soto'),
+		(SELECT count(*) FROM users u WHERE to_jsonb(u)::text ~* 'soto|\+569|1990-01-01') + (SELECT count(*) FROM audit_log a WHERE to_jsonb(a)::text ~* 'soto'),
 		(SELECT count(*) FROM entries WHERE user_id = $1) + (SELECT count(*) FROM audit_log WHERE metadata->>'n' = '1')`, id).Scan(&left, &kept); err != nil {
 		t.Fatal(err)
 	}
