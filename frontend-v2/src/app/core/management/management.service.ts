@@ -33,6 +33,8 @@ export interface MgmtClient {
   logoVersion?: number;
   csmId?: string;
   csmName?: string;
+  /** Sin CSM a cargo: csmName son las que lo cubren por su alcance (Departamentos y áreas). */
+  csmInherited?: boolean;
   /** El CSM a cargo es el usuario («Mis cuentas»). */
   mine: boolean;
   serviceStart?: string;
