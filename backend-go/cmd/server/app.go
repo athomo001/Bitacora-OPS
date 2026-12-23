@@ -322,7 +322,7 @@ func newApp(ctx context.Context, logger *slog.Logger) (*app, error) {
 	a.placementHandler = &handler.PlacementHandler{Queries: a.queries, Pool: a.pool, AuditLog: a.auditLog}
 
 	// Administración → Áreas y niveles (spec/16, 9b).
-	a.areasHandler = &handler.AreasHandler{Queries: a.queries, Pool: a.pool, AuditLog: a.auditLog}
+	a.areasHandler = &handler.AreasHandler{Queries: a.queries, Pool: a.pool, AuditLog: a.auditLog, Hub: hub}
 
 	// Departamentos (spec/16 §3.5.1): agrupan áreas, su jefatura, las que comparten equipo y qué ve cada CSM.
 	a.departmentsHandler = &handler.DepartmentsHandler{Queries: a.queries, Pool: a.pool, AuditLog: a.auditLog}

@@ -101,6 +101,12 @@ WHERE id = sqlc.arg('id') AND ldap_department_id IS DISTINCT FROM sqlc.narg('dep
 SELECT u.id, u.username, COALESCE(NULLIF(u.full_name, ''), u.username)::text AS name, u.role, d.id AS department_id, d.name AS department_name
 FROM users u JOIN departments d ON d.id = u.ldap_department_id
 WHERE u.ldap_pending AND u.active
+  -- Una jefatura (está en todas las áreas del departamento) o una CSM ya está ubicada.
+  AND NOT EXISTS (
+    SELECT 1 FROM user_permission_groups upg
+    JOIN permission_groups pg ON pg.id = upg.permission_group_id AND pg.active
+    WHERE upg.user_id = u.id AND (pg.department_id IS NOT NULL OR 'csm' = ANY(pg.capabilities))
+  )
 ORDER BY d.sort_order, d.name, 3;
 
 -- name: ClaimLdapPending :execrows

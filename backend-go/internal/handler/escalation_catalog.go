@@ -148,7 +148,7 @@ func (h *EscalationHandler) CreatePolicy(w http.ResponseWriter, r *http.Request)
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "área inválida")
 		return
 	}
-	if !requireManage(w, r, acc, body.Area) {
+	if !requireEscalationEdit(w, r, acc, body.Area) {
 		return
 	}
 	p, err := h.Queries.CreatePolicy(ctx, db.CreatePolicyParams{ServiceID: optionalUUID(req.ServiceID), AssetID: optionalUUID(req.AssetID), TerritorialUnitID: optionalUUID(req.TerritorialUnitID), AreaID: areaID})

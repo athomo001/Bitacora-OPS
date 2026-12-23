@@ -51,7 +51,7 @@ RETURNING *;
 -- name: ListTeamMembers :many
 -- Un miembro es un usuario interno O un contacto del directorio (CHECK
 -- exactamente uno): se devuelve el nombre de cualquiera de los dos.
-SELECT m.*, COALESCE(u.username, c.name, 'Pool ' || p.name, '')::text AS display_name
+SELECT m.*, COALESCE(NULLIF(u.full_name, ''), u.username, c.name, 'Pool ' || p.name, '')::text AS display_name
 FROM team_members m
 LEFT JOIN users u ON u.id = m.user_id
 LEFT JOIN contacts c ON c.id = m.contact_id

@@ -38,6 +38,8 @@ type organizationDTO struct {
 	// ViaOrganizationID: mandante a través del cual se atiende ("GLOBEX vía Nexo").
 	ViaOrganizationID *uuid.UUID `json:"viaOrganizationId"`
 	ViaName           *string    `json:"viaName,omitempty"`
+	// LogoVersion: cambia con cada logo nuevo (va en la URL para no ver el viejo); sin logo, ausente.
+	LogoVersion *int64 `json:"logoVersion,omitempty"`
 }
 
 func toOrganizationDTO(o db.Organization) organizationDTO {
@@ -67,6 +69,10 @@ func (h *OrganizationsHandler) List(w http.ResponseWriter, r *http.Request) {
 	for _, o := range orgs {
 		d := toOrganizationDTO(db.Organization{ID: o.ID, Name: o.Name, Code: o.Code, Type: o.Type, Active: o.Active, CreatedAt: o.CreatedAt, ViaOrganizationID: o.ViaOrganizationID})
 		d.ViaName = textPtr(o.ViaName)
+		if o.LogoUpdatedAt.Valid {
+			v := o.LogoUpdatedAt.Time.UnixMilli()
+			d.LogoVersion = &v
+		}
 		dtos = append(dtos, d)
 	}
 	writeData(w, http.StatusOK, dtos)
@@ -457,4 +463,64 @@ func (h *OrganizationsHandler) DeleteLogSource(w http.ResponseWriter, r *http.Re
 	h.AuditLog.Log(ctx, "log_source.delete", audit.LevelWarn, audit.Success(), map[string]any{
 		"logSourceId": id.String(), "code": src.Code, "displayName": src.DisplayName})
 	writeNoContent(w)
+}
+
+// maxOrgLogo es el tope del logo de una organización (igual al CHECK de la tabla).
+const maxOrgLogo = 512 << 10
+
+// Logo es GET /api/organizations/{id}/logo.
+func (h *OrganizationsHandler) Logo(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "id inválido")
+		return
+	}
+	row, err := h.Queries.GetOrganizationLogo(r.Context(), id)
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "la organización no tiene logo")
+		return
+	}
+	// Solo para usuarios con sesión: que ningún proxy lo guarde para otros.
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	serveAsset(w, r, row.Logo, row.LogoType)
+}
+
+// PutLogo es PUT /api/organizations/{id}/logo (multipart, campo "file").
+func (h *OrganizationsHandler) PutLogo(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "id inválido")
+		return
+	}
+	if _, err := h.Queries.GetOrganization(ctx, id); err != nil {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "organización no encontrada")
+		return
+	}
+	raw, mime, _, ok := readBrandFile(w, r, maxOrgLogo, brandImage)
+	if !ok {
+		return
+	}
+	if err := h.Queries.SetOrganizationLogo(ctx, db.SetOrganizationLogoParams{OrganizationID: id, Logo: raw, LogoType: mime}); err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo guardar el logo")
+		return
+	}
+	h.AuditLog.Log(ctx, "organization.logo.set", audit.LevelInfo, audit.Success(), map[string]any{"organizationId": id.String()})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// DeleteLogo es DELETE /api/organizations/{id}/logo.
+func (h *OrganizationsHandler) DeleteLogo(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "id inválido")
+		return
+	}
+	if err := h.Queries.DeleteOrganizationLogo(ctx, id); err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo quitar el logo")
+		return
+	}
+	h.AuditLog.Log(ctx, "organization.logo.removed", audit.LevelInfo, audit.Success(), map[string]any{"organizationId": id.String()})
+	w.WriteHeader(http.StatusNoContent)
 }

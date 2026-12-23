@@ -172,6 +172,12 @@ func equalizeShared(ctx context.Context, q *db.Queries, set []string, actor uuid
 	if err != nil {
 		return 0, err
 	}
+	// Un área apagada (su módulo, p. ej. NOC) no recibe gente: no tiene grupo
+	// que crear (fallaba con "no se pudo guardar el departamento").
+	set = slices.DeleteFunc(slices.Clone(set), func(c string) bool { _, on := areas[c]; return !on })
+	if len(set) < 2 {
+		return 0, nil
+	}
 	ids, err := q.ListSharedAreaMembers(ctx, set)
 	if err != nil {
 		return 0, err

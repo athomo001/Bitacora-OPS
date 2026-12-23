@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, Injector, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { LogSource, Organization, OrganizationKind, OrganizationsService } from '../../core/organizations/organizations.service';
+import { LogSource, Organization, OrganizationKind, OrganizationsService, orgLogoUrl } from '../../core/organizations/organizations.service';
+import { AuthImgDirective } from '../../shared/ui/auth-img';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { MessageKey } from '../../core/i18n/messages';
 import { problemDetail } from '../../core/http-error';
@@ -26,7 +27,7 @@ const DEFAULT_NAMES: Record<string, string> = { client: 'Cliente', mandante: 'Ma
 @Component({
   selector: 'app-admin-organizations',
   standalone: true,
-  imports: [FormsModule, MatIconModule],
+  imports: [FormsModule, MatIconModule, AuthImgDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="adm-head">
@@ -49,6 +50,7 @@ const DEFAULT_NAMES: Record<string, string> = { client: 'Cliente', mandante: 'Ma
           }
         </span>
       </div>
+      @if (typeFilter() && typeDesc(typeFilter()); as d) { <p class="adm-card__note org__lead">{{ d }}</p> }
       <form class="adm-row org__add" (ngSubmit)="create()">
         <label class="adm-field"><span class="adm-label">{{ i18n.t('orgs.name') }}</span><input class="adm-input" name="name" [ngModel]="name()" (ngModelChange)="name.set($event)" /></label>
         <label class="adm-field"><span class="adm-label">{{ i18n.t('orgs.code') }}</span><input class="adm-input mono" name="code" placeholder="NEXO" [ngModel]="code()" (ngModelChange)="code.set($event)" /></label>
@@ -67,7 +69,17 @@ const DEFAULT_NAMES: Record<string, string> = { client: 'Cliente', mandante: 'Ma
             @for (org of visibleOrgs(); track org.id) {
               @if (editingId() === org.id) {
                 <tr class="org__editing">
-                  <td><input class="adm-input" name="editName" [attr.aria-label]="i18n.t('orgs.name')" [ngModel]="editName()" (ngModelChange)="editName.set($event)" /></td>
+                  <td>
+                    <input class="adm-input" name="editName" [attr.aria-label]="i18n.t('orgs.name')" [ngModel]="editName()" (ngModelChange)="editName.set($event)" />
+                    <span class="org__logo-edit">
+                      @if (logoUrl(org); as src) { <img class="org__logo" [appAuthSrc]="src" alt="" /> }
+                      <label class="adm-btn" [title]="i18n.t('orgs.logoHint')">
+                        <mat-icon>image</mat-icon>{{ i18n.t(org.logoVersion ? 'orgs.logoChange' : 'orgs.logoUpload') }}
+                        <input type="file" class="org__file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" [disabled]="busy()" (change)="uploadLogo(org, $event)" />
+                      </label>
+                      @if (org.logoVersion) { <button type="button" class="adm-btn" [disabled]="busy()" (click)="removeLogo(org)">{{ i18n.t('orgs.logoRemove') }}</button> }
+                    </span>
+                  </td>
                   <td><input class="adm-input mono" name="editCode" [attr.aria-label]="i18n.t('orgs.code')" [ngModel]="editCode()" (ngModelChange)="editCode.set($event)" /></td>
                   <td>
                     <select class="adm-input" name="editType" [attr.aria-label]="i18n.t('orgs.type')" [ngModel]="editType()" (ngModelChange)="editType.set($event)">
@@ -88,7 +100,7 @@ const DEFAULT_NAMES: Record<string, string> = { client: 'Cliente', mandante: 'Ma
                 </tr>
               } @else {
                 <tr [class.org__inactive]="!org.active">
-                  <td><strong>{{ org.name }}</strong></td>
+                  <td><span class="org__name">@if (logoUrl(org); as src) { <img class="org__logo" [appAuthSrc]="src" alt="" /> }<strong>{{ org.name }}</strong></span></td>
                   <td class="mono adm-secondary">{{ org.code }}</td>
                   <td><span class="pill" [class]="typeTone(org.type)">{{ typeLabel(org.type) }}</span></td>
                   <td class="adm-secondary">{{ org.viaName ?? '—' }}</td>
@@ -119,6 +131,51 @@ const DEFAULT_NAMES: Record<string, string> = { client: 'Cliente', mandante: 'Ma
       <p class="adm-card__note org__note">{{ i18n.t('orgs.note') }}</p>
     </section>
 
+    @if (serviceMap(); as m) {
+      <section class="adm-card">
+        <div class="adm-card__head">
+          <h3 class="adm-card__title"><mat-icon>account_tree</mat-icon>{{ i18n.t('orgs.map') }}</h3>
+        </div>
+        <p class="adm-card__note org__lead">{{ i18n.t('orgs.mapHint') }}</p>
+        <ul class="org__map">
+          @for (g of m.hiredBy; track g.org.id) {
+            <li>
+              <div class="org__flow">
+                <span class="pill" [class]="typeTone(g.org.type)">{{ g.org.name }}</span>
+                <span class="org__arrow">{{ i18n.t('orgs.map.hires') }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></span>
+                <span class="org__node org__node--us">{{ m.us }}</span>
+                <span class="org__arrow">{{ i18n.t('orgs.map.toServe') }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></span>
+                <span class="org__leaves">@for (c of g.clients; track c.id) { <span class="org__node">{{ c.name }}</span> }</span>
+              </div>
+              <p class="org__bubble">{{ fill('orgs.map.hiresSay', { m: g.org.name, u: m.us, c: names(g.clients) }) }}</p>
+            </li>
+          }
+          @if (m.direct.length) {
+            <li>
+              <div class="org__flow">
+                <span class="org__node org__node--us">{{ m.us }}</span>
+                <span class="org__arrow">{{ i18n.t('orgs.map.serves') }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></span>
+                <span class="org__leaves">@for (c of m.direct; track c.id) { <span class="org__node">{{ c.name }}</span> }</span>
+              </div>
+              <p class="org__bubble">{{ fill('orgs.map.directSay', { u: m.us }) }}</p>
+            </li>
+          }
+          @for (g of m.providers; track g.type) {
+            <li>
+              <div class="org__flow">
+                <span class="org__node org__node--us">{{ m.us }}</span>
+                <span class="org__arrow">{{ i18n.t('orgs.map.hires') }}<mat-icon aria-hidden="true">arrow_forward</mat-icon></span>
+                <span class="pill" [class]="typeTone(g.type)">{{ typeLabel(g.type) }}</span>
+                <span class="org__leaves">@for (c of g.orgs; track c.id) { <span class="org__node">{{ c.name }}</span> }</span>
+              </div>
+              <p class="org__bubble">{{ fill('orgs.map.providerSay', { u: m.us }) }} {{ typeDesc(g.type) }}</p>
+            </li>
+          }
+        </ul>
+        @if (!m.hasUs) { <p class="adm-card__note org__note">{{ i18n.t('orgs.map.noUs') }}</p> }
+      </section>
+    }
+
     <section class="adm-card">
       <div class="adm-card__head">
         <h3 class="adm-card__title"><mat-icon>category</mat-icon>{{ i18n.t('orgs.types') }} <span class="mono adm-secondary">{{ offeredTypes().length }}</span></h3>
@@ -147,7 +204,7 @@ const DEFAULT_NAMES: Record<string, string> = { client: 'Cliente', mandante: 'Ma
                     <input class="adm-input" name="renameType" [attr.aria-label]="i18n.t('orgs.name')" [ngModel]="renameValue()" (ngModelChange)="renameValue.set($event)" (keydown.enter)="saveRename(t)" />
                   } @else {
                     <strong>{{ typeLabel(t.code) }}</strong>
-                    @if (t.description) { <span class="adm-small adm-secondary adm-block">{{ t.description }}</span> }
+                    @if (typeDesc(t.code); as d) { <span class="adm-small adm-secondary adm-block">{{ d }}</span> }
                   }
                 </td>
                 <td class="mono adm-secondary">{{ t.code }}</td>
@@ -251,6 +308,20 @@ const DEFAULT_NAMES: Record<string, string> = { client: 'Cliente', mandante: 'Ma
     .org__move { width: auto; min-width: 120px; }
     .org__client { align-self: center; flex: 0 0 auto; }
     .org__editing td { vertical-align: middle; }
+    .org__name { display: inline-flex; align-items: center; gap: 8px; }
+    /* Placa blanca: los logos suelen venir hechos para fondo claro. */
+    .org__logo { height: 24px; width: auto; max-width: 72px; object-fit: contain; padding: 2px; border-radius: 4px; background: #fff; }
+    .org__logo-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+    .org__logo-edit label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .org__file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .org__map { list-style: none; margin: 0; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .org__flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .org__arrow { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--text-muted); }
+    .org__leaves { display: flex; flex-wrap: wrap; gap: 6px; }
+    .org__node { padding: 2px 8px; border: 1px solid var(--border-subtle); border-radius: 6px; font-size: 12px; }
+    .org__node--us { font-weight: 600; }
+    .org__bubble { position: relative; margin: 8px 0 0; padding: 6px 10px; max-width: 70ch; border-radius: 8px; background: var(--bg-surface-hover); font-size: 12px; color: var(--text-secondary); }
+    .org__bubble::before { content: ''; position: absolute; top: -5px; left: 14px; width: 10px; height: 10px; background: inherit; transform: rotate(45deg); }
   `,
 })
 export class AdminOrganizationsComponent implements OnInit {
@@ -293,6 +364,36 @@ export class AdminOrganizationsComponent implements OnInit {
     return t ? this.organizations().filter((o) => o.type === t) : this.organizations();
   });
 
+  /**
+   * Quién atiende a quién, con la dirección del contrato: quién nos contrata
+   * para atender a sus clientes (mandante → nosotros → "GLOBEX vía Nexo"), a
+   * quién atendemos directo y a quién contratamos nosotros (los tipos que no
+   * cuentan como cliente: contratas, carriers, proveedores). Solo activas.
+   */
+  protected readonly serviceMap = computed(() => {
+    const clientTypes = new Set(this.kinds().filter((k) => k.isClient).map((k) => k.code));
+    const active = this.organizations().filter((o) => o.active);
+    const byVia = new Map<string, Organization[]>();
+    for (const o of active) if (o.viaOrganizationId) byVia.set(o.viaOrganizationId, [...(byVia.get(o.viaOrganizationId) ?? []), o]);
+    const hiredBy = active.filter((o) => byVia.has(o.id)).map((org) => ({ org, clients: byVia.get(org.id)! }));
+    const direct = active.filter((o) => clientTypes.has(o.type) && !o.viaOrganizationId && !byVia.has(o.id));
+    const providers = this.kinds()
+      .filter((k) => !k.isClient && k.code !== 'internal')
+      .map((k) => ({ type: k.code, orgs: active.filter((o) => o.type === k.code && !byVia.has(o.id)) }))
+      .filter((g) => g.orgs.length);
+    const ours = active.filter((o) => o.type === 'internal');
+    const us = ours.map((o) => o.name).join(' · ') || this.i18n.t('orgs.mapUs');
+    return hiredBy.length || direct.length || providers.length ? { us, hasUs: ours.length > 0, hiredBy, direct, providers } : null;
+  });
+
+  protected fill(key: MessageKey, values: Record<string, string>): string {
+    return Object.entries(values).reduce((text, [k, v]) => text.replaceAll(`{${k}}`, v), this.i18n.t(key));
+  }
+
+  protected names(orgs: Organization[]): string {
+    return orgs.map((o) => o.name).join(', ');
+  }
+
   /** Categorías ya usadas, como sugerencias (sigue siendo texto libre, como en el backend). */
   protected readonly categories = computed(() => [...new Set(['network', 'endpoint', 'identity', 'cloud', ...this.sources().map((s) => s.category)])]);
 
@@ -306,6 +407,13 @@ export class AdminOrganizationsComponent implements OnInit {
     const t = this.kinds().find((k) => k.code === code);
     if (!t) return code;
     return DEFAULT_NAMES[code] === t.name ? this.i18n.t(`orgs.type.${code}` as MessageKey) : t.name;
+  }
+
+  /** Qué significa el tipo: los de sistema, traducidos; los del admin, su descripción. */
+  protected typeDesc(code: string): string | null {
+    const t = this.kinds().find((k) => k.code === code);
+    if (!t) return null;
+    return t.system && DEFAULT_NAMES[code] ? this.i18n.t(`orgs.typeDesc.${code}` as MessageKey) : t.description;
   }
 
   protected typeTone(code: string): string {
@@ -335,6 +443,21 @@ export class AdminOrganizationsComponent implements OnInit {
     this.editCode.set(org.code);
     this.editType.set(org.type);
     this.editVia.set(org.viaOrganizationId ?? '');
+  }
+
+  protected logoUrl(org: Organization): string | null {
+    return orgLogoUrl(org);
+  }
+
+  protected async uploadLogo(org: Organization, event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = ''; // elegir el mismo archivo otra vez vuelve a subirlo
+    if (file) await this.run(() => this.api.uploadLogo(org.id, file), () => undefined);
+  }
+
+  protected async removeLogo(org: Organization): Promise<void> {
+    await this.run(() => this.api.removeLogo(org.id), () => undefined);
   }
 
   protected async saveEdit(org: Organization): Promise<void> {

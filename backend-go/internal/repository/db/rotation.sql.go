@@ -215,7 +215,7 @@ func (q *Queries) GetRotationOverride(ctx context.Context, id uuid.UUID) (Rotati
 }
 
 const getTeamMemberDisplay = `-- name: GetTeamMemberDisplay :one
-SELECT m.id, m.team_id, m.user_id, m.contact_id, COALESCE(u.username, c.name, '')::text AS display_name
+SELECT m.id, m.team_id, m.user_id, m.contact_id, COALESCE(NULLIF(u.full_name, ''), u.username, c.name, '')::text AS display_name
 FROM team_members m
 LEFT JOIN users u ON u.id = m.user_id
 LEFT JOIN contacts c ON c.id = m.contact_id
@@ -287,7 +287,7 @@ func (q *Queries) ListActiveOverridesForCycle(ctx context.Context, arg ListActiv
 }
 
 const listCurrentRotationSlots = `-- name: ListCurrentRotationSlots :many
-SELECT s.id, s.cycle_id, s.team_member_id, s.week_start_date, s.week_end_date, s.is_paused, s.paused_reason, s.starts_at, s.ends_at, COALESCE(u.username, c.name, '')::text AS display_name
+SELECT s.id, s.cycle_id, s.team_member_id, s.week_start_date, s.week_end_date, s.is_paused, s.paused_reason, s.starts_at, s.ends_at, COALESCE(NULLIF(u.full_name, ''), u.username, c.name, '')::text AS display_name
 FROM rotation_slots s
 JOIN team_members m ON m.id = s.team_member_id
 LEFT JOIN users u ON u.id = m.user_id
@@ -395,7 +395,7 @@ func (q *Queries) ListRotationCyclesByTeam(ctx context.Context, teamID pgtype.UU
 }
 
 const listRotationSlotsByCycle = `-- name: ListRotationSlotsByCycle :many
-SELECT s.id, s.cycle_id, s.team_member_id, s.week_start_date, s.week_end_date, s.is_paused, s.paused_reason, s.starts_at, s.ends_at, COALESCE(u.username, c.name, '')::text AS display_name
+SELECT s.id, s.cycle_id, s.team_member_id, s.week_start_date, s.week_end_date, s.is_paused, s.paused_reason, s.starts_at, s.ends_at, COALESCE(NULLIF(u.full_name, ''), u.username, c.name, '')::text AS display_name
 FROM rotation_slots s
 JOIN team_members m ON m.id = s.team_member_id
 LEFT JOIN users u ON u.id = m.user_id

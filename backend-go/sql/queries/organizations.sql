@@ -1,9 +1,10 @@
 -- name: ListOrganizations :many
 -- clients_only: los de tipos que cuentan como cliente (Cliente, Mandante…).
-SELECT o.*, v.name AS via_name
+SELECT o.*, v.name AS via_name, l.updated_at AS logo_updated_at
 FROM organizations o
 JOIN organization_types t ON t.code = o.type
 LEFT JOIN organizations v ON v.id = o.via_organization_id
+LEFT JOIN organization_logos l ON l.organization_id = o.id
 WHERE o.archived_at IS NULL
   AND (sqlc.narg('type')::text IS NULL OR o.type = sqlc.narg('type'))
   AND (sqlc.narg('active')::boolean IS NULL OR o.active = sqlc.narg('active'))
@@ -173,3 +174,13 @@ WHERE o.id = $1 AND o.archived_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM services s WHERE s.organization_id = o.id)
   AND NOT EXISTS (SELECT 1 FROM teams tm WHERE tm.organization_id = o.id)
   AND NOT EXISTS (SELECT 1 FROM assets a WHERE a.client_id = o.id OR a.contractor_id = o.id);
+
+-- name: GetOrganizationLogo :one
+SELECT logo, logo_type FROM organization_logos WHERE organization_id = $1;
+
+-- name: SetOrganizationLogo :exec
+INSERT INTO organization_logos (organization_id, logo, logo_type) VALUES ($1, $2, $3)
+ON CONFLICT (organization_id) DO UPDATE SET logo = EXCLUDED.logo, logo_type = EXCLUDED.logo_type, updated_at = now();
+
+-- name: DeleteOrganizationLogo :exec
+DELETE FROM organization_logos WHERE organization_id = $1;

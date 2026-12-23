@@ -136,7 +136,7 @@ docker compose up -d
 curl -s http://127.0.0.1:8081/api/health/ready
 ```
 
-- **Qué migraciones faltan:** `migrate … version` muestra la versión actual. La última de este repositorio es `000076_sponsor`.
+- **Qué migraciones faltan:** `migrate … version` muestra la versión actual. La última de este repositorio es `000078_contact_kind`.
 - **Volver atrás una migración:** `migrate … down 1` ejecuta el `down.sql` de la última. Algunas migraciones reordenan datos: prueba primero sobre una copia.
 - **Volver atrás la versión completa:** baja las migraciones que agregó la versión nueva, vuelve al código anterior (`git checkout <tag>`) y reconstruye con `docker compose up -d --build`. Si algo sale mal, restaura la copia del paso 1.
 

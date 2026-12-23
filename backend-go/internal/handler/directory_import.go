@@ -168,7 +168,7 @@ func (h *DirectoryHandler) importRow(ctx context.Context, tx pgx.Tx, row directo
 	} else {
 		contactID, err = q.CreateContact(ctx, db.CreateContactParams{
 			OrganizationID: orgID, Name: row.Name, Position: nonEmptyText(&row.Position), Specialty: nonEmptyText(&row.Specialty),
-			Scope: scope, Source: db.ContactSourceCsvImport, IsFavorite: row.IsFavorite,
+			Scope: scope, Source: db.ContactSourceCsvImport, IsFavorite: row.IsFavorite, Kind: contactKindOf(row.List),
 		})
 		if err != nil {
 			return false, "no se pudo crear: " + err.Error()

@@ -231,8 +231,8 @@ func (h *EscalationHandler) policyFromPath(w http.ResponseWriter, r *http.Reques
 	return id, true
 }
 
-// managePolicy: la política existe y el usuario edita su área (jefatura o
-// admin, 9e). Escribe el 404 o el 403.
+// managePolicy: la política existe y el usuario edita el escalamiento de su
+// área (jefatura, N2 o más, admin). Escribe el 404 o el 403.
 func (h *EscalationHandler) managePolicy(w http.ResponseWriter, r *http.Request, id uuid.UUID) bool {
 	p, err := h.Queries.GetPolicy(r.Context(), id)
 	if err != nil {
@@ -243,7 +243,7 @@ func (h *EscalationHandler) managePolicy(w http.ResponseWriter, r *http.Request,
 	if !ok {
 		return false
 	}
-	return requireManage(w, r, acc, acc.codeOf[p.AreaID])
+	return requireEscalationEdit(w, r, acc, acc.codeOf[p.AreaID])
 }
 
 // writePolicy responde la política completa (con sus llamados ya renumerados).

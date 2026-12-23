@@ -15,6 +15,8 @@ export interface ContactChannel {
   preferred: boolean;
 }
 
+export type ContactKind = 'person' | 'list';
+
 export interface DirectoryContact {
   id: string;
   organizationId: string;
@@ -24,6 +26,8 @@ export interface DirectoryContact {
   position?: string;
   specialty?: string;
   scope: 'internal' | 'external';
+  /** Una persona o una lista de correo (el Tipo del legacy). */
+  kind: ContactKind;
   source: 'manual' | 'user_sync' | 'csv_import';
   isFavorite: boolean;
   email: string;
@@ -38,6 +42,7 @@ export interface ContactForm {
   position: string;
   specialty: string;
   scope: 'internal' | 'external';
+  kind: ContactKind;
   isFavorite: boolean;
   email: string;
   phone: string;

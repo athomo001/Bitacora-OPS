@@ -235,8 +235,12 @@ func (h *DotacionHandler) buildMatrix(ctx context.Context, from, to time.Time) (
 		if u.CargoLabel.Valid && strings.TrimSpace(u.CargoLabel.String) != "" {
 			role = u.CargoLabel.String
 		}
-		rowInputs = append(rowInputs, rotation.RowInput{Key: key, Name: u.Username, Conditions: conditions})
-		rowByKey[key] = matrixRowDTO{UserID: key, Name: u.Username, Role: role, Days: days}
+		name := u.Username
+		if n := strings.TrimSpace(u.FullName.String); n != "" {
+			name = n
+		}
+		rowInputs = append(rowInputs, rotation.RowInput{Key: key, Name: name, Conditions: conditions})
+		rowByKey[key] = matrixRowDTO{UserID: key, Name: name, Role: role, Days: days}
 	}
 
 	sortedRows := rotation.SortRows(rowInputs)

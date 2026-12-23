@@ -31,6 +31,13 @@ export interface Organization {
   /** Mandante a través del cual se atiende ("GLOBEX vía Nexo"). */
   viaOrganizationId?: string | null;
   viaName?: string | null;
+  /** Cambia con cada logo nuevo; ausente si no tiene logo. */
+  logoVersion?: number;
+}
+
+/** URL del logo (va con la versión para no mostrar uno viejo guardado); null si no tiene. Pedir con appAuthSrc. */
+export function orgLogoUrl(org: Pick<Organization, 'id' | 'logoVersion'> | undefined): string | null {
+  return org?.logoVersion ? `/api/organizations/${org.id}/logo?v=${org.logoVersion}` : null;
 }
 
 /** Algo asociado a una organización que hay que resolver antes de eliminarla. */
@@ -178,6 +185,16 @@ export class OrganizationsService {
   /** Aplica lo decidido en el popup (todo o nada) y elimina (archiva) la organización. */
   async remove(id: string, plan?: OrgDeletePlan): Promise<void> {
     await firstValueFrom(this.http.delete(`/api/organizations/${id}`, plan ? { body: plan } : {}));
+  }
+
+  async uploadLogo(id: string, file: File): Promise<void> {
+    const form = new FormData();
+    form.append('file', file);
+    await firstValueFrom(this.http.put(`/api/organizations/${id}/logo`, form));
+  }
+
+  async removeLogo(id: string): Promise<void> {
+    await firstValueFrom(this.http.delete(`/api/organizations/${id}/logo`));
   }
 
   async patch(id: string, patch: Partial<Organization>): Promise<Organization> {

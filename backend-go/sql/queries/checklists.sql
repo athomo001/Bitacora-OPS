@@ -76,7 +76,7 @@ ORDER BY starts_at ASC;
 
 -- name: ListHandoverOnCall :many
 SELECT DISTINCT ON (t.id) t.id AS team_id, t.name AS team_name,
-  COALESCE(u.username, c.name, '')::text AS on_call_member
+  COALESCE(NULLIF(u.full_name, ''), u.username, c.name, '')::text AS on_call_member
 FROM teams t
 JOIN rotation_cycles rc ON rc.team_id = t.id AND rc.active = true
 JOIN rotation_slots rs ON rs.cycle_id = rc.id

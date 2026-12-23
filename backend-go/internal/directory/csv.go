@@ -18,6 +18,8 @@ type Row struct {
 	Specialty    string
 	Scope        Scope
 	IsFavorite   bool
+	// List: la columna Tipo dice que es una lista de correo y no una persona.
+	List bool
 }
 
 // RowError es una fila rechazada (se reporta y el resto del archivo sigue).
@@ -29,8 +31,8 @@ type RowError struct {
 // Alias de encabezado aceptados — los del legacy (plantilla
 // plantilla_contactos_directorio.csv, en español) más sus equivalentes en
 // inglés, y la columna nueva "Especialidad" (contacts.specialty no existía en
-// el legacy). "Tipo" (External/List) se acepta y se ignora: el esquema nuevo
-// no distingue listas de distribución de personas.
+// el legacy). "Tipo": "List"/"Lista" es una lista de correo; cualquier otro
+// valor (el legacy escribía "External"), una persona.
 var headerAliases = map[string][]string{
 	"name":         {"nombre", "name"},
 	"email":        {"correo", "email", "mail", "correo electrónico", "correo electronico"},
@@ -40,6 +42,7 @@ var headerAliases = map[string][]string{
 	"specialty":    {"especialidad", "specialty"},
 	"scope":        {"ámbito", "ambito", "scope"},
 	"favorite":     {"favorito", "favorite", "isfavorite"},
+	"kind":         {"tipo", "type", "kind"},
 }
 
 // Comma elige el separador por el encabezado: «;» si tiene más que «,», como
@@ -120,6 +123,7 @@ func ParseCSV(text string) ([]Row, []RowError) {
 			Specialty:    Sanitize(get("specialty"), 120),
 			Scope:        parseScope(get("scope")),
 			IsFavorite:   parseBool(get("favorite")),
+			List:         isListKind(get("kind")),
 		}
 
 		var problems []string
@@ -149,6 +153,14 @@ func parseScope(v string) Scope {
 func parseBool(v string) bool {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "true", "1", "si", "sí", "yes", "x":
+		return true
+	}
+	return false
+}
+
+func isListKind(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "list", "lista", "lista de correo":
 		return true
 	}
 	return false

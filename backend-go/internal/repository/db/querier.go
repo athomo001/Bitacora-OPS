@@ -337,6 +337,7 @@ type Querier interface {
 	DeleteLdapRule(ctx context.Context, id uuid.UUID) (DeleteLdapRuleRow, error)
 	DeleteLogSource(ctx context.Context, id uuid.UUID) (CatalogLogSource, error)
 	DeleteOrganizationGroups(ctx context.Context, clientID pgtype.UUID) error
+	DeleteOrganizationLogo(ctx context.Context, organizationID uuid.UUID) error
 	DeleteOrganizationRaci(ctx context.Context, clientID uuid.UUID) error
 	DeleteOrganizationType(ctx context.Context, code string) (int64, error)
 	DeletePendingTicketImage(ctx context.Context, arg DeletePendingTicketImageParams) (int64, error)
@@ -519,6 +520,7 @@ type Querier interface {
 	GetNotificationSchedule(ctx context.Context, id uuid.UUID) (WorkShiftNotificationSchedule, error)
 	GetNotificationSettings(ctx context.Context) (GetNotificationSettingsRow, error)
 	GetOrganization(ctx context.Context, id uuid.UUID) (Organization, error)
+	GetOrganizationLogo(ctx context.Context, organizationID uuid.UUID) (GetOrganizationLogoRow, error)
 	GetOrganizationType(ctx context.Context, code string) (OrganizationType, error)
 	GetPasswordMinLength(ctx context.Context) (int16, error)
 	GetPersonalNotes(ctx context.Context, userID uuid.UUID) (PersonalNote, error)
@@ -1419,6 +1421,7 @@ type Querier interface {
 	SetModuleFlags(ctx context.Context, arg SetModuleFlagsParams) error
 	SetOccurrenceHolder(ctx context.Context, arg SetOccurrenceHolderParams) error
 	SetOccurrenceSteps(ctx context.Context, arg SetOccurrenceStepsParams) error
+	SetOrganizationLogo(ctx context.Context, arg SetOrganizationLogoParams) error
 	SetPasswordMinLength(ctx context.Context, passwordMinLength int16) (int16, error)
 	SetPasswordResetToken(ctx context.Context, arg SetPasswordResetTokenParams) error
 	// El área dueña de la política (9e): esa área la ve y su jefatura la edita.

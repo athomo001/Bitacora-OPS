@@ -91,7 +91,9 @@ func (h *BrandingHandler) Get(w http.ResponseWriter, r *http.Request) {
 func serveAsset(w http.ResponseWriter, r *http.Request, data []byte, mime string) {
 	w.Header().Set("Content-Type", mime)
 	// El ?v=<versión> de la URL cambia con cada cambio de marca.
-	w.Header().Set("Cache-Control", "public, max-age=86400")
+	if w.Header().Get("Cache-Control") == "" {
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if mime == "image/svg+xml" {
 		// Un SVG abierto directo no puede ejecutar scripts.
