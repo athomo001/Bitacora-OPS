@@ -712,6 +712,7 @@ func (q *Queries) UpdateContact(ctx context.Context, arg UpdateContactParams) (i
 	}
 	return result.RowsAffected(), nil
 }
+
 const bulkSoftDeleteContacts = `-- name: BulkSoftDeleteContacts :execrows
 UPDATE contacts SET active = false, updated_at = now()
 WHERE id = ANY($1::uuid[]) AND active AND source <> 'user_sync'

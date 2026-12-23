@@ -58,25 +58,25 @@ type channelDTO struct {
 }
 
 type contactDTO struct {
-	ID               uuid.UUID    `json:"id"`
-	OrganizationID   uuid.UUID    `json:"organizationId"`
-	OrganizationName string       `json:"organizationName"`
-	OrganizationType string       `json:"organizationType"`
-	Name             string       `json:"name"`
-	Position         *string      `json:"position,omitempty"`
-	Specialty        *string      `json:"specialty,omitempty"`
-	Scope            string       `json:"scope"`
+	ID               uuid.UUID `json:"id"`
+	OrganizationID   uuid.UUID `json:"organizationId"`
+	OrganizationName string    `json:"organizationName"`
+	OrganizationType string    `json:"organizationType"`
+	Name             string    `json:"name"`
+	Position         *string   `json:"position,omitempty"`
+	Specialty        *string   `json:"specialty,omitempty"`
+	Scope            string    `json:"scope"`
 	// Kind: "person" o "list" (lista de correo), como el Tipo del legacy.
-	Kind             string       `json:"kind"`
-	Source           string       `json:"source"`
-	IsFavorite       bool         `json:"isFavorite"`
-	Email            string       `json:"email"`
-	Phone            string       `json:"phone"`
-	Notes            *string      `json:"notes,omitempty"`
-	Active           bool         `json:"active"`
-	CreatedAt        time.Time    `json:"createdAt"`
-	UpdatedAt        time.Time    `json:"updatedAt"`
-	Channels         []channelDTO `json:"channels"`
+	Kind       string       `json:"kind"`
+	Source     string       `json:"source"`
+	IsFavorite bool         `json:"isFavorite"`
+	Email      string       `json:"email"`
+	Phone      string       `json:"phone"`
+	Notes      *string      `json:"notes,omitempty"`
+	Active     bool         `json:"active"`
+	CreatedAt  time.Time    `json:"createdAt"`
+	UpdatedAt  time.Time    `json:"updatedAt"`
+	Channels   []channelDTO `json:"channels"`
 }
 
 // contactRow unifica ListDirectoryRow y GetDirectoryContactRow (mismas
