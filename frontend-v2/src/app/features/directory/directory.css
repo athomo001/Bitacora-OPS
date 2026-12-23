@@ -328,3 +328,8 @@ mat-icon {
   }
 }
 
+
+.dir__extra {
+  display: block;
+  color: var(--text-secondary);
+}
