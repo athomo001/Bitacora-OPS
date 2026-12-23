@@ -99,6 +99,12 @@
         </tbody>
       </table>
       @if (!entries().length && !loading()) { <p class="adm-empty">{{ i18n.t(hasFilters() ? 'entries.noMatch' : 'entries.empty') }}</p> }
+      @if (hasMore()) {
+        <div class="en__more">
+          <button type="button" class="adm-btn" [disabled]="loading()" (click)="loadMore()"><mat-icon>expand_more</mat-icon>{{ i18n.t('entries.more') }}</button>
+          <span class="mono adm-small adm-secondary">{{ entries().length }} / {{ total() }}</span>
+        </div>
+      }
     </div>
 
     <!-- Redactor fijo abajo (artboard: "Redactar entrada rápida (Alt+N) · Ámbito") -->

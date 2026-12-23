@@ -333,7 +333,33 @@ export class EntriesComponent implements OnInit {
     this.error.set(null);
     try {
       const res = await this.api.list(this.filters());
+      this.page.set(1);
       this.entries.set(res.items);
+      this.total.set(res.total);
+    } catch (error) {
+      this.error.set(problemDetail(error, this.i18n.t('entries.loadError')));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  // ===== Paginación: «Cargar más» al final de la lista =====
+
+  protected readonly page = signal(1);
+  protected readonly hasMore = computed(() => this.entries().length < this.total());
+
+  /** Trae la página siguiente con los mismos filtros y la agrega al final. */
+  protected async loadMore(): Promise<void> {
+    if (this.loading() || !this.hasMore()) return;
+    this.loading.set(true);
+    this.error.set(null);
+    try {
+      const next = this.page() + 1;
+      const res = await this.api.list({ ...this.filters(), page: next });
+      // Si entró una entrada nueva entre páginas, el desplazamiento repite filas: se descartan.
+      const seen = new Set(this.entries().map((e) => e.id));
+      this.entries.update((list) => [...list, ...res.items.filter((e) => !seen.has(e.id))]);
+      this.page.set(next);
       this.total.set(res.total);
     } catch (error) {
       this.error.set(problemDetail(error, this.i18n.t('entries.loadError')));

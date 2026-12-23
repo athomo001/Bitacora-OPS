@@ -31,7 +31,7 @@ describe('EntriesComponent (Bitácora)', () => {
     globalThis.fetch = originalFetch;
   });
 
-  async function render(modules = { socEnabled: false, nocEnabled: true }, role = 'admin') {
+  async function render(modules = { socEnabled: false, nocEnabled: true }, role = 'admin', firstPage: { items: unknown[]; total: number } = { items: [ENTRY], total: 1 }) {
     const fixture = TestBed.createComponent(EntriesComponent);
     fixture.detectChanges();
 
@@ -39,7 +39,7 @@ describe('EntriesComponent (Bitácora)', () => {
     httpMock.expectOne('/api/users/me/capabilities').flush({ data: { moduleScope: 'both', capabilities: [] } });
     httpMock.expectOne('/api/setup/status').flush({ data: { setupCompleted: true, ...modules } });
     await tick();
-    httpMock.expectOne((r) => r.url === '/api/entries').flush({ data: { items: [ENTRY], total: 1 } });
+    httpMock.expectOne((r) => r.url === '/api/entries').flush({ data: firstPage });
     await tick();
     httpMock.expectOne('/api/notes/admin').flush({ data: { content: 'Pizarrón de prueba' } });
     httpMock.expectOne('/api/notes/personal').flush({ data: { content: 'Nota personal' } });
@@ -61,6 +61,23 @@ describe('EntriesComponent (Bitácora)', () => {
     expect(row.textContent).toContain('Incidente');
     expect(row.querySelector('.en__summary')?.textContent).toContain('Corte de fibra confirmado');
     expect(row.querySelector('.en__summary')?.textContent).not.toContain('##');
+  });
+
+  it('«Cargar más» trae la página siguiente con los mismos filtros, la agrega y no repite filas', async () => {
+    const { fixture, el, button } = await render(undefined, undefined, { items: [ENTRY], total: 3 });
+    expect(el.querySelector('.en__more')?.textContent).toContain('1 / 3');
+
+    button('Cargar más').click();
+    await tick();
+    const req = httpMock.expectOne((r) => r.url === '/api/entries');
+    expect(req.request.params.get('page')).toBe('2');
+    // e1 ya estaba (entró una entrada nueva y el desplazamiento la repitió): no se duplica.
+    req.flush({ data: { items: [ENTRY, { ...ENTRY, id: 'e2' }, { ...ENTRY, id: 'e3' }], total: 3 } });
+    await tick();
+    fixture.detectChanges();
+
+    expect(el.querySelectorAll('tr.en-row').length).toBe(3);
+    expect(el.querySelector('.en__more')).toBeNull();
   });
 
   it('desde el detalle se enlaza la entrada a un ticket de GLPI y se puede quitar', async () => {
