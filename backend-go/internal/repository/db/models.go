@@ -2367,6 +2367,12 @@ type Organization struct {
 	ServiceStartDate  pgtype.Date        `json:"service_start_date"`
 	RenewalDate       pgtype.Date        `json:"renewal_date"`
 	SlaTarget         pgtype.Int4        `json:"sla_target"`
+	AllDepartments    bool               `json:"all_departments"`
+}
+
+type OrganizationDepartment struct {
+	OrganizationID uuid.UUID `json:"organization_id"`
+	DepartmentID   uuid.UUID `json:"department_id"`
 }
 
 type OrganizationLogo struct {

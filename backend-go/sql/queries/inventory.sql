@@ -134,7 +134,7 @@ VALUES (sqlc.arg('asset_id'), sqlc.arg('kind'), sqlc.arg('description'), sqlc.ar
 
 -- name: ListAssetTickets :many
 -- Los tickets que tuvieron este equipo como lugar.
-SELECT t.id, t.ticket_number, t.title, t.status, t.priority, t.created_at, t.area_id, t.requested_area_id
+SELECT t.id, t.ticket_number, t.title, t.status, t.priority, t.created_at, t.area_id, t.requested_area_id, t.client_id, t.created_by
 FROM tickets t WHERE t.asset_id = sqlc.arg('asset_id')::uuid AND t.merged_into_id IS NULL
 ORDER BY t.created_at DESC
 LIMIT 200;

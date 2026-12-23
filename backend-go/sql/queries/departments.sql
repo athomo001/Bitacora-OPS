@@ -84,10 +84,22 @@ WHERE a.code = ANY(sqlc.arg('codes')::text[]);
 SELECT user_id, department_id, area_id FROM management_scopes;
 
 -- name: ListManagementScopeAreas :many
--- Las áreas que ve una CSM con alcance (por sus departamentos o áreas).
+-- Las áreas que ve una CSM con alcance (por sus departamentos o áreas). La
+-- fila «todo» no entra acá: la mira HasManagementScopeAll.
 SELECT DISTINCT a.id FROM management_scopes s
 JOIN areas a ON a.id = s.area_id OR a.department_id = s.department_id
 WHERE s.user_id = $1;
+
+-- name: HasManagementScopeAll :one
+-- La CSM ve todo (fila sin departamento ni área, 000080).
+SELECT EXISTS (SELECT 1 FROM management_scopes WHERE user_id = $1 AND department_id IS NULL AND area_id IS NULL);
+
+-- name: ListManagementScopeAllUsers :many
+SELECT user_id FROM management_scopes WHERE department_id IS NULL AND area_id IS NULL;
+
+-- name: ClearManagementScopeAll :exec
+-- Solo de esas personas (las CSM marcadas): Gestión sin marca conserva su «todo».
+DELETE FROM management_scopes WHERE department_id IS NULL AND area_id IS NULL AND user_id = ANY(sqlc.arg('user_ids')::uuid[]);
 
 -- name: AddManagementScope :exec
 INSERT INTO management_scopes (user_id, department_id, area_id) VALUES ($1, $2, $3);
@@ -113,3 +125,7 @@ DELETE FROM management_scopes WHERE area_id = ANY(sqlc.arg('area_ids')::uuid[]);
 -- Los clientes que atienden esas áreas (tienen tickets en ellas): los que ve
 -- una CSM con alcance, además de los suyos.
 SELECT DISTINCT t.client_id FROM tickets t WHERE t.area_id = ANY(sqlc.arg('area_ids')::uuid[]);
+
+-- name: ListClientsOfCSM :many
+-- Los clientes que la CSM tiene a cargo: mira sus tickets en cualquier área.
+SELECT id FROM organizations WHERE csm_user_id = $1 AND archived_at IS NULL;

@@ -739,7 +739,7 @@ func (q *Queries) ListAssetResponsibles(ctx context.Context, assetID uuid.UUID) 
 }
 
 const listAssetTickets = `-- name: ListAssetTickets :many
-SELECT t.id, t.ticket_number, t.title, t.status, t.priority, t.created_at, t.area_id, t.requested_area_id
+SELECT t.id, t.ticket_number, t.title, t.status, t.priority, t.created_at, t.area_id, t.requested_area_id, t.client_id, t.created_by
 FROM tickets t WHERE t.asset_id = $1::uuid AND t.merged_into_id IS NULL
 ORDER BY t.created_at DESC
 LIMIT 200
@@ -754,6 +754,8 @@ type ListAssetTicketsRow struct {
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	AreaID          uuid.UUID          `json:"area_id"`
 	RequestedAreaID uuid.UUID          `json:"requested_area_id"`
+	ClientID        uuid.UUID          `json:"client_id"`
+	CreatedBy       pgtype.UUID        `json:"created_by"`
 }
 
 // Los tickets que tuvieron este equipo como lugar.
@@ -775,6 +777,8 @@ func (q *Queries) ListAssetTickets(ctx context.Context, assetID uuid.UUID) ([]Li
 			&i.CreatedAt,
 			&i.AreaID,
 			&i.RequestedAreaID,
+			&i.ClientID,
+			&i.CreatedBy,
 		); err != nil {
 			return nil, err
 		}

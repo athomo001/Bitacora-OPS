@@ -75,6 +75,8 @@ func TestManagement_SaludMetasYPlantillas(t *testing.T) {
 	}
 	lucia, tomas, jefa, camila, diego := user("lucia"), user("tomas"), user("jefa"), user("camila"), user("diego")
 	group("csm", "gestion", csmArea, "", []string{}, lucia, tomas)
+	// Sin alcance la Gestión no ve nada: «ve todo», como deja la migración a las CSM de antes.
+	exec(`INSERT INTO management_scopes (user_id) VALUES ($1), ($2)`, lucia, tomas)
 	group("socjefa", "operativo", soc, "n3", []string{CapAreaLead}, jefa)
 	group("socn2", "operativo", soc, "n2", []string{}, camila, diego)
 	boreal := id(`INSERT INTO organizations (name, code) VALUES ('Boreal '||$1, 'cas'||$1) RETURNING id`, n)

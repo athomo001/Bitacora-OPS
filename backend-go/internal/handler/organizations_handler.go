@@ -40,10 +40,20 @@ type organizationDTO struct {
 	ViaName           *string    `json:"viaName,omitempty"`
 	// LogoVersion: cambia con cada logo nuevo (va en la URL para no ver el viejo); sin logo, ausente.
 	LogoVersion *int64 `json:"logoVersion,omitempty"`
+	// AllDepartments: el cliente es de todos los departamentos; si no, de
+	// Departments (spec/16 §3.7).
+	AllDepartments bool               `json:"allDepartments"`
+	Departments    []orgDepartmentDTO `json:"departments"`
+}
+
+type orgDepartmentDTO struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
 }
 
 func toOrganizationDTO(o db.Organization) organizationDTO {
-	return organizationDTO{ID: o.ID, Name: o.Name, Code: o.Code, Type: o.Type, Active: o.Active, CreatedAt: o.CreatedAt.Time, ViaOrganizationID: uuidPtr(o.ViaOrganizationID)}
+	return organizationDTO{ID: o.ID, Name: o.Name, Code: o.Code, Type: o.Type, Active: o.Active, CreatedAt: o.CreatedAt.Time, ViaOrganizationID: uuidPtr(o.ViaOrganizationID),
+		AllDepartments: o.AllDepartments, Departments: []orgDepartmentDTO{}}
 }
 
 // validType: el tipo existe en organization_types (configurables desde la 000013).
@@ -65,9 +75,21 @@ func (h *OrganizationsHandler) List(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron listar las organizaciones")
 		return
 	}
+	deps, err := h.Queries.ListOrganizationDepartments(r.Context())
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron listar las organizaciones")
+		return
+	}
+	depsOf := map[uuid.UUID][]orgDepartmentDTO{}
+	for _, d := range deps {
+		depsOf[d.OrganizationID] = append(depsOf[d.OrganizationID], orgDepartmentDTO{ID: d.DepartmentID, Name: d.Name})
+	}
 	dtos := make([]organizationDTO, 0, len(orgs))
 	for _, o := range orgs {
-		d := toOrganizationDTO(db.Organization{ID: o.ID, Name: o.Name, Code: o.Code, Type: o.Type, Active: o.Active, CreatedAt: o.CreatedAt, ViaOrganizationID: o.ViaOrganizationID})
+		d := toOrganizationDTO(db.Organization{ID: o.ID, Name: o.Name, Code: o.Code, Type: o.Type, Active: o.Active, CreatedAt: o.CreatedAt, ViaOrganizationID: o.ViaOrganizationID, AllDepartments: o.AllDepartments})
+		if list, ok := depsOf[o.ID]; ok {
+			d.Departments = list
+		}
 		d.ViaName = textPtr(o.ViaName)
 		if o.LogoUpdatedAt.Valid {
 			v := o.LogoUpdatedAt.Time.UnixMilli()
@@ -76,6 +98,44 @@ func (h *OrganizationsHandler) List(w http.ResponseWriter, r *http.Request) {
 		dtos = append(dtos, d)
 	}
 	writeData(w, http.StatusOK, dtos)
+}
+
+// SetDepartments es PUT /api/organizations/{id}/departments {all, departmentIds}:
+// el cliente es de todos los departamentos o de los que lo atienden.
+func (h *OrganizationsHandler) SetDepartments(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "organización no encontrada")
+		return
+	}
+	var req struct {
+		All           bool        `json:"all"`
+		DepartmentIDs []uuid.UUID `json:"departmentIds"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil || (!req.All && len(req.DepartmentIDs) == 0) {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "elige «todos» o al menos un departamento")
+		return
+	}
+	ids := []uuid.UUID{}
+	if !req.All {
+		ids = req.DepartmentIDs
+	}
+	n, err := h.Queries.SetOrganizationDepartments(ctx, db.SetOrganizationDepartmentsParams{ID: id, AllDepartments: req.All, DepartmentIds: ids})
+	if isForeignKeyViolation(err) {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "departamento inexistente")
+		return
+	}
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron guardar los departamentos")
+		return
+	}
+	if n == 0 {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "organización no encontrada")
+		return
+	}
+	h.AuditLog.Log(ctx, "organization.departments", audit.LevelInfo, audit.Success(), map[string]any{"organizationId": id.String(), "all": req.All, "departments": len(ids)})
+	writeNoContent(w)
 }
 
 type createOrganizationRequest struct {

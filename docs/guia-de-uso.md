@@ -291,9 +291,9 @@ Las entradas de la Bitácora vinculadas al ticket (pestaña **Bitácora**, o «V
 
 - **Cola de mi área:** lo que resuelve tu área; lo trabajas.
 - **Pedidos por mi área:** lo que tu área le pidió a otras. Ves el avance y comentas, pero lo trabaja la otra área.
-- **Todas las áreas:** solo el administrador y el perfil Gestión (CSM).
+- **Todas las áreas:** el administrador, el auditor (solo mirando) y la CSM que ve todo.
 
-Quien todavía no tiene grupos ni áreas ve todos los tickets, como antes.
+Una CSM ve y trabaja los tickets de las áreas de su alcance (se asigna en **Departamentos y áreas**: «todo», o departamentos y áreas) y mira los de los clientes que tiene a cargo. Quien no tiene áreas no ve ningún ticket, salvo los que creó.
 
 | Concepto | Cómo funciona |
 | --- | --- |

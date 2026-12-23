@@ -203,8 +203,8 @@ func TestInventoryGroups_UbicacionCompartida(t *testing.T) {
 		t.Errorf("mantenimiento → ámbar: %+v", a)
 	}
 	w = call(pedro, mh.Assets, "GET", "/api/map/assets", nil, "")
-	if strings.Contains(w.Body.String(), n) {
-		t.Errorf("TI no ve equipos de Infra en el mapa: %s", w.Body)
+	if !strings.Contains(w.Body.String(), "engrupo-"+n) {
+		t.Errorf("con áreas, TI también ve los equipos de Infra en el mapa: %s", w.Body)
 	}
 
 	// Borrar el grupo: los equipos quedan sin grupo y con la ubicación.

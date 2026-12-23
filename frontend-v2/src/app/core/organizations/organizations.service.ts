@@ -33,6 +33,9 @@ export interface Organization {
   viaName?: string | null;
   /** Cambia con cada logo nuevo; ausente si no tiene logo. */
   logoVersion?: number;
+  /** De todos los departamentos, o de `departments` (spec/16 §3.7). */
+  allDepartments?: boolean;
+  departments?: { id: string; name: string }[];
 }
 
 /** URL del logo (va con la versión para no mostrar uno viejo guardado); null si no tiene. Pedir con appAuthSrc. */
@@ -199,6 +202,11 @@ export class OrganizationsService {
 
   async patch(id: string, patch: Partial<Organization>): Promise<Organization> {
     return (await firstValueFrom(this.http.patch<ApiEnvelope<Organization>>(`/api/organizations/${id}`, patch))).data;
+  }
+
+  /** El cliente es de todos los departamentos o de los que lo atienden. */
+  async setDepartments(id: string, all: boolean, departmentIds: string[]): Promise<void> {
+    await firstValueFrom(this.http.put(`/api/organizations/${id}/departments`, { all, departmentIds }));
   }
 
   async listLogSources(): Promise<LogSource[]> {

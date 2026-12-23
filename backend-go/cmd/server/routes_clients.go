@@ -88,6 +88,7 @@ func (a *app) clientsRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /api/organizations", a.admin(a.organizationsHandler.Create))
 	mux.Handle("PATCH /api/organizations/{id}", a.admin(a.organizationsHandler.Patch))
 	mux.Handle("DELETE /api/organizations/{id}", a.admin(a.organizationsHandler.Delete))
+	mux.Handle("PUT /api/organizations/{id}/departments", a.admin(a.organizationsHandler.SetDepartments))
 	mux.Handle("GET /api/organizations/{id}/dependents", a.admin(a.organizationsHandler.Dependents))
 	mux.Handle("GET /api/organizations/{id}/logo", a.authed(a.organizationsHandler.Logo))
 	mux.Handle("PUT /api/organizations/{id}/logo", a.admin(a.organizationsHandler.PutLogo))

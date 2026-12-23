@@ -11,6 +11,7 @@ import { AdminEscalationComponent } from './admin-escalation';
 import { TeamGuardsComponent } from '../team/team-guards';
 import { DepartmentPanelComponent } from './department-panel';
 import { AreaRemoveComponent } from './area-remove';
+import { CsmAllComponent } from './csm-all';
 
 import '../../core/i18n/packs/admin';
 import '../../core/i18n/packs/departments';
@@ -27,7 +28,7 @@ type AreaTab = 'people' | 'guards' | 'escalation';
 @Component({
   selector: 'app-admin-areas',
   standalone: true,
-  imports: [FormsModule, MatIconModule, AreaPeopleComponent, AdminGuardsComponent, AdminEscalationComponent, TeamGuardsComponent, DepartmentPanelComponent, AreaRemoveComponent],
+  imports: [FormsModule, MatIconModule, AreaPeopleComponent, AdminGuardsComponent, AdminEscalationComponent, TeamGuardsComponent, DepartmentPanelComponent, AreaRemoveComponent, CsmAllComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="ar">
@@ -80,6 +81,7 @@ type AreaTab = 'people' | 'guards' | 'escalation';
             <button type="button" class="adm-btn" (click)="newArea.set('')"><mat-icon>add</mat-icon>{{ i18n.t('areas.newArea') }}</button>
           }
           <button type="button" class="adm-btn" [class.adm-btn--primary]="view() === 'levels'" (click)="view.set('levels')"><mat-icon>stairs</mat-icon>{{ i18n.t('areas.levelsButton') }}</button>
+          <button type="button" class="adm-btn" [class.adm-btn--primary]="view() === 'csm-all'" (click)="view.set('csm-all')"><mat-icon>support_agent</mat-icon>{{ i18n.t('dep.csmAll.button') }}</button>
         </div>
       </aside>
 
@@ -87,6 +89,8 @@ type AreaTab = 'people' | 'guards' | 'escalation';
         @if (error(); as e) { <p class="adm-error" role="alert">{{ e }}</p> }
         @if (selectedDept(); as d) {
           <app-department-panel [department]="d" [areas]="areas()" [levels]="levels()" (changed)="reload()" (deleted)="afterDelete()" />
+        } @else if (view() === 'csm-all') {
+          <app-csm-all />
         } @else if (view() === 'levels') {
           <section class="adm-card">
             <div class="adm-card__head">

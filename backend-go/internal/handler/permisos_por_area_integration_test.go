@@ -193,13 +193,13 @@ func TestPermisosPorArea_Agenda(t *testing.T) {
 	_ = ctx
 }
 
-// Inventario: lo ve quien es de un área responsable o no tiene áreas (ve todo);
+// Inventario: lo ve quien tiene alguna área (spec/16 §3.7.4) y sin áreas nada;
 // lo edita solo un área responsable; desactiva y borra la jefatura del área dueña.
 func TestPermisosPorArea_Inventario(t *testing.T) {
 	tx, log := securityTx(t)
 	d := paSetup(t, tx, "")
 	h := &InventoryHandler{Pool: tx, Queries: db.New(tx), AuditLog: log}
-	// Sin grupos: el código lo trata como quien ve todo (solo lectura).
+	// Sin grupos: no ve el inventario.
 	solo := insertID(t, tx, `INSERT INTO users (username, email, password_hash) VALUES ($1, $1 || '@test.local', 'x') RETURNING id`, "sin"+d.n)
 
 	in := func(name string) string {
@@ -222,21 +222,21 @@ func TestPermisosPorArea_Inventario(t *testing.T) {
 	for name, c := range map[string]struct {
 		who  uuid.UUID
 		want int
-	}{"miembro de A": {d.anaA, 200}, "miembro de B": {d.pedroB, 404}, "jefatura de B": {d.jefaB, 404}, "sin áreas (ve todo)": {solo, 200}} {
+	}{"miembro de A": {d.anaA, 200}, "miembro de B": {d.pedroB, 200}, "jefatura de B": {d.jefaB, 200}, "sin áreas": {solo, 404}} {
 		code, _ := paReq(h.Get, paAs(c.who), "GET", "/x", "", "id", id)
 		paWant(t, "Get "+name, code, c.want)
 	}
 	for name, c := range map[string]struct {
 		who  uuid.UUID
 		want int
-	}{"miembro de B": {d.pedroB, 404}, "jefatura de B": {d.jefaB, 404}, "sin áreas (solo lectura)": {solo, 403}} {
+	}{"miembro de B": {d.pedroB, 403}, "jefatura de B": {d.jefaB, 403}, "sin áreas": {solo, 404}} {
 		code, _ := paReq(h.Update, paAs(c.who), "PUT", "/x", in("Hackeado"), "id", id)
 		paWant(t, "Update "+name, code, c.want)
 	}
 	for name, c := range map[string]struct {
 		who  uuid.UUID
 		want int
-	}{"miembro de B": {d.pedroB, 404}, "jefatura de B": {d.jefaB, 404}, "miembro de A sin jefatura": {d.anaA, 403}, "sin áreas": {solo, 403}} {
+	}{"miembro de B": {d.pedroB, 403}, "jefatura de B": {d.jefaB, 403}, "miembro de A sin jefatura": {d.anaA, 403}, "sin áreas": {solo, 404}} {
 		code, _ := paReq(h.SetActive, paAs(c.who), "POST", "/x", `{"active":false,"reason":"x"}`, "id", id)
 		paWant(t, "SetActive "+name, code, c.want)
 		code, _ = paReq(h.Delete, paAs(c.who), "DELETE", "/x", "", "id", id)

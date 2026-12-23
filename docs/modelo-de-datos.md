@@ -2,7 +2,7 @@
 
 > Generado por `backend-go/cmd/er-docs` desde `backend-go/sql/schema/0001_init_schema.sql`, el esquema que usa sqlc, con todas las migraciones aplicadas. **No se edita a mano**: si cambia el esquema, se regenera con `go run ./cmd/er-docs` desde `backend-go/`.
 
-129 tablas en PostgreSQL, agrupadas en 17 dominios. Notación pata de gallo: `||` uno, `|o` / `o|` cero o uno, `o{` cero o muchos. La etiqueta de cada línea es la columna que hace la referencia.
+130 tablas en PostgreSQL, agrupadas en 17 dominios. Notación pata de gallo: `||` uno, `|o` / `o|` cero o uno, `o{` cero o muchos. La etiqueta de cada línea es la columna que hace la referencia.
 
 - Cada entidad muestra todas sus columnas salvo `created_at` y `updated_at`. `PK` clave primaria, `FK` referencia a otra tabla, `UK` valor único.
 - Las tablas de otros dominios aparecen como cajas sin columnas: son la misma tabla, dibujada donde se une.
@@ -12,7 +12,7 @@
 ## Índice
 
 1. [Usuarios, acceso y permisos](#1-usuarios-acceso-y-permisos) — 12 tablas
-2. [Territorio, organizaciones y activos](#2-territorio-organizaciones-y-activos) — 18 tablas
+2. [Territorio, organizaciones y activos](#2-territorio-organizaciones-y-activos) — 19 tablas
 3. [Directorio de contactos](#3-directorio-de-contactos) — 2 tablas
 4. [Ticketera](#4-ticketera) — 8 tablas
 5. [Equipos y escalamiento](#5-equipos-y-escalamiento) — 15 tablas
@@ -220,11 +220,16 @@ erDiagram
         date service_start_date
         date renewal_date
         int sla_target
+        boolean all_departments
     }
     ORGANIZATION_LOGOS {
         uuid organization_id PK, FK
         bytea logo
         text logo_type
+    }
+    ORGANIZATION_DEPARTMENTS {
+        uuid organization_id PK, FK
+        uuid department_id PK, FK
     }
     SERVICES {
         uuid id PK
@@ -428,6 +433,7 @@ erDiagram
     ASSET_GROUPS |o--o{ ASSETS : "group_id"
     ASSET_KINDS |o--o{ ASSETS : "kind_code"
     CATALOG_LOG_SOURCES |o--o{ ASSETS : "log_source_id"
+    DEPARTMENTS ||--o{ ORGANIZATION_DEPARTMENTS : "department_id"
     ENTRIES |o--o{ GLPI_OUTBOX : "entry_id"
     ENTRY_COMMENTS |o--o{ GLPI_OUTBOX : "entry_comment_id"
     ORGANIZATIONS |o--o{ ASSETS : "client_id"
@@ -435,6 +441,7 @@ erDiagram
     ORGANIZATIONS |o--o{ ASSET_GROUPS : "client_id"
     ORGANIZATIONS |o--o{ ASSET_RESPONSIBLES : "organization_id"
     ORGANIZATIONS |o--o{ ORGANIZATIONS : "via_organization_id"
+    ORGANIZATIONS ||--o{ ORGANIZATION_DEPARTMENTS : "organization_id"
     ORGANIZATIONS ||--o{ SERVICES : "organization_id"
     ORGANIZATIONS ||--o| ORGANIZATION_LOGOS : "organization_id"
     ORGANIZATION_TYPES ||--o{ ORGANIZATIONS : "type"

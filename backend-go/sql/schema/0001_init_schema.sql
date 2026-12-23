@@ -3022,3 +3022,19 @@ CREATE TABLE entry_edits (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_entry_edits_entry ON entry_edits(entry_id, created_at);
+
+-- ===== 000080: aislamiento por departamento, base =====
+-- Alcance de la CSM explícito: una fila sin departamento ni área es «todo».
+ALTER TABLE management_scopes DROP CONSTRAINT management_scopes_check;
+ALTER TABLE management_scopes ADD CONSTRAINT management_scopes_one_target CHECK (department_id IS NULL OR area_id IS NULL);
+CREATE UNIQUE INDEX idx_management_scopes_all ON management_scopes(user_id) WHERE department_id IS NULL AND area_id IS NULL;
+
+-- Clientes y departamentos: de todos o de los que lo atienden.
+ALTER TABLE organizations ADD COLUMN all_departments BOOLEAN NOT NULL DEFAULT true;
+
+CREATE TABLE organization_departments (
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  department_id UUID NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+  PRIMARY KEY (organization_id, department_id)
+);
+CREATE INDEX idx_organization_departments_department ON organization_departments(department_id);

@@ -73,13 +73,24 @@ func TestManagement_CSMPorAlcance(t *testing.T) {
 		return mgmtClientDTO{}, false
 	}
 
-	// Sin alcance: ve todo y cubre a todos.
+	// Sin alcance no ve nada.
+	if c, ok := find(); ok {
+		t.Fatalf("sin alcance no ve al cliente: %+v", c)
+	}
+
+	// «Ve todo»: ve y cubre a todos.
+	if _, err := tx.Exec(ctx, `INSERT INTO management_scopes (user_id) VALUES ($1)`, ana); err != nil {
+		t.Fatal(err)
+	}
 	c, ok := find()
 	if !ok || !c.CsmInherited || !c.Mine || !strings.Contains(c.CsmName, "Ana CSM") {
-		t.Fatalf("sin alcance la cubre: %v %+v", ok, c)
+		t.Fatalf("con «ve todo» la cubre: %v %+v", ok, c)
 	}
 
 	// Con alcance en un área que no atiende al cliente: ni lo ve ni lo cubre.
+	if _, err := tx.Exec(ctx, `DELETE FROM management_scopes WHERE user_id = $1`, ana); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := tx.Exec(ctx, `INSERT INTO management_scopes (user_id, area_id) VALUES ($1, $2)`, ana, area); err != nil {
 		t.Fatal(err)
 	}

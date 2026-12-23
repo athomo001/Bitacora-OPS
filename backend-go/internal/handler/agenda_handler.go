@@ -147,13 +147,14 @@ func agendaUserFor(ctx context.Context, q *db.Queries, id uuid.UUID, admin bool)
 			u.levels[area][uuid.UUID(r.LevelID.Bytes)] = int(r.LevelRank)
 		}
 	}
-	u.viewAll = u.admin || u.gestion
+	u.viewAll = u.admin
 	if u.gestion && !u.admin {
 		scope, err := loadManagementScope(ctx, q, id)
 		if err != nil {
 			return u, err
 		}
-		u.scope = scope
+		// Gestión ve la agenda de su alcance: «todo» o sus áreas (spec/16 §3.7.3).
+		u.scope, u.viewAll = scope, scope == nil
 	}
 	return u, nil
 }
@@ -173,7 +174,7 @@ func (u agendaUser) myLevelIn(area uuid.UUID) (uuid.UUID, bool) {
 }
 
 func (u agendaUser) canSeeTask(t db.ListAgendaTasksRow) bool {
-	return u.viewAll || u.areas[t.AreaID] || uuidEq(t.CreatedBy, u.id) || uuidEq(t.AssigneeUserID, u.id)
+	return u.viewAll || u.areas[t.AreaID] || u.scope[t.AreaID] || uuidEq(t.CreatedBy, u.id) || uuidEq(t.AssigneeUserID, u.id)
 }
 
 func (u agendaUser) canEditTask(t db.ListAgendaTasksRow) bool {

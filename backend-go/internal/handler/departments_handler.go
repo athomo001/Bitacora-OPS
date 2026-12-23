@@ -421,7 +421,8 @@ func (h *DepartmentsHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 // CapCSM: la persona es CSM (Gestión de clientes). Se marca en su panel
 // (permisos extra, decisión del dueño 2026-10-22); a qué departamento y áreas
-// va se asigna en cada departamento. Una CSM sin departamento ve todo.
+// va se asigna en cada departamento, o «todo» aparte (CSMAll). Una CSM sin
+// alcance no ve nada (spec/16 §3.7.3).
 const CapCSM = "csm"
 
 type departmentCSMDTO struct {
@@ -494,18 +495,79 @@ func (h *DepartmentsHandler) departmentCSMs(ctx context.Context) (map[uuid.UUID]
 	return out, nil
 }
 
-// CSMPeople es GET /api/departments/csm-people: quienes están marcados como CSM.
+type csmPersonDTO struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+	// All: ve todos los departamentos.
+	All bool `json:"all"`
+}
+
+// CSMPeople es GET /api/departments/csm-people: quienes están marcados como
+// CSM y si ven todo.
 func (h *DepartmentsHandler) CSMPeople(w http.ResponseWriter, r *http.Request) {
-	rows, err := h.Queries.ListMarkedCSMs(r.Context())
+	ctx := r.Context()
+	rows, err := h.Queries.ListMarkedCSMs(ctx)
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer la gente")
 		return
 	}
-	out := make([]departmentLeadDTO, 0, len(rows))
+	all, err := h.Queries.ListManagementScopeAllUsers(ctx)
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer la gente")
+		return
+	}
+	out := make([]csmPersonDTO, 0, len(rows))
 	for _, p := range rows {
-		out = append(out, departmentLeadDTO{ID: p.ID, Name: p.Name})
+		out = append(out, csmPersonDTO{ID: p.ID, Name: p.Name, All: slices.Contains(all, p.ID)})
 	}
 	writeData(w, http.StatusOK, out)
+}
+
+// SetCSMAll es PUT /api/departments/csm-all {ids}: las CSM que ven todos los
+// departamentos (las demás, solo lo asignado en cada departamento).
+func (h *DepartmentsHandler) SetCSMAll(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var req struct {
+		IDs []uuid.UUID `json:"ids"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "cuerpo de la request inválido")
+		return
+	}
+	people, err := h.Queries.ListMarkedCSMs(ctx)
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer la gente")
+		return
+	}
+	for _, id := range req.IDs {
+		if !slices.ContainsFunc(people, func(p db.ListMarkedCSMsRow) bool { return p.ID == id }) {
+			problemdetails.Write(w, r, http.StatusBadRequest, "not-csm", "esa persona no está marcada como CSM (Usuarios y grupos)")
+			return
+		}
+	}
+	ids := slices.Compact(slices.SortedFunc(slices.Values(req.IDs), func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) }))
+	err = pgx.BeginFunc(ctx, h.Pool, func(tx pgx.Tx) error {
+		q := h.Queries.WithTx(tx)
+		marked := make([]uuid.UUID, 0, len(people))
+		for _, p := range people {
+			marked = append(marked, p.ID)
+		}
+		if err := q.ClearManagementScopeAll(ctx, marked); err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if err := q.AddManagementScope(ctx, db.AddManagementScopeParams{UserID: id}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo guardar")
+		return
+	}
+	h.AuditLog.Log(ctx, "department.csm_all", audit.LevelInfo, audit.Success(), map[string]any{"csms": len(ids)})
+	h.CSMPeople(w, r)
 }
 
 // SetCSMs es PUT /api/departments/{id}/csms {csms: [{id, areas}]}: las CSM

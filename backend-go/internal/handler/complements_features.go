@@ -920,7 +920,7 @@ func (h *ComplementsHandler) AddNote(w http.ResponseWriter, r *http.Request) {
 	}
 	t, err := h.Queries.GetTicket(ctx, id)
 	scope, scopeErr := loadTicketScope(ctx, h.Queries)
-	if err != nil || scopeErr != nil || !scope.canView(t.AreaID, t.RequestedAreaID) {
+	if err != nil || scopeErr != nil || !scope.canView(ticketRef{area: t.AreaID, requested: t.RequestedAreaID, client: t.ClientID, createdBy: t.CreatedBy}) {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "ticket no encontrado")
 		return
 	}

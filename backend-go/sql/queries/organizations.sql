@@ -184,3 +184,27 @@ ON CONFLICT (organization_id) DO UPDATE SET logo = EXCLUDED.logo, logo_type = EX
 
 -- name: DeleteOrganizationLogo :exec
 DELETE FROM organization_logos WHERE organization_id = $1;
+
+-- ===== Departamentos del cliente (spec/16 §3.7, 000080) =====
+
+-- name: ListOrganizationDepartments :many
+-- De qué departamentos es cada cliente (si no es de todos).
+SELECT od.organization_id, d.id AS department_id, d.name
+FROM organization_departments od
+JOIN departments d ON d.id = od.department_id
+ORDER BY d.sort_order, d.name;
+
+-- name: SetOrganizationDepartments :one
+-- De todos los departamentos, o de esos (con all, la lista queda vacía). En
+-- una sola sentencia: no queda a medias. Devuelve 0 si el cliente no existe.
+WITH upd AS (
+  UPDATE organizations SET all_departments = sqlc.arg('all_departments')::boolean WHERE id = sqlc.arg('id')::uuid RETURNING id
+), del AS (
+  DELETE FROM organization_departments od USING upd
+  WHERE od.organization_id = upd.id AND NOT od.department_id = ANY(sqlc.arg('department_ids')::uuid[])
+), ins AS (
+  INSERT INTO organization_departments (organization_id, department_id)
+  SELECT upd.id, d FROM upd, unnest(sqlc.arg('department_ids')::uuid[]) AS d
+  ON CONFLICT DO NOTHING
+)
+SELECT count(*) FROM upd;

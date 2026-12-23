@@ -41,7 +41,7 @@ func (q *Queries) CountOrgContacts(ctx context.Context, organizationID uuid.UUID
 }
 
 const createOrganization = `-- name: CreateOrganization :one
-INSERT INTO organizations (name, code, type) VALUES ($1, $2, $3) RETURNING id, name, code, type, active, created_at, via_organization_id, archived_at, csm_user_id, service_start_date, renewal_date, sla_target
+INSERT INTO organizations (name, code, type) VALUES ($1, $2, $3) RETURNING id, name, code, type, active, created_at, via_organization_id, archived_at, csm_user_id, service_start_date, renewal_date, sla_target, all_departments
 `
 
 type CreateOrganizationParams struct {
@@ -66,6 +66,7 @@ func (q *Queries) CreateOrganization(ctx context.Context, arg CreateOrganization
 		&i.ServiceStartDate,
 		&i.RenewalDate,
 		&i.SlaTarget,
+		&i.AllDepartments,
 	)
 	return i, err
 }
@@ -243,7 +244,7 @@ func (q *Queries) DeleteTeamWithoutHistory(ctx context.Context, arg DeleteTeamWi
 }
 
 const findOrganizationByNameOrCode = `-- name: FindOrganizationByNameOrCode :one
-SELECT id, name, code, type, active, created_at, via_organization_id, archived_at, csm_user_id, service_start_date, renewal_date, sla_target FROM organizations
+SELECT id, name, code, type, active, created_at, via_organization_id, archived_at, csm_user_id, service_start_date, renewal_date, sla_target, all_departments FROM organizations
 WHERE active AND (lower(name) = lower($1::text) OR lower(code) = lower($1::text))
 ORDER BY (lower(code) = lower($1::text)) DESC
 LIMIT 1
@@ -267,12 +268,13 @@ func (q *Queries) FindOrganizationByNameOrCode(ctx context.Context, ref string) 
 		&i.ServiceStartDate,
 		&i.RenewalDate,
 		&i.SlaTarget,
+		&i.AllDepartments,
 	)
 	return i, err
 }
 
 const getOrganization = `-- name: GetOrganization :one
-SELECT id, name, code, type, active, created_at, via_organization_id, archived_at, csm_user_id, service_start_date, renewal_date, sla_target FROM organizations WHERE id = $1
+SELECT id, name, code, type, active, created_at, via_organization_id, archived_at, csm_user_id, service_start_date, renewal_date, sla_target, all_departments FROM organizations WHERE id = $1
 `
 
 func (q *Queries) GetOrganization(ctx context.Context, id uuid.UUID) (Organization, error) {
@@ -291,6 +293,7 @@ func (q *Queries) GetOrganization(ctx context.Context, id uuid.UUID) (Organizati
 		&i.ServiceStartDate,
 		&i.RenewalDate,
 		&i.SlaTarget,
+		&i.AllDepartments,
 	)
 	return i, err
 }
@@ -510,6 +513,42 @@ func (q *Queries) ListOrgTicketsForDelete(ctx context.Context, clientID uuid.UUI
 	return items, nil
 }
 
+const listOrganizationDepartments = `-- name: ListOrganizationDepartments :many
+
+SELECT od.organization_id, d.id AS department_id, d.name
+FROM organization_departments od
+JOIN departments d ON d.id = od.department_id
+ORDER BY d.sort_order, d.name
+`
+
+type ListOrganizationDepartmentsRow struct {
+	OrganizationID uuid.UUID `json:"organization_id"`
+	DepartmentID   uuid.UUID `json:"department_id"`
+	Name           string    `json:"name"`
+}
+
+// ===== Departamentos del cliente (spec/16 §3.7, 000080) =====
+// De qué departamentos es cada cliente (si no es de todos).
+func (q *Queries) ListOrganizationDepartments(ctx context.Context) ([]ListOrganizationDepartmentsRow, error) {
+	rows, err := q.db.Query(ctx, listOrganizationDepartments)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOrganizationDepartmentsRow
+	for rows.Next() {
+		var i ListOrganizationDepartmentsRow
+		if err := rows.Scan(&i.OrganizationID, &i.DepartmentID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOrganizationTypes = `-- name: ListOrganizationTypes :many
 SELECT t.code, t.name, t.description, t.is_client, t.system, t.sort_order, t.created_at, (SELECT count(*) FROM organizations o WHERE o.type = t.code AND o.archived_at IS NULL)::bigint AS organizations
 FROM organization_types t
@@ -557,7 +596,7 @@ func (q *Queries) ListOrganizationTypes(ctx context.Context) ([]ListOrganization
 }
 
 const listOrganizations = `-- name: ListOrganizations :many
-SELECT o.id, o.name, o.code, o.type, o.active, o.created_at, o.via_organization_id, o.archived_at, o.csm_user_id, o.service_start_date, o.renewal_date, o.sla_target, v.name AS via_name, l.updated_at AS logo_updated_at
+SELECT o.id, o.name, o.code, o.type, o.active, o.created_at, o.via_organization_id, o.archived_at, o.csm_user_id, o.service_start_date, o.renewal_date, o.sla_target, o.all_departments, v.name AS via_name, l.updated_at AS logo_updated_at
 FROM organizations o
 JOIN organization_types t ON t.code = o.type
 LEFT JOIN organizations v ON v.id = o.via_organization_id
@@ -588,6 +627,7 @@ type ListOrganizationsRow struct {
 	ServiceStartDate  pgtype.Date        `json:"service_start_date"`
 	RenewalDate       pgtype.Date        `json:"renewal_date"`
 	SlaTarget         pgtype.Int4        `json:"sla_target"`
+	AllDepartments    bool               `json:"all_departments"`
 	ViaName           pgtype.Text        `json:"via_name"`
 	LogoUpdatedAt     pgtype.Timestamptz `json:"logo_updated_at"`
 }
@@ -615,6 +655,7 @@ func (q *Queries) ListOrganizations(ctx context.Context, arg ListOrganizationsPa
 			&i.ServiceStartDate,
 			&i.RenewalDate,
 			&i.SlaTarget,
+			&i.AllDepartments,
 			&i.ViaName,
 			&i.LogoUpdatedAt,
 		); err != nil {
@@ -794,6 +835,35 @@ func (q *Queries) RenameTeam(ctx context.Context, arg RenameTeamParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const setOrganizationDepartments = `-- name: SetOrganizationDepartments :one
+WITH upd AS (
+  UPDATE organizations SET all_departments = $1::boolean WHERE id = $2::uuid RETURNING id
+), del AS (
+  DELETE FROM organization_departments od USING upd
+  WHERE od.organization_id = upd.id AND NOT od.department_id = ANY($3::uuid[])
+), ins AS (
+  INSERT INTO organization_departments (organization_id, department_id)
+  SELECT upd.id, d FROM upd, unnest($3::uuid[]) AS d
+  ON CONFLICT DO NOTHING
+)
+SELECT count(*) FROM upd
+`
+
+type SetOrganizationDepartmentsParams struct {
+	AllDepartments bool        `json:"all_departments"`
+	ID             uuid.UUID   `json:"id"`
+	DepartmentIds  []uuid.UUID `json:"department_ids"`
+}
+
+// De todos los departamentos, o de esos (con all, la lista queda vacía). En
+// una sola sentencia: no queda a medias. Devuelve 0 si el cliente no existe.
+func (q *Queries) SetOrganizationDepartments(ctx context.Context, arg SetOrganizationDepartmentsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setOrganizationDepartments, arg.AllDepartments, arg.ID, arg.DepartmentIds)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const setOrganizationLogo = `-- name: SetOrganizationLogo :exec
 INSERT INTO organization_logos (organization_id, logo, logo_type) VALUES ($1, $2, $3)
 ON CONFLICT (organization_id) DO UPDATE SET logo = EXCLUDED.logo, logo_type = EXCLUDED.logo_type, updated_at = now()
@@ -818,7 +888,7 @@ UPDATE organizations SET
   active = COALESCE($5, active),
   via_organization_id = CASE WHEN $6::boolean THEN $7::uuid ELSE via_organization_id END
 WHERE id = $1
-RETURNING id, name, code, type, active, created_at, via_organization_id, archived_at, csm_user_id, service_start_date, renewal_date, sla_target
+RETURNING id, name, code, type, active, created_at, via_organization_id, archived_at, csm_user_id, service_start_date, renewal_date, sla_target, all_departments
 `
 
 type UpdateOrganizationParams struct {
@@ -855,6 +925,7 @@ func (q *Queries) UpdateOrganization(ctx context.Context, arg UpdateOrganization
 		&i.ServiceStartDate,
 		&i.RenewalDate,
 		&i.SlaTarget,
+		&i.AllDepartments,
 	)
 	return i, err
 }

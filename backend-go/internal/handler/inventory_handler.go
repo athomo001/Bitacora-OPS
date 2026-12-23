@@ -55,16 +55,13 @@ func loadInvAccess(ctx context.Context, q *db.Queries) (invAccess, error) {
 		return acc, err
 	}
 	for _, r := range rows {
-		if r.Profile == "gestion" {
-			acc.viewAll = true
-		}
 		if r.AreaID.Valid {
 			acc.areas[uuid.UUID(r.AreaID.Bytes)] = true
 		}
 	}
-	if len(acc.areas) == 0 {
-		acc.viewAll = true
-	}
+	// Todos ven todo el inventario y cada uno edita lo suyo; sin áreas no se
+	// ve nada; el auditor, todo (spec/16 §3.7.4, decisión del dueño 2026-12-23).
+	acc.viewAll = len(acc.areas) > 0 || user.Role == "auditor"
 	leads, err := q.ListLeadAreas(ctx, user.ID)
 	if err != nil {
 		return acc, err
@@ -361,7 +358,7 @@ func (h *InventoryHandler) detail(ctx context.Context, a db.GetInventoryAssetRow
 	}
 	scope, _ := loadTicketScope(ctx, h.Queries)
 	for _, t := range tickets {
-		if scope.canView(t.AreaID, t.RequestedAreaID) {
+		if scope.canView(ticketRef{area: t.AreaID, requested: t.RequestedAreaID, client: t.ClientID, createdBy: t.CreatedBy}) {
 			d.Tickets = append(d.Tickets, assetTicketDTO{ID: t.ID, TicketNumber: t.TicketNumber, Title: t.Title, Status: string(t.Status), Priority: string(t.Priority), CreatedAt: t.CreatedAt.Time})
 		}
 	}

@@ -31,7 +31,7 @@ func (h *EntriesHandler) entryLinks(ctx context.Context, dto *entryDetailDTO, ti
 	if ticketID.Valid {
 		// Solo si quien mira ve ese ticket (su área): no filtra el título de otra (S-46).
 		scope, serr := loadTicketScope(ctx, h.Queries)
-		if t, err := h.Queries.GetTicket(ctx, ticketID.Bytes); err == nil && serr == nil && scope.canView(t.AreaID, t.RequestedAreaID) {
+		if t, err := h.Queries.GetTicket(ctx, ticketID.Bytes); err == nil && serr == nil && scope.canView(ticketRef{area: t.AreaID, requested: t.RequestedAreaID, client: t.ClientID, createdBy: t.CreatedBy}) {
 			dto.Ticket = &entryTicketDTO{ID: t.ID, Number: t.TicketNumber, Title: t.Title}
 		}
 	}

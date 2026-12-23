@@ -60,6 +60,7 @@ func (a *app) usersRoutes(mux *http.ServeMux) {
 	mux.Handle("PUT /api/departments/{id}/leads", a.admin(a.departmentsHandler.SetLeads))
 	mux.Handle("DELETE /api/departments/{id}", a.admin(a.departmentsHandler.Delete))
 	mux.Handle("GET /api/departments/csm-people", a.admin(a.departmentsHandler.CSMPeople))
+	mux.Handle("PUT /api/departments/csm-all", a.admin(a.departmentsHandler.SetCSMAll))
 	mux.Handle("PUT /api/departments/{id}/csms", a.admin(a.departmentsHandler.SetCSMs))
 	mux.Handle("POST /api/areas", a.admin(a.areasHandler.Create))
 	mux.Handle("PATCH /api/areas/{code}", a.admin(a.areasHandler.Patch))

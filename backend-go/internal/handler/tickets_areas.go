@@ -19,8 +19,11 @@ import (
 // del área que lo resuelve y recuerda el área que lo pidió:
 //   - quien es de un área trabaja los tickets de su cola y ve (y comenta)
 //     los que su área pidió a otras;
-//   - el administrador y el perfil Gestión (CSM) ven y trabajan todos;
-//   - quien todavía no tiene grupos ni áreas sigue viendo todo, como antes.
+//   - el administrador y el auditor (este, solo mirando) ven todos;
+//   - el perfil Gestión (CSM) ve y trabaja los de las áreas de su alcance
+//     («todo», o sus departamentos y áreas) y mira los de sus clientes;
+//   - quien no tiene áreas no ve nada, salvo los tickets que creó (spec/16
+//     §3.7, decisión del dueño 2026-12-23; antes veía todo).
 
 const (
 	areaSOCID = "a0000000-0000-4000-8000-000000000001"
@@ -32,13 +35,20 @@ type ticketScope struct {
 	all bool
 	// readOnly: auditor o invitado; ve lo mismo, no trabaja ninguno.
 	readOnly bool
-	areas    map[uuid.UUID]bool
+	// areas: sus colas (las de sus grupos); work: las que trabaja (sus colas
+	// y, para Gestión, las de su alcance).
+	areas map[uuid.UUID]bool
+	work  map[uuid.UUID]bool
+	// me: ve siempre los tickets que creó; clients: los clientes que la CSM
+	// tiene a cargo (mira sus tickets en cualquier área).
+	me      uuid.UUID
+	clients map[uuid.UUID]bool
 }
 
 func loadTicketScope(ctx context.Context, q *db.Queries) (ticketScope, error) {
 	user, _ := middleware.UserFromContext(ctx)
-	s := ticketScope{areas: map[uuid.UUID]bool{}, readOnly: user.ReadOnly()}
-	if user.Role == "admin" {
+	s := ticketScope{areas: map[uuid.UUID]bool{}, work: map[uuid.UUID]bool{}, clients: map[uuid.UUID]bool{}, me: user.ID, readOnly: user.ReadOnly()}
+	if user.Role == "admin" || user.Role == "auditor" {
 		s.all = true
 		return s, nil
 	}
@@ -46,42 +56,81 @@ func loadTicketScope(ctx context.Context, q *db.Queries) (ticketScope, error) {
 	if err != nil {
 		return s, err
 	}
+	gestion := false
 	for _, r := range rows {
-		if r.Profile == "gestion" {
-			s.all = true
-		}
+		gestion = gestion || r.Profile == "gestion"
 		if r.AreaID.Valid {
 			s.areas[uuid.UUID(r.AreaID.Bytes)] = true
+			s.work[uuid.UUID(r.AreaID.Bytes)] = true
 		}
 	}
-	if len(s.areas) == 0 {
-		s.all = true // sin áreas todavía: como antes del 9.1
+	if !gestion {
+		return s, nil
 	}
-	return s, nil
+	scope, err := loadManagementScope(ctx, q, user.ID)
+	if err != nil {
+		return s, err
+	}
+	if scope == nil {
+		s.all = true
+		return s, nil
+	}
+	for a := range scope {
+		s.work[a] = true
+	}
+	clients, err := q.ListClientsOfCSM(ctx, pgtype.UUID{Bytes: user.ID, Valid: true})
+	for _, c := range clients {
+		s.clients[c] = true
+	}
+	return s, err
 }
 
-// visible: las áreas para filtrar (nil = todas).
+// visible: las áreas para filtrar (nil = todas); con visibleUser y
+// visibleClients completa el filtro de las consultas de tickets.
 func (s ticketScope) visible() []uuid.UUID {
 	if s.all {
 		return nil
 	}
-	return s.list()
+	return uuidKeys(s.work)
 }
 
-func (s ticketScope) list() []uuid.UUID {
-	out := make([]uuid.UUID, 0, len(s.areas))
-	for id := range s.areas {
+func (s ticketScope) visibleUser() pgtype.UUID { return pgtype.UUID{Bytes: s.me, Valid: !s.all} }
+
+func (s ticketScope) visibleClients() []uuid.UUID {
+	if s.all {
+		return nil
+	}
+	return uuidKeys(s.clients)
+}
+
+func uuidKeys(m map[uuid.UUID]bool) []uuid.UUID {
+	out := make([]uuid.UUID, 0, len(m))
+	for id := range m {
 		out = append(out, id)
 	}
 	return out
 }
 
-func (s ticketScope) canView(area, requested uuid.UUID) bool {
-	return s.all || s.areas[area] || s.areas[requested]
+func (s ticketScope) list() []uuid.UUID { return uuidKeys(s.areas) }
+
+// canView: el ticket está en sus áreas (cola o pedido), lo creó o es de un
+// cliente a su cargo.
+func (s ticketScope) canView(t ticketRef) bool {
+	return s.all || s.work[t.area] || s.work[t.requested] || (t.createdBy.Valid && t.createdBy.Bytes == s.me) || s.clients[t.client]
 }
 
 func (s ticketScope) canWork(area uuid.UUID) bool {
-	return !s.readOnly && (s.all || s.areas[area])
+	return !s.readOnly && (s.all || s.work[area])
+}
+
+// ticketRef: lo que decide quién ve un ticket.
+type ticketRef struct {
+	area, requested, client uuid.UUID
+	createdBy               pgtype.UUID
+}
+
+func refOf(t db.Ticket) ticketRef {
+	return ticketRef{area: t.AreaID, requested: t.RequestedAreaID, client: t.ClientID, createdBy: t.CreatedBy}
 }
 
 // viewOnlyRequest: lo que puede hacer el área que pidió un ticket sin
@@ -113,7 +162,7 @@ func (h *TicketsHandler) requireTicketAccess(w http.ResponseWriter, r *http.Requ
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo revisar el acceso al ticket")
 		return false
 	}
-	if !scope.canView(t.AreaID, t.RequestedAreaID) {
+	if !scope.canView(ticketRef{area: t.AreaID, requested: t.RequestedAreaID, client: t.ClientID, createdBy: t.CreatedBy}) {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "ticket no encontrado")
 		return false
 	}
@@ -138,7 +187,7 @@ func (h *TicketsHandler) allowTicket(w http.ResponseWriter, r *http.Request, q *
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo revisar el acceso al ticket")
 		return false
 	}
-	if !scope.canView(t.AreaID, t.RequestedAreaID) {
+	if !scope.canView(refOf(t)) {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "ticket no encontrado")
 		return false
 	}

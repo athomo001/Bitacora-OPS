@@ -15,9 +15,9 @@ func TestSoloLectura_SinBanderasDeAccion(t *testing.T) {
 	area, me := uuid.New(), uuid.New()
 	mine := pgtype.UUID{Bytes: me, Valid: true}
 	for _, readOnly := range []bool{false, true} {
-		scope := ticketScope{areas: map[uuid.UUID]bool{area: true}, readOnly: readOnly}
-		if !scope.canView(area, uuid.Nil) || scope.canWork(area) == readOnly {
-			t.Errorf("ticket, solo lectura = %v: ver %v, trabajar %v", readOnly, scope.canView(area, uuid.Nil), scope.canWork(area))
+		scope := ticketScope{areas: map[uuid.UUID]bool{area: true}, work: map[uuid.UUID]bool{area: true}, readOnly: readOnly}
+		if !scope.canView(ticketRef{area: area}) || scope.canWork(area) == readOnly {
+			t.Errorf("ticket, solo lectura = %v: ver %v, trabajar %v", readOnly, scope.canView(ticketRef{area: area}), scope.canWork(area))
 		}
 		u := agendaUser{id: me, readOnly: readOnly}
 		if u.canEditTask(db.ListAgendaTasksRow{CreatedBy: mine}) == readOnly {

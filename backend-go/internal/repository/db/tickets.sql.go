@@ -100,10 +100,11 @@ WHERE ($1::ticket_type IS NULL OR t.ticket_type = $1::ticket_type)
   AND ($5::uuid IS NULL OR t.client_id = $5::uuid)
   AND ($6::text IS NULL OR t.ticket_number ILIKE '%' || $6::text || '%' OR t.title ILIKE '%' || $6::text || '%')
   AND (NOT $7::bool OR t.status NOT IN ('resolved', 'closed', 'cancelled'))
-  AND ($8::uuid[] IS NULL OR t.area_id = ANY($8::uuid[]) OR t.requested_area_id = ANY($8::uuid[]))
-  AND ($9::uuid[] IS NULL OR t.area_id = ANY($9::uuid[]))
-  AND ($10::uuid[] IS NULL OR (t.requested_area_id = ANY($10::uuid[]) AND NOT t.area_id = ANY($10::uuid[])))
-  AND ($11::text IS NULL OR t.source = $11::text)
+  AND ($8::uuid[] IS NULL OR t.area_id = ANY($8::uuid[]) OR t.requested_area_id = ANY($8::uuid[])
+       OR t.created_by = $9::uuid OR t.client_id = ANY($10::uuid[]))
+  AND ($11::uuid[] IS NULL OR t.area_id = ANY($11::uuid[]))
+  AND ($12::uuid[] IS NULL OR (t.requested_area_id = ANY($12::uuid[]) AND NOT t.area_id = ANY($12::uuid[])))
+  AND ($13::text IS NULL OR t.source = $13::text)
   AND NOT t.glpi_deleted
 `
 
@@ -116,6 +117,8 @@ type CountTicketsViewParams struct {
 	Q              pgtype.Text      `json:"q"`
 	OpenOnly       bool             `json:"open_only"`
 	VisibleAreas   []uuid.UUID      `json:"visible_areas"`
+	VisibleUser    pgtype.UUID      `json:"visible_user"`
+	VisibleClients []uuid.UUID      `json:"visible_clients"`
 	QueueAreas     []uuid.UUID      `json:"queue_areas"`
 	AskedAreas     []uuid.UUID      `json:"asked_areas"`
 	Source         pgtype.Text      `json:"source"`
@@ -131,6 +134,8 @@ func (q *Queries) CountTicketsView(ctx context.Context, arg CountTicketsViewPara
 		arg.Q,
 		arg.OpenOnly,
 		arg.VisibleAreas,
+		arg.VisibleUser,
+		arg.VisibleClients,
 		arg.QueueAreas,
 		arg.AskedAreas,
 		arg.Source,
@@ -573,13 +578,15 @@ func (q *Queries) GetTicket(ctx context.Context, id uuid.UUID) (Ticket, error) {
 }
 
 const getTicketAreas = `-- name: GetTicketAreas :one
-SELECT area_id, requested_area_id, source FROM tickets WHERE id = $1
+SELECT area_id, requested_area_id, source, created_by, client_id FROM tickets WHERE id = $1
 `
 
 type GetTicketAreasRow struct {
-	AreaID          uuid.UUID `json:"area_id"`
-	RequestedAreaID uuid.UUID `json:"requested_area_id"`
-	Source          string    `json:"source"`
+	AreaID          uuid.UUID   `json:"area_id"`
+	RequestedAreaID uuid.UUID   `json:"requested_area_id"`
+	Source          string      `json:"source"`
+	CreatedBy       pgtype.UUID `json:"created_by"`
+	ClientID        uuid.UUID   `json:"client_id"`
 }
 
 // Tickets por área (000039): de qué cola es y qué área lo pidió; source:
@@ -587,7 +594,13 @@ type GetTicketAreasRow struct {
 func (q *Queries) GetTicketAreas(ctx context.Context, id uuid.UUID) (GetTicketAreasRow, error) {
 	row := q.db.QueryRow(ctx, getTicketAreas, id)
 	var i GetTicketAreasRow
-	err := row.Scan(&i.AreaID, &i.RequestedAreaID, &i.Source)
+	err := row.Scan(
+		&i.AreaID,
+		&i.RequestedAreaID,
+		&i.Source,
+		&i.CreatedBy,
+		&i.ClientID,
+	)
 	return i, err
 }
 
@@ -1499,13 +1512,14 @@ WHERE ($1::ticket_type IS NULL OR t.ticket_type = $1::ticket_type)
   AND ($5::uuid IS NULL OR t.client_id = $5::uuid)
   AND ($6::text IS NULL OR t.ticket_number ILIKE '%' || $6::text || '%' OR t.title ILIKE '%' || $6::text || '%')
   AND (NOT $7::bool OR t.status NOT IN ('resolved', 'closed', 'cancelled'))
-  AND ($8::uuid[] IS NULL OR t.area_id = ANY($8::uuid[]) OR t.requested_area_id = ANY($8::uuid[]))
-  AND ($9::uuid[] IS NULL OR t.area_id = ANY($9::uuid[]))
-  AND ($10::uuid[] IS NULL OR (t.requested_area_id = ANY($10::uuid[]) AND NOT t.area_id = ANY($10::uuid[])))
-  AND ($11::text IS NULL OR t.source = $11::text)
+  AND ($8::uuid[] IS NULL OR t.area_id = ANY($8::uuid[]) OR t.requested_area_id = ANY($8::uuid[])
+       OR t.created_by = $9::uuid OR t.client_id = ANY($10::uuid[]))
+  AND ($11::uuid[] IS NULL OR t.area_id = ANY($11::uuid[]))
+  AND ($12::uuid[] IS NULL OR (t.requested_area_id = ANY($12::uuid[]) AND NOT t.area_id = ANY($12::uuid[])))
+  AND ($13::text IS NULL OR t.source = $13::text)
   AND NOT t.glpi_deleted
 ORDER BY (t.status IN ('resolved', 'closed', 'cancelled')), t.priority, t.updated_at DESC
-LIMIT $13 OFFSET $12
+LIMIT $15 OFFSET $14
 `
 
 type ListTicketsViewParams struct {
@@ -1517,6 +1531,8 @@ type ListTicketsViewParams struct {
 	Q              pgtype.Text      `json:"q"`
 	OpenOnly       bool             `json:"open_only"`
 	VisibleAreas   []uuid.UUID      `json:"visible_areas"`
+	VisibleUser    pgtype.UUID      `json:"visible_user"`
+	VisibleClients []uuid.UUID      `json:"visible_clients"`
 	QueueAreas     []uuid.UUID      `json:"queue_areas"`
 	AskedAreas     []uuid.UUID      `json:"asked_areas"`
 	Source         pgtype.Text      `json:"source"`
@@ -1553,6 +1569,8 @@ func (q *Queries) ListTicketsView(ctx context.Context, arg ListTicketsViewParams
 		arg.Q,
 		arg.OpenOnly,
 		arg.VisibleAreas,
+		arg.VisibleUser,
+		arg.VisibleClients,
 		arg.QueueAreas,
 		arg.AskedAreas,
 		arg.Source,
@@ -2090,13 +2108,16 @@ SELECT
   count(*) FILTER (WHERE resolved_at >= $2::timestamptz)::bigint AS resolved_today_count
 FROM tickets
 WHERE NOT glpi_deleted
-  AND ($3::uuid[] IS NULL OR area_id = ANY($3::uuid[]) OR requested_area_id = ANY($3::uuid[]))
+  AND ($3::uuid[] IS NULL OR area_id = ANY($3::uuid[]) OR requested_area_id = ANY($3::uuid[])
+       OR created_by = $4::uuid OR client_id = ANY($5::uuid[]))
 `
 
 type TicketQueueSummaryParams struct {
-	Now           pgtype.Timestamptz `json:"now"`
-	ResolvedSince pgtype.Timestamptz `json:"resolved_since"`
-	VisibleAreas  []uuid.UUID        `json:"visible_areas"`
+	Now            pgtype.Timestamptz `json:"now"`
+	ResolvedSince  pgtype.Timestamptz `json:"resolved_since"`
+	VisibleAreas   []uuid.UUID        `json:"visible_areas"`
+	VisibleUser    pgtype.UUID        `json:"visible_user"`
+	VisibleClients []uuid.UUID        `json:"visible_clients"`
 }
 
 type TicketQueueSummaryRow struct {
@@ -2109,7 +2130,13 @@ type TicketQueueSummaryRow struct {
 // Resumen de la cola para la cabecera. "Vencido" = abierto, no en pausa y
 // pasado el vencimiento real (pactado + pausas acumuladas), igual que tickets.ResolutionClock.
 func (q *Queries) TicketQueueSummary(ctx context.Context, arg TicketQueueSummaryParams) (TicketQueueSummaryRow, error) {
-	row := q.db.QueryRow(ctx, ticketQueueSummary, arg.Now, arg.ResolvedSince, arg.VisibleAreas)
+	row := q.db.QueryRow(ctx, ticketQueueSummary,
+		arg.Now,
+		arg.ResolvedSince,
+		arg.VisibleAreas,
+		arg.VisibleUser,
+		arg.VisibleClients,
+	)
 	var i TicketQueueSummaryRow
 	err := row.Scan(
 		&i.OpenCount,

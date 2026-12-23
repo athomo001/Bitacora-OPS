@@ -97,6 +97,8 @@ type Querier interface {
 	ClearEscalationPoolMembers(ctx context.Context, poolID uuid.UUID) error
 	ClearGroupAreas(ctx context.Context, permissionGroupID uuid.UUID) error
 	ClearGroupMembers(ctx context.Context, permissionGroupID uuid.UUID) error
+	// Solo de esas personas (las CSM marcadas): Gestión sin marca conserva su «todo».
+	ClearManagementScopeAll(ctx context.Context, userIds []uuid.UUID) error
 	ClearPasswordResetToken(ctx context.Context, id uuid.UUID) error
 	// A lo sumo un canal preferido por dueño (índice único parcial del esquema):
 	// marcar uno nuevo desmarca el anterior.
@@ -612,6 +614,8 @@ type Querier interface {
 	GuardSlugTaken(ctx context.Context, slug string) (bool, error)
 	HasAcceptedPrivacy(ctx context.Context, arg HasAcceptedPrivacyParams) (bool, error)
 	HasClientAlertAck(ctx context.Context, arg HasClientAlertAckParams) (bool, error)
+	// La CSM ve todo (fila sin departamento ni área, 000080).
+	HasManagementScopeAll(ctx context.Context, userID uuid.UUID) (bool, error)
 	// Carga masiva por CSV (10g): entradas históricas con su fecha y autor reales.
 	ImportEntry(ctx context.Context, arg ImportEntryParams) error
 	// Importar no pisa lo que el admin ya cargó a mano.
@@ -778,6 +782,8 @@ type Querier interface {
 	ListClientServiceIDs(ctx context.Context, organizationID uuid.UUID) ([]uuid.UUID, error)
 	// Línea de tiempo del cliente: tickets, acciones, envíos, metas y plantillas.
 	ListClientTimeline(ctx context.Context, clientID uuid.UUID) ([]ListClientTimelineRow, error)
+	// Los clientes que la CSM tiene a cargo: mira sus tickets en cualquier área.
+	ListClientsOfCSM(ctx context.Context, csmUserID pgtype.UUID) ([]uuid.UUID, error)
 	// Los clientes que atienden esas áreas (tienen tickets en ellas): los que ve
 	// una CSM con alcance, además de los suyos.
 	ListClientsWithTicketsInAreas(ctx context.Context, areaIds []uuid.UUID) ([]uuid.UUID, error)
@@ -931,7 +937,9 @@ type Querier interface {
 	// próxima acción. late_before: una pendiente con fecha anterior está
 	// atrasada (hoy, o mañana si ya terminó el horario hábil).
 	ListManagementClients(ctx context.Context, arg ListManagementClientsParams) ([]ListManagementClientsRow, error)
-	// Las áreas que ve una CSM con alcance (por sus departamentos o áreas).
+	ListManagementScopeAllUsers(ctx context.Context) ([]uuid.UUID, error)
+	// Las áreas que ve una CSM con alcance (por sus departamentos o áreas). La
+	// fila «todo» no entra acá: la mira HasManagementScopeAll.
 	ListManagementScopeAreas(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	ListManagementScopes(ctx context.Context) ([]ManagementScope, error)
 	// Mapa: los equipos activos con coordenadas propias (o de su grupo), de las
@@ -992,6 +1000,9 @@ type Querier interface {
 	ListOrgServicesForDelete(ctx context.Context, organizationID uuid.UUID) ([]ListOrgServicesForDeleteRow, error)
 	ListOrgTeamsForDelete(ctx context.Context, organizationID pgtype.UUID) ([]ListOrgTeamsForDeleteRow, error)
 	ListOrgTicketsForDelete(ctx context.Context, clientID uuid.UUID) ([]ListOrgTicketsForDeleteRow, error)
+	// ===== Departamentos del cliente (spec/16 §3.7, 000080) =====
+	// De qué departamentos es cada cliente (si no es de todos).
+	ListOrganizationDepartments(ctx context.Context) ([]ListOrganizationDepartmentsRow, error)
 	ListOrganizationTypes(ctx context.Context) ([]ListOrganizationTypesRow, error)
 	// clients_only: los de tipos que cuentan como cliente (Cliente, Mandante…).
 	ListOrganizations(ctx context.Context, arg ListOrganizationsParams) ([]ListOrganizationsRow, error)
@@ -1457,6 +1468,9 @@ type Querier interface {
 	SetModuleFlags(ctx context.Context, arg SetModuleFlagsParams) error
 	SetOccurrenceHolder(ctx context.Context, arg SetOccurrenceHolderParams) error
 	SetOccurrenceSteps(ctx context.Context, arg SetOccurrenceStepsParams) error
+	// De todos los departamentos, o de esos (con all, la lista queda vacía). En
+	// una sola sentencia: no queda a medias. Devuelve 0 si el cliente no existe.
+	SetOrganizationDepartments(ctx context.Context, arg SetOrganizationDepartmentsParams) (int64, error)
 	SetOrganizationLogo(ctx context.Context, arg SetOrganizationLogoParams) error
 	SetPasswordMinLength(ctx context.Context, passwordMinLength int16) (int16, error)
 	SetPasswordResetToken(ctx context.Context, arg SetPasswordResetTokenParams) error

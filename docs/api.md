@@ -524,6 +524,7 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `POST` | `/api/organizations` | Admin |
 | `PATCH` | `/api/organizations/{id}` | Admin |
 | `DELETE` | `/api/organizations/{id}` | Admin |
+| `PUT` | `/api/organizations/{id}/departments` | Admin — de todos los departamentos (`all`) o de los que lo atienden (`departmentIds`) |
 | `GET` | `/api/organizations/{id}/dependents` | Admin |
 | `GET` | `/api/organizations/{id}/logo` | Sesión |
 | `PUT` | `/api/organizations/{id}/logo` | Admin |
@@ -661,6 +662,7 @@ Spec/16 §4.4 (9.4). Ven Gestión el perfil Gestión, las jefaturas y el admin; 
 | `GET` | `/api/management/meta` | Gestión — objetivo del SLA, CSM posibles, las personas a las que el usuario puede ponerles metas y las áreas (para las metas por área; no dependen de la Ticketera) |
 | `PUT` | `/api/management/settings` | Admin — `{slaTarget}` (50 a 100) |
 | `GET` | `/api/departments/csm-people` | Admin — quienes están marcados como CSM (permiso extra `csm`) |
+| `PUT` | `/api/departments/csm-all` | Admin — las CSM que ven todos los departamentos (`ids`); sin alcance, una CSM no ve nada |
 | `PUT` | `/api/departments/{id}/csms` | Admin — `{csms: [{id, areas}]}`: las CSM del departamento y a qué áreas va cada una (vacío = todas) |
 | `GET` | `/api/management/clients` | Gestión — la cartera: semáforo calculado (`health: {state, reasons, tickets, contact, keyTasks}`), CSM, renovación y próxima acción |
 | `GET` | `/api/management/clients/{id}` | Gestión — la ficha: cifras del mes, tickets abiertos con su SLA, acciones, metas, comunicaciones, línea de tiempo y pasos de la renovación |

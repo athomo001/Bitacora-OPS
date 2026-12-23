@@ -805,7 +805,7 @@ func (h *ManagementHandler) TicketActions(w http.ResponseWriter, r *http.Request
 		mgmtFail(w, r)
 		return
 	}
-	if err != nil || !scope.canView(t.AreaID, t.RequestedAreaID) || (u.limited() && !u.seesArea(t.AreaID)) {
+	if err != nil || !scope.canView(ticketRef{area: t.AreaID, requested: t.RequestedAreaID, client: t.ClientID, createdBy: t.CreatedBy}) || (u.limited() && !u.seesArea(t.AreaID)) {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "ticket no encontrado")
 		return
 	}

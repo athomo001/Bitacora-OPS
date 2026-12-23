@@ -105,7 +105,8 @@ WHERE (sqlc.narg('ticket_type')::ticket_type IS NULL OR t.ticket_type = sqlc.nar
   AND (sqlc.narg('client_id')::uuid IS NULL OR t.client_id = sqlc.narg('client_id')::uuid)
   AND (sqlc.narg('q')::text IS NULL OR t.ticket_number ILIKE '%' || sqlc.narg('q')::text || '%' OR t.title ILIKE '%' || sqlc.narg('q')::text || '%')
   AND (NOT sqlc.arg('open_only')::bool OR t.status NOT IN ('resolved', 'closed', 'cancelled'))
-  AND (sqlc.narg('visible_areas')::uuid[] IS NULL OR t.area_id = ANY(sqlc.narg('visible_areas')::uuid[]) OR t.requested_area_id = ANY(sqlc.narg('visible_areas')::uuid[]))
+  AND (sqlc.narg('visible_areas')::uuid[] IS NULL OR t.area_id = ANY(sqlc.narg('visible_areas')::uuid[]) OR t.requested_area_id = ANY(sqlc.narg('visible_areas')::uuid[])
+       OR t.created_by = sqlc.narg('visible_user')::uuid OR t.client_id = ANY(sqlc.narg('visible_clients')::uuid[]))
   AND (sqlc.narg('queue_areas')::uuid[] IS NULL OR t.area_id = ANY(sqlc.narg('queue_areas')::uuid[]))
   AND (sqlc.narg('asked_areas')::uuid[] IS NULL OR (t.requested_area_id = ANY(sqlc.narg('asked_areas')::uuid[]) AND NOT t.area_id = ANY(sqlc.narg('asked_areas')::uuid[])))
   AND (sqlc.narg('source')::text IS NULL OR t.source = sqlc.narg('source')::text)
@@ -122,7 +123,8 @@ WHERE (sqlc.narg('ticket_type')::ticket_type IS NULL OR t.ticket_type = sqlc.nar
   AND (sqlc.narg('client_id')::uuid IS NULL OR t.client_id = sqlc.narg('client_id')::uuid)
   AND (sqlc.narg('q')::text IS NULL OR t.ticket_number ILIKE '%' || sqlc.narg('q')::text || '%' OR t.title ILIKE '%' || sqlc.narg('q')::text || '%')
   AND (NOT sqlc.arg('open_only')::bool OR t.status NOT IN ('resolved', 'closed', 'cancelled'))
-  AND (sqlc.narg('visible_areas')::uuid[] IS NULL OR t.area_id = ANY(sqlc.narg('visible_areas')::uuid[]) OR t.requested_area_id = ANY(sqlc.narg('visible_areas')::uuid[]))
+  AND (sqlc.narg('visible_areas')::uuid[] IS NULL OR t.area_id = ANY(sqlc.narg('visible_areas')::uuid[]) OR t.requested_area_id = ANY(sqlc.narg('visible_areas')::uuid[])
+       OR t.created_by = sqlc.narg('visible_user')::uuid OR t.client_id = ANY(sqlc.narg('visible_clients')::uuid[]))
   AND (sqlc.narg('queue_areas')::uuid[] IS NULL OR t.area_id = ANY(sqlc.narg('queue_areas')::uuid[]))
   AND (sqlc.narg('asked_areas')::uuid[] IS NULL OR (t.requested_area_id = ANY(sqlc.narg('asked_areas')::uuid[]) AND NOT t.area_id = ANY(sqlc.narg('asked_areas')::uuid[])))
   AND (sqlc.narg('source')::text IS NULL OR t.source = sqlc.narg('source')::text)
@@ -139,7 +141,8 @@ SELECT
   count(*) FILTER (WHERE resolved_at >= sqlc.arg('resolved_since')::timestamptz)::bigint AS resolved_today_count
 FROM tickets
 WHERE NOT glpi_deleted
-  AND (sqlc.narg('visible_areas')::uuid[] IS NULL OR area_id = ANY(sqlc.narg('visible_areas')::uuid[]) OR requested_area_id = ANY(sqlc.narg('visible_areas')::uuid[]));
+  AND (sqlc.narg('visible_areas')::uuid[] IS NULL OR area_id = ANY(sqlc.narg('visible_areas')::uuid[]) OR requested_area_id = ANY(sqlc.narg('visible_areas')::uuid[])
+       OR created_by = sqlc.narg('visible_user')::uuid OR client_id = ANY(sqlc.narg('visible_clients')::uuid[]));
 
 -- name: GetTicketView :one
 SELECT sqlc.embed(t), o.name AS client_name, tm.name AS team_name, u.username AS assignee_username,
@@ -315,7 +318,7 @@ UPDATE tickets SET asset_id = sqlc.narg('asset_id'), territorial_unit_id = sqlc.
 -- name: GetTicketAreas :one
 -- Tickets por área (000039): de qué cola es y qué área lo pidió; source:
 -- los de GLPI son solo para mirar (spec/18).
-SELECT area_id, requested_area_id, source FROM tickets WHERE id = $1;
+SELECT area_id, requested_area_id, source, created_by, client_id FROM tickets WHERE id = $1;
 
 -- name: DeriveTicket :exec
 -- Derivar a otra área: entra a esa cola como nuevo, sin equipo ni responsable.

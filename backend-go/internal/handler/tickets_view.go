@@ -269,7 +269,7 @@ func (h *TicketsHandler) List(w http.ResponseWriter, r *http.Request) {
 		Status:     db.NullTicketStatus{TicketStatus: db.TicketStatus(q.Get("status")), Valid: q.Get("status") != ""},
 		Q:          queryText(q.Get("q")), OpenOnly: q.Get("openOnly") == "true",
 		PageSize: int32(size), PageOffset: int32((page - 1) * size),
-		VisibleAreas: scope.visible(),
+		VisibleAreas: scope.visible(), VisibleUser: scope.visibleUser(), VisibleClients: scope.visibleClients(),
 	}
 	// ?source=app | glpi: dónde nació (spec/18).
 	if src := q.Get("source"); src == "app" || src == ticketSourceGlpi {
@@ -295,13 +295,13 @@ func (h *TicketsHandler) List(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, 500, "internal-error", "no se pudieron listar los tickets")
 		return
 	}
-	total, err := h.Queries.CountTicketsView(ctx, db.CountTicketsViewParams{TicketType: params.TicketType, Scope: params.Scope, Status: params.Status, AssignedTeamID: params.AssignedTeamID, ClientID: params.ClientID, Q: params.Q, OpenOnly: params.OpenOnly, VisibleAreas: params.VisibleAreas, QueueAreas: params.QueueAreas, AskedAreas: params.AskedAreas, Source: params.Source})
+	total, err := h.Queries.CountTicketsView(ctx, db.CountTicketsViewParams{TicketType: params.TicketType, Scope: params.Scope, Status: params.Status, AssignedTeamID: params.AssignedTeamID, ClientID: params.ClientID, Q: params.Q, OpenOnly: params.OpenOnly, VisibleAreas: params.VisibleAreas, VisibleUser: params.VisibleUser, VisibleClients: params.VisibleClients, QueueAreas: params.QueueAreas, AskedAreas: params.AskedAreas, Source: params.Source})
 	if err != nil {
 		problemdetails.Write(w, r, 500, "internal-error", "no se pudo contar los tickets")
 		return
 	}
 	now := h.now()
-	summary, err := h.Queries.TicketQueueSummary(ctx, db.TicketQueueSummaryParams{Now: pgtype.Timestamptz{Time: now, Valid: true}, ResolvedSince: pgtype.Timestamptz{Time: startOfDay(now), Valid: true}, VisibleAreas: scope.visible()})
+	summary, err := h.Queries.TicketQueueSummary(ctx, db.TicketQueueSummaryParams{Now: pgtype.Timestamptz{Time: now, Valid: true}, ResolvedSince: pgtype.Timestamptz{Time: startOfDay(now), Valid: true}, VisibleAreas: params.VisibleAreas, VisibleUser: params.VisibleUser, VisibleClients: params.VisibleClients})
 	if err != nil {
 		problemdetails.Write(w, r, 500, "internal-error", "no se pudo resumir la cola")
 		return

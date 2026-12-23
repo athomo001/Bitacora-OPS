@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/audit"
+	"github.com/athomo001/Bitacora-OPS/backend-go/internal/middleware"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository/db"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -79,9 +80,11 @@ func TestMap_PuntosYDetalle(t *testing.T) {
 	}
 
 	h := &MapHandler{Queries: q, AuditLog: audit.NewLogger(&recordedAudit{}, slog.Default())}
+	// Quien no tiene áreas no ve tickets; el admin los ve todos.
+	adminCtx := middleware.WithUser(ctx, middleware.AuthenticatedUser{ID: user, Role: "admin"})
 
 	w := httptest.NewRecorder()
-	h.Points(w, httptest.NewRequest("GET", "/api/map/points", nil))
+	h.Points(w, httptest.NewRequest("GET", "/api/map/points", nil).WithContext(adminCtx))
 	if w.Code != 200 {
 		t.Fatalf("points: %d %s", w.Code, w.Body)
 	}
@@ -114,7 +117,7 @@ func TestMap_PuntosYDetalle(t *testing.T) {
 		t.Error("una localidad sin coordenadas no va en el mapa")
 	}
 
-	r := httptest.NewRequest("GET", "/api/map/units/x", nil)
+	r := httptest.NewRequest("GET", "/api/map/units/x", nil).WithContext(adminCtx)
 	r.SetPathValue("id", zone.String())
 	w = httptest.NewRecorder()
 	h.Unit(w, r)
@@ -141,7 +144,7 @@ func TestMap_PuntosYDetalle(t *testing.T) {
 		t.Fatal(err)
 	}
 	w = httptest.NewRecorder()
-	h.Points(w, httptest.NewRequest("GET", "/api/map/points", nil))
+	h.Points(w, httptest.NewRequest("GET", "/api/map/points", nil).WithContext(adminCtx))
 	points.Data = nil
 	_ = json.Unmarshal(w.Body.Bytes(), &points)
 	for _, p := range points.Data {
@@ -150,7 +153,7 @@ func TestMap_PuntosYDetalle(t *testing.T) {
 		}
 	}
 
-	r = httptest.NewRequest("GET", "/api/map/units/x", nil)
+	r = httptest.NewRequest("GET", "/api/map/units/x", nil).WithContext(adminCtx)
 	r.SetPathValue("id", uuid.NewString())
 	w = httptest.NewRecorder()
 	h.Unit(w, r)

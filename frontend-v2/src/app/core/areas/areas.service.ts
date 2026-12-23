@@ -35,6 +35,12 @@ export interface AreaUsage {
 }
 
 /** Un departamento (spec/16 §3.5.1): agrupa áreas, con su jefatura y las que comparten equipo. */
+export interface CsmPerson {
+  id: string;
+  name: string;
+  all?: boolean;
+}
+
 export interface Department {
   id: string;
   name: string;
@@ -164,9 +170,14 @@ export class AreasService {
     await firstValueFrom(this.http.delete(`/api/departments/${id}`));
   }
 
-  /** Quienes están marcados como CSM (Usuarios y grupos → permisos extra). */
-  async csmPeople(): Promise<{ id: string; name: string }[]> {
-    return (await firstValueFrom(this.http.get<ApiEnvelope<{ id: string; name: string }[]>>('/api/departments/csm-people'))).data;
+  /** Quienes están marcados como CSM (Usuarios y grupos → permisos extra); all: ve todos los departamentos. */
+  async csmPeople(): Promise<CsmPerson[]> {
+    return (await firstValueFrom(this.http.get<ApiEnvelope<CsmPerson[]>>('/api/departments/csm-people'))).data;
+  }
+
+  /** Las CSM que ven todos los departamentos (las demás, lo asignado en cada uno). */
+  async setCSMAll(ids: string[]): Promise<CsmPerson[]> {
+    return (await firstValueFrom(this.http.put<ApiEnvelope<CsmPerson[]>>('/api/departments/csm-all', { ids }))).data;
   }
 
   /** Las CSM del departamento y a qué áreas va cada una (vacío = todas). */
