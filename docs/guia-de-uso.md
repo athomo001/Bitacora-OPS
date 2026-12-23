@@ -179,7 +179,7 @@ Si una localidad tiene varias cosas, el punto toma el color más grave y la list
 
 ## Inventario
 
-Los equipos de tu área (dueña o responsable): servidores, computadores, equipos de red, enlaces, sitios… El admin y el perfil Gestión ven todos («Todas»).
+Servidores, computadores, equipos de red, enlaces, sitios… **Todos los que tienen un área ven todo el inventario** («Mi área» muestra los de tu área, dueña o responsable; «Todas», el resto). Cada equipo muestra su área y su **departamento dueño**, por ejemplo «Infraestructura (I+D)». **Solo el departamento dueño lo modifica**: crearlo, editarlo, cargarlo por CSV, pedir su baja y sus grupos. Un área responsable de otro departamento puede **Registrar trabajo** en el historial, pero no editar la ficha. El admin edita cualquiera; el auditor solo mira; quien no tiene áreas no ve el inventario.
 
 - **Ficha:** los datos de su tipo (un servidor: SO, versión, CPU, RAM, disco; un equipo de red: sistema, versión, puertos, PoE, rol, stack, VLAN de gestión), **varias IP** con su tipo (Red, Balanceo VIP, Administración iLO/iDRAC u Otra), **responsables** (un área, una persona o una organización externa, con de qué se encarga: por ejemplo TI configura, Infra el hardware, Datacentro la energía y la conectividad), marca y modelo, serie, cliente, localidad (opcional), rack y posición, y «otros datos» libres.
 - **Historial:** queda solo cada cambio de ficha («SO: 20.04 → 24.04»), cada **Registrar trabajo** y cada ticket resuelto cuyo lugar es el equipo. La pestaña **Tickets** muestra los tickets que lo tuvieron como lugar.

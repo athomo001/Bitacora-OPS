@@ -580,26 +580,26 @@ Quién: ve un equipo quien es del área dueña o de un área responsable (admin,
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/inventory` | Sesión — `?scope=mine\|all&kind=&q=&inactive=true&source=glpi&group=` |
+| `GET` | `/api/inventory` | Sesión con un área (o auditor) — `?scope=mine\|all&kind=&q=&inactive=true&source=glpi&group=`; cada fila trae `departmentName`, el departamento dueño |
 | `GET` | `/api/inventory/meta` | Sesión — tipos con sus campos, tipos de responsabilidad, áreas y lo que el usuario puede hacer |
-| `POST` | `/api/inventory` | Sesión (áreas del equipo o admin) |
-| `GET` | `/api/inventory/{id}` | Sesión — ficha con IP, responsables, historial, tickets y solicitud pendiente |
-| `PUT` | `/api/inventory/{id}` | Áreas del equipo o admin — lo que cambió queda en el historial |
+| `POST` | `/api/inventory` | Sesión — en un área de su departamento, o admin (si no, 403) |
+| `GET` | `/api/inventory/{id}` | Sesión con un área (o auditor) — ficha con IP, responsables, historial, tickets, solicitud pendiente, `departmentName`, `canEdit` (su departamento dueño) y `canWork` (además las áreas responsables) |
+| `PUT` | `/api/inventory/{id}` | El departamento del área dueña o admin; el área nueva también debe ser de su departamento — lo que cambió queda en el historial |
 | `DELETE` | `/api/inventory/{id}` | Admin o jefatura del área dueña — `409` si tiene registros en bitácora o escalamiento |
-| `POST` | `/api/inventory/{id}/events` | Áreas del equipo o admin — registrar trabajo |
+| `POST` | `/api/inventory/{id}/events` | El departamento dueño, las áreas responsables o admin — registrar trabajo |
 | `POST` | `/api/inventory/{id}/active` | Admin o jefatura del área dueña — `{active, reason}` |
-| `POST` | `/api/inventory/{id}/requests` | Áreas del equipo — `{action: deactivate\|delete, reason}`; evento en vivo `inventory.request` |
+| `POST` | `/api/inventory/{id}/requests` | El departamento dueño — `{action: deactivate\|delete, reason}`; evento en vivo `inventory.request` |
 | `GET` | `/api/inventory/requests` | Sesión — las pendientes que decide el usuario |
 | `POST` | `/api/inventory/requests/{id}/decide` | Admin o jefatura del área dueña — `{approve, note}` |
-| `POST` | `/api/inventory/import` | Sesión — `?kind=&dryRun=true`, cuerpo CSV (hasta 5 MB; no se guarda) |
+| `POST` | `/api/inventory/import` | Sesión — `?kind=&dryRun=true`, cuerpo CSV (hasta 5 MB; no se guarda); solo crea o actualiza equipos de su departamento, sin pasarlos a otro (error en la fila) |
 | `GET` | `/api/inventory/import/template` | Sesión — `?kind=` |
 | `GET` | `/api/inventory/export` | Sesión — `?kind=` |
 | `PUT` | `/api/inventory/kinds/{code}` | Admin — tipo y sus campos |
 | `PUT` | `/api/inventory/responsibility-types/{code}` | Admin |
 | `GET` | `/api/inventory/groups` | Sesión — grupos de equipos con su ubicación (localidad, dirección, coordenadas, rack) y cuántos equipos tienen |
-| `POST` | `/api/inventory/groups` | Sesión (área dueña del grupo o admin) — `{name, area, territorialUnitId, address, latitude, longitude, rack, clientId}`; los equipos sin cliente toman el del grupo |
-| `PUT` | `/api/inventory/groups/{id}` | Área dueña del grupo o admin — sus equipos toman la ubicación nueva (queda en el historial de cada uno) |
-| `DELETE` | `/api/inventory/groups/{id}` | Área dueña del grupo o admin — los equipos quedan sin grupo, con la ubicación que tenían |
+| `POST` | `/api/inventory/groups` | Sesión (el departamento del área dueña del grupo o admin) — `{name, area, territorialUnitId, address, latitude, longitude, rack, clientId}`; los equipos sin cliente toman el del grupo |
+| `PUT` | `/api/inventory/groups/{id}` | El departamento del área dueña del grupo o admin — sus equipos toman la ubicación nueva (queda en el historial de cada uno) |
+| `DELETE` | `/api/inventory/groups/{id}` | El departamento del área dueña del grupo o admin — los equipos quedan sin grupo, con la ubicación que tenían |
 
 ### LDAP
 

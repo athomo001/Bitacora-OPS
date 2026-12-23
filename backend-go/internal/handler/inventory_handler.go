@@ -23,10 +23,11 @@ import (
 // IP, responsables (áreas, personas u organizaciones), historial de cada
 // trabajo y solicitudes de baja.
 //
-// Quién: ve el equipo quien es del área dueña o de un área responsable (el
-// admin, el perfil Gestión y quien no tiene áreas ven todos); lo crea y lo
-// edita quien es de esas áreas, o el admin; lo desactiva o lo borra el admin
-// o la jefatura del área dueña, y los demás lo piden.
+// Quién (spec/16 §3.7.4): todos los que tienen un área ven todo el
+// inventario (sin áreas, nada; el auditor, todo); lo crea, edita e importa el
+// departamento de su área dueña, o el admin; anotan trabajos además las áreas
+// responsables; lo desactiva o lo borra el admin o la jefatura del área
+// dueña, y los demás lo piden.
 type InventoryHandler struct {
 	Pool     txBeginner
 	Queries  *db.Queries
@@ -41,11 +42,13 @@ type invAccess struct {
 	viewAll bool
 	areas   map[uuid.UUID]bool
 	leads   map[uuid.UUID]bool
+	// dept: las áreas de sus departamentos (y las propias): las que edita.
+	dept map[uuid.UUID]bool
 }
 
 func loadInvAccess(ctx context.Context, q *db.Queries) (invAccess, error) {
 	user, _ := middleware.UserFromContext(ctx)
-	acc := invAccess{areas: map[uuid.UUID]bool{}, leads: map[uuid.UUID]bool{}}
+	acc := invAccess{areas: map[uuid.UUID]bool{}, leads: map[uuid.UUID]bool{}, dept: map[uuid.UUID]bool{}}
 	if user.Role == "admin" {
 		acc.admin, acc.viewAll = true, true
 		return acc, nil
@@ -62,6 +65,13 @@ func loadInvAccess(ctx context.Context, q *db.Queries) (invAccess, error) {
 	// Todos ven todo el inventario y cada uno edita lo suyo; sin áreas no se
 	// ve nada; el auditor, todo (spec/16 §3.7.4, decisión del dueño 2026-12-23).
 	acc.viewAll = len(acc.areas) > 0 || user.Role == "auditor"
+	deptAreas, err := q.ListUserDepartmentAreas(ctx, user.ID)
+	if err != nil {
+		return acc, err
+	}
+	for _, a := range deptAreas {
+		acc.dept[a.ID] = true
+	}
 	leads, err := q.ListLeadAreas(ctx, user.ID)
 	if err != nil {
 		return acc, err
@@ -83,7 +93,15 @@ func (a invAccess) member(areas []uuid.UUID) bool {
 
 func (a invAccess) canView(areas []uuid.UUID) bool { return a.viewAll || a.member(areas) }
 
-func (a invAccess) canEdit(areas []uuid.UUID) bool { return a.admin || a.member(areas) }
+// canEdit: el equipo (o grupo) de esa área dueña lo edita su departamento
+// (spec/16 §3.7.4: cada departamento modifica solo lo suyo) o el admin.
+func (a invAccess) canEdit(owner uuid.UUID) bool { return a.admin || a.dept[owner] }
+
+// canWork: anotar un trabajo en el historial; además del departamento dueño,
+// las áreas responsables del equipo (areas trae la dueña y las responsables).
+func (a invAccess) canWork(owner uuid.UUID, areas []uuid.UUID) bool {
+	return a.canEdit(owner) || a.member(areas)
+}
 
 func (a invAccess) canDecide(owner uuid.UUID) bool { return a.admin || a.leads[owner] }
 
@@ -119,19 +137,21 @@ func (h *InventoryHandler) access(w http.ResponseWriter, r *http.Request) (invAc
 // ===== Lista y ficha =====
 
 type inventoryRowDTO struct {
-	ID         uuid.UUID         `json:"id"`
-	Name       string            `json:"name"`
-	Code       string            `json:"code"`
-	Kind       string            `json:"kind"`
-	AreaID     uuid.UUID         `json:"areaId"`
-	AreaName   string            `json:"areaName"`
-	Serial     *string           `json:"serial,omitempty"`
-	Model      *string           `json:"model,omitempty"`
-	Attributes map[string]string `json:"attributes"`
-	Active     bool              `json:"active"`
-	PlaceName  *string           `json:"placeName,omitempty"`
-	FirstIP    string            `json:"firstIp"`
-	IPCount    int32             `json:"ipCount"`
+	ID       uuid.UUID `json:"id"`
+	Name     string    `json:"name"`
+	Code     string    `json:"code"`
+	Kind     string    `json:"kind"`
+	AreaID   uuid.UUID `json:"areaId"`
+	AreaName string    `json:"areaName"`
+	// DepartmentName: el departamento dueño, «Servidor X (I+D)» (spec/16 §3.7.4).
+	DepartmentName *string           `json:"departmentName,omitempty"`
+	Serial         *string           `json:"serial,omitempty"`
+	Model          *string           `json:"model,omitempty"`
+	Attributes     map[string]string `json:"attributes"`
+	Active         bool              `json:"active"`
+	PlaceName      *string           `json:"placeName,omitempty"`
+	FirstIP        string            `json:"firstIp"`
+	IPCount        int32             `json:"ipCount"`
 	// GlpiID: el equipo viene de GLPI (9.6).
 	GlpiID *int32 `json:"glpiId,omitempty"`
 	// GroupName: el grupo del que toma la ubicación (000061).
@@ -186,7 +206,7 @@ func (h *InventoryHandler) List(w http.ResponseWriter, r *http.Request) {
 	for _, a := range rows {
 		out = append(out, inventoryRowDTO{ID: a.ID, Name: a.Name, Code: a.Code, Kind: kindOf(a.KindCode, a.Type), AreaID: a.AreaID, AreaName: a.AreaName,
 			Serial: textPtr(a.Serial), Model: textPtr(a.Model), Attributes: attrs(a.Attributes), Active: a.Active, PlaceName: textPtr(a.PlaceName), FirstIP: a.FirstIp, IPCount: a.IpCount, GlpiID: int4Ptr(a.GlpiID),
-			GroupName: textPtr(a.GroupName), ClientID: uuidPtr(a.ClientID), ClientName: textPtr(a.ClientName)})
+			GroupName: textPtr(a.GroupName), ClientID: uuidPtr(a.ClientID), ClientName: textPtr(a.ClientName), DepartmentName: textPtr(a.DepartmentName)})
 	}
 	writeData(w, http.StatusOK, out)
 }
@@ -246,6 +266,7 @@ type inventoryDetailDTO struct {
 	Kind              string                `json:"kind"`
 	Area              string                `json:"area"`
 	AreaName          string                `json:"areaName"`
+	DepartmentName    *string               `json:"departmentName,omitempty"`
 	TerritorialUnitID *uuid.UUID            `json:"territorialUnitId,omitempty"`
 	PlaceName         *string               `json:"placeName,omitempty"`
 	ClientID          *uuid.UUID            `json:"clientId,omitempty"`
@@ -268,7 +289,9 @@ type inventoryDetailDTO struct {
 	Tickets           []assetTicketDTO      `json:"tickets"`
 	PendingRequest    *assetRequestDTO      `json:"pendingRequest,omitempty"`
 	CanEdit           bool                  `json:"canEdit"`
-	CanDecide         bool                  `json:"canDecide"`
+	// CanWork: anota trabajos (también las áreas responsables de otro departamento).
+	CanWork   bool `json:"canWork"`
+	CanDecide bool `json:"canDecide"`
 	// Glpi: de qué ítem de GLPI viene (9.6); sus campos los actualiza GLPI.
 	Glpi *assetGlpiDTO `json:"glpi,omitempty"`
 }
@@ -308,13 +331,13 @@ func (h *InventoryHandler) loadAssetFor(w http.ResponseWriter, r *http.Request, 
 }
 
 func (h *InventoryHandler) detail(ctx context.Context, a db.GetInventoryAssetRow, areas []uuid.UUID, acc invAccess) (inventoryDetailDTO, error) {
-	d := inventoryDetailDTO{ID: a.ID, Name: a.Name, Code: a.Code, Kind: kindOf(a.KindCode, a.Type), Area: a.AreaCode, AreaName: a.AreaName,
+	d := inventoryDetailDTO{ID: a.ID, Name: a.Name, Code: a.Code, Kind: kindOf(a.KindCode, a.Type), Area: a.AreaCode, AreaName: a.AreaName, DepartmentName: textPtr(a.DepartmentName),
 		TerritorialUnitID: uuidPtr(a.TerritorialUnitID), PlaceName: textPtr(a.PlaceName), ClientID: uuidPtr(a.ClientID), ClientName: textPtr(a.ClientName),
 		Model: textPtr(a.Model), Serial: textPtr(a.Serial), Rack: textPtr(a.Rack), RackPosition: textPtr(a.RackPosition),
 		Address: textPtr(a.Address), Latitude: a.Latitude, Longitude: a.Longitude, GroupID: uuidPtr(a.GroupID), GroupName: textPtr(a.GroupName),
 		Attributes: attrs(a.Attributes), Extra: attrs(a.Metadata), Active: a.Active,
 		IPs: []assetIPDTO{}, Responsibles: []assetResponsibleDTO{}, Events: []assetEventDTO{}, Tickets: []assetTicketDTO{},
-		CanEdit: acc.canEdit(areas), CanDecide: acc.canDecide(a.AreaID)}
+		CanEdit: acc.canEdit(a.AreaID), CanWork: acc.canWork(a.AreaID, areas), CanDecide: acc.canDecide(a.AreaID)}
 	if a.GlpiID.Valid {
 		d.Glpi = &assetGlpiDTO{Itemtype: a.GlpiItemtype.String, ID: a.GlpiID.Int32}
 		if cfg, err := h.Queries.GetGlpiConfig(ctx); err == nil {

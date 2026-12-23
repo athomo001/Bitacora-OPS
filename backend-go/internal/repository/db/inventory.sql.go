@@ -372,9 +372,11 @@ const getInventoryAsset = `-- name: GetInventoryAsset :one
 SELECT a.id, a.name, a.code, a.kind_code, a.type, a.area_id, ar.name AS area_name, ar.code AS area_code,
   a.serial, a.model, a.rack, a.rack_position, a.attributes, a.metadata, a.active,
   a.territorial_unit_id, tu.name AS place_name, a.client_id, o.name AS client_name, a.created_at, a.updated_at,
-  a.glpi_itemtype, a.glpi_id, a.address, a.latitude, a.longitude, a.group_id, g.name AS group_name
+  a.glpi_itemtype, a.glpi_id, a.address, a.latitude, a.longitude, a.group_id, g.name AS group_name,
+  d.name AS department_name
 FROM assets a
 JOIN areas ar ON ar.id = a.area_id
+LEFT JOIN departments d ON d.id = ar.department_id
 LEFT JOIN territorial_units tu ON tu.id = a.territorial_unit_id
 LEFT JOIN organizations o ON o.id = a.client_id
 LEFT JOIN asset_groups g ON g.id = a.group_id
@@ -410,6 +412,7 @@ type GetInventoryAssetRow struct {
 	Longitude         *float64           `json:"longitude"`
 	GroupID           pgtype.UUID        `json:"group_id"`
 	GroupName         pgtype.Text        `json:"group_name"`
+	DepartmentName    pgtype.Text        `json:"department_name"`
 }
 
 func (q *Queries) GetInventoryAsset(ctx context.Context, id uuid.UUID) (GetInventoryAssetRow, error) {
@@ -444,6 +447,7 @@ func (q *Queries) GetInventoryAsset(ctx context.Context, id uuid.UUID) (GetInven
 		&i.Longitude,
 		&i.GroupID,
 		&i.GroupName,
+		&i.DepartmentName,
 	)
 	return i, err
 }
@@ -793,10 +797,12 @@ func (q *Queries) ListAssetTickets(ctx context.Context, assetID uuid.UUID) ([]Li
 const listInventory = `-- name: ListInventory :many
 SELECT a.id, a.name, a.code, a.kind_code, a.type, a.area_id, ar.name AS area_name, a.serial, a.model,
   a.attributes, a.active, tu.name AS place_name, a.glpi_id, g.name AS group_name, a.client_id, o.name AS client_name,
+  d.name AS department_name,
   COALESCE((SELECT host(i.address) FROM asset_ips i WHERE i.asset_id = a.id ORDER BY i.sort_order LIMIT 1), '')::text AS first_ip,
   (SELECT count(*) FROM asset_ips i WHERE i.asset_id = a.id)::int AS ip_count
 FROM assets a
 JOIN areas ar ON ar.id = a.area_id
+LEFT JOIN departments d ON d.id = ar.department_id
 LEFT JOIN territorial_units tu ON tu.id = a.territorial_unit_id
 LEFT JOIN asset_groups g ON g.id = a.group_id
 LEFT JOIN organizations o ON o.id = a.client_id
@@ -824,24 +830,25 @@ type ListInventoryParams struct {
 }
 
 type ListInventoryRow struct {
-	ID         uuid.UUID   `json:"id"`
-	Name       string      `json:"name"`
-	Code       string      `json:"code"`
-	KindCode   pgtype.Text `json:"kind_code"`
-	Type       AssetType   `json:"type"`
-	AreaID     uuid.UUID   `json:"area_id"`
-	AreaName   string      `json:"area_name"`
-	Serial     pgtype.Text `json:"serial"`
-	Model      pgtype.Text `json:"model"`
-	Attributes []byte      `json:"attributes"`
-	Active     bool        `json:"active"`
-	PlaceName  pgtype.Text `json:"place_name"`
-	GlpiID     pgtype.Int4 `json:"glpi_id"`
-	GroupName  pgtype.Text `json:"group_name"`
-	ClientID   pgtype.UUID `json:"client_id"`
-	ClientName pgtype.Text `json:"client_name"`
-	FirstIp    string      `json:"first_ip"`
-	IpCount    int32       `json:"ip_count"`
+	ID             uuid.UUID   `json:"id"`
+	Name           string      `json:"name"`
+	Code           string      `json:"code"`
+	KindCode       pgtype.Text `json:"kind_code"`
+	Type           AssetType   `json:"type"`
+	AreaID         uuid.UUID   `json:"area_id"`
+	AreaName       string      `json:"area_name"`
+	Serial         pgtype.Text `json:"serial"`
+	Model          pgtype.Text `json:"model"`
+	Attributes     []byte      `json:"attributes"`
+	Active         bool        `json:"active"`
+	PlaceName      pgtype.Text `json:"place_name"`
+	GlpiID         pgtype.Int4 `json:"glpi_id"`
+	GroupName      pgtype.Text `json:"group_name"`
+	ClientID       pgtype.UUID `json:"client_id"`
+	ClientName     pgtype.Text `json:"client_name"`
+	DepartmentName pgtype.Text `json:"department_name"`
+	FirstIp        string      `json:"first_ip"`
+	IpCount        int32       `json:"ip_count"`
 }
 
 // La lista: los equipos de las áreas dadas (dueña o responsable); nil = todos.
@@ -878,6 +885,7 @@ func (q *Queries) ListInventory(ctx context.Context, arg ListInventoryParams) ([
 			&i.GroupName,
 			&i.ClientID,
 			&i.ClientName,
+			&i.DepartmentName,
 			&i.FirstIp,
 			&i.IpCount,
 		); err != nil {

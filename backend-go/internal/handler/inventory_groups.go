@@ -68,7 +68,7 @@ func (h *InventoryHandler) Groups(w http.ResponseWriter, r *http.Request) {
 	for _, g := range rows {
 		out = append(out, assetGroupDTO{ID: g.ID, Name: g.Name, Area: g.AreaCode, AreaName: g.AreaName, TerritorialUnitID: uuidPtr(g.TerritorialUnitID),
 			PlaceName: textPtr(g.PlaceName), Address: textPtr(g.Address), Latitude: g.Latitude, Longitude: g.Longitude, Rack: textPtr(g.Rack),
-			ClientID: uuidPtr(g.ClientID), ClientName: textPtr(g.ClientName), AssetCount: g.AssetCount, CanEdit: acc.canEdit([]uuid.UUID{g.AreaID})})
+			ClientID: uuidPtr(g.ClientID), ClientName: textPtr(g.ClientName), AssetCount: g.AssetCount, CanEdit: acc.canEdit(g.AreaID)})
 	}
 	writeData(w, http.StatusOK, out)
 }
@@ -111,7 +111,7 @@ func (h *InventoryHandler) CreateGroup(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-group", msg)
 		return
 	}
-	if !acc.canEdit([]uuid.UUID{areaID}) {
+	if !acc.canEdit(areaID) {
 		problemdetails.Write(w, r, http.StatusForbidden, "area-not-member", "solo creas grupos de tus áreas")
 		return
 	}
@@ -149,7 +149,7 @@ func (h *InventoryHandler) loadGroupFor(w http.ResponseWriter, r *http.Request, 
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer el grupo")
 		return g, false
 	}
-	if !acc.canEdit([]uuid.UUID{g.AreaID}) {
+	if !acc.canEdit(g.AreaID) {
 		problemdetails.Write(w, r, http.StatusForbidden, "area-not-member", "solo editan este grupo su área o un administrador")
 		return g, false
 	}
@@ -178,7 +178,7 @@ func (h *InventoryHandler) UpdateGroup(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-group", msg)
 		return
 	}
-	if !acc.canEdit([]uuid.UUID{areaID}) {
+	if !acc.canEdit(areaID) {
 		problemdetails.Write(w, r, http.StatusForbidden, "area-not-member", "el grupo tiene que quedar en una de tus áreas")
 		return
 	}

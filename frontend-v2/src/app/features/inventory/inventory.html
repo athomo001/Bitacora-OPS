@@ -55,7 +55,7 @@
           <span><span class="pill tone-neutral"><mat-icon>{{ kindIcon(r.kind) }}</mat-icon>{{ kindName(r.kind) }}</span></span>
           <span class="iv__cell">{{ system(r) }}</span>
           <span class="iv__cell mono">{{ r.firstIp || '—' }}@if (r.ipCount > 1) { <span class="iv__sub">{{ i18n.tf('inv.moreIps', r.ipCount - 1) }}</span> }</span>
-          <span class="iv__cell">{{ r.placeName ?? '—' }}<span class="iv__sub">@if (r.clientName) { {{ r.clientName }} · }@if (r.groupName) { {{ r.groupName }} · }{{ r.areaName }}</span></span>
+          <span class="iv__cell">{{ r.placeName ?? '—' }}<span class="iv__sub">@if (r.clientName) { {{ r.clientName }} · }@if (r.groupName) { {{ r.groupName }} · }{{ r.areaName }}@if (r.departmentName) { ({{ r.departmentName }}) }</span></span>
         </button>
       } @empty {
         @if (loaded()) { <p class="adm-empty">{{ i18n.t('inv.empty') }}</p> }
@@ -103,7 +103,7 @@
             <div class="adm-card__head iv__fhead">
               <h2 class="adm-card__title"><mat-icon>{{ kindIcon(a.kind) }}</mat-icon>{{ a.name }}</h2>
               <span class="pill tone-neutral">{{ kindName(a.kind) }}</span>
-              <span class="pill tone-neutral">{{ a.areaName }}</span>
+              <span class="pill tone-neutral">{{ a.areaName }}@if (a.departmentName) { ({{ a.departmentName }}) }</span>
               @if (!a.active) { <span class="pill tone-bad">{{ i18n.t('inv.inactiveBadge') }}</span> }
               <span class="adm-push iv__actions">
                 @if (a.canEdit) { <button type="button" class="adm-btn" (click)="panel.set('edit')"><mat-icon>edit</mat-icon>{{ i18n.t('inv.edit') }}</button> }
@@ -195,7 +195,7 @@
               @for (p of panels(); track panelTab(p)) {
                 <button type="button" role="tab" class="iv__tab" [attr.aria-selected]="tab() === panelTab(p)" (click)="tab.set(panelTab(p))"><mat-icon>{{ p.icon }}</mat-icon> {{ p.title }}</button>
               }
-              @if (tab() === 'history' && a.canEdit && !working()) {
+              @if (tab() === 'history' && (a.canWork ?? a.canEdit) && !working()) {
                 <button type="button" class="adm-btn adm-push" (click)="working.set(true)"><mat-icon>add</mat-icon>{{ i18n.t('inv.work') }}</button>
               }
             </div>
