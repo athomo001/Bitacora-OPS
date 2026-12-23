@@ -1,8 +1,8 @@
 package handler
 
 import (
-	"context"
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/csv"
 	"encoding/hex"
@@ -159,7 +159,7 @@ type entryDetailDTO struct {
 	entryDTO
 	Comments []entryCommentDTO `json:"comments"`
 	// Ediciones: lo que decía antes cada vez, quién y cuándo (máx. maxEntryEdits).
-	Edits []entryEditDTO `json:"edits"`
+	Edits     []entryEditDTO     `json:"edits"`
 	Checklist *entryChecklistDTO `json:"checklist,omitempty"`
 	// EditsLeft: intentos que le quedan a quien mira; -1 si no tiene tope (super admin).
 	EditsLeft int `json:"editsLeft"`
