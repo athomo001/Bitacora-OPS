@@ -152,12 +152,37 @@ describe('AdminAccessComponent', () => {
     const req = httpMock.expectOne({ method: 'PUT', url: '/api/users/u1/placement' });
     expect(req.request.body).toEqual({
       areas: [{ code: 'soc', levelId: 'l2', lead: false }, { code: 'infra', levelId: 'l1', lead: true }],
-      extras: [],
+      extras: ['directory:delete', 'directory:write', 'tickets:change_client'], // por defecto de N2
     });
     req.flush({ data: req.request.body });
     await new Promise((r) => setTimeout(r));
     httpMock.expectOne('/api/permission-groups').flush({ data: GROUPS });
     httpMock.expectOne('/api/users/u1/permission-groups').flush({ data: [] });
+  });
+
+  it('elegir nivel o marcar CSM pone los permisos extra por defecto, y se pueden cambiar', async () => {
+    const fixture = await render();
+    httpMock.expectOne('/api/users/u1/permission-groups').flush({ data: [] });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    httpMock.expectOne('/api/users/u1/placement').flush({ data: { areas: [], extras: ['notices:send'] } });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const c = fixture.componentInstance as unknown as { draft(): { extras: string[] } };
+    const seg = (label: string) => el.querySelector<HTMLButtonElement>(`.aa-levels button[aria-label="${label}"]`)!;
+    const check = (text: string) => [...el.querySelectorAll<HTMLButtonElement>('.aa-check')].find((b) => b.textContent?.includes(text))!;
+
+    seg('SOC N1').click();
+    expect(c.draft().extras).toEqual(['directory:write', 'notices:send']); // N1: solo escribir; «Enviar avisos» se respeta
+    seg('SOC N2').click();
+    expect(c.draft().extras).toEqual(['directory:delete', 'directory:write', 'notices:send', 'tickets:change_client']);
+    fixture.detectChanges();
+    check('CSM').click();
+    expect(c.draft().extras).toEqual(['csm', 'directory:delete', 'directory:write', 'notices:send']);
+    fixture.detectChanges();
+    check('Borrar en Directorio').click(); // el admin lo ajusta a mano
+    expect(c.draft().extras).toEqual(['csm', 'directory:write', 'notices:send']);
   });
 
   it('«—» saca a la persona del área y apaga su Jefe', async () => {

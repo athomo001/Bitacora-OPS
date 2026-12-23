@@ -7,7 +7,7 @@ import { ApiEnvelope } from '../../core/auth/auth.models';
 import { AreaPerson, AreasService, Level } from '../../core/areas/areas.service';
 import { problemDetail } from '../../core/http-error';
 import { I18nService } from '../../core/i18n/i18n.service';
-import { CAPABILITIES } from './admin-access';
+import { CAPABILITIES, defaultExtras } from './admin-access';
 
 import '../../core/i18n/packs/admin';
 
@@ -211,19 +211,22 @@ export class AreaPeopleComponent implements OnInit {
   }
 
   /** Cambia la ubicación de la persona solo en esta área (o la saca, con null). */
-  private async place(userId: string, change: (row: { code: string; levelId: string; lead: boolean } | null) => { levelId: string; lead: boolean } | null, extras?: (list: string[]) => string[]): Promise<void> {
+  private async place(userId: string, change: (row: { code: string; levelId: string; lead: boolean } | null) => { levelId: string; lead: boolean } | null, extras?: (list: string[], areas: { code: string; levelId: string; lead: boolean }[]) => string[]): Promise<void> {
     const current = await this.api.placement(userId);
     const row = current.areas.find((a) => a.code === this.area()) ?? null;
     const next = change(row);
     const areas = current.areas.filter((a) => a.code !== this.area());
     if (next) areas.push({ code: this.area(), ...next });
-    await this.api.savePlacement(userId, { areas, extras: extras ? extras(current.extras) : current.extras });
+    await this.api.savePlacement(userId, { areas, extras: extras ? extras(current.extras, areas) : current.extras });
   }
+
+  /** Al elegir nivel, los permisos extra quedan en los de ese nivel (ver defaultExtras). */
+  private readonly defaults = (list: string[], areas: { code: string; levelId: string; lead: boolean }[]) => defaultExtras(areas, list, this.levels());
 
   protected async setLevel(p: AreaPerson, levelId: string): Promise<void> {
     if (p.levelId === levelId) return;
     await this.run(async () => {
-      await this.place(p.id, (row) => ({ levelId, lead: row?.lead ?? false }));
+      await this.place(p.id, (row) => ({ levelId, lead: row?.lead ?? false }), this.defaults);
       await this.load();
     });
   }
@@ -238,7 +241,7 @@ export class AreaPeopleComponent implements OnInit {
   protected async toggleExtra(p: AreaPerson, cap: string): Promise<void> {
     await this.run(async () => {
       await this.place(p.id, (row) => row && { levelId: row.levelId, lead: row.lead },
-        (list) => (list.includes(cap) ? list.filter((c) => c !== cap) : [...list, cap].sort()));
+        (list, areas) => (list.includes(cap) ? list.filter((c) => c !== cap) : cap === 'csm' ? this.defaults([...list, cap], areas) : [...list, cap].sort()));
       await this.load();
     });
   }
@@ -269,9 +272,10 @@ export class AreaPeopleComponent implements OnInit {
     if (!this.canAdd()) return;
     await this.run(async () => {
       if (this.mode() === 'existing') {
-        await this.place(this.userId(), () => ({ levelId: this.newLevel(), lead: false }));
+        await this.place(this.userId(), () => ({ levelId: this.newLevel(), lead: false }), this.defaults);
       } else {
         const res = await this.api.createAreaPerson(this.area(), { ...this.draft(), levelId: this.newLevel() });
+        await this.place(res.id, (row) => row, this.defaults);
         this.created.set({ username: res.username, tempPassword: res.tempPassword });
       }
       this.adding.set(false);

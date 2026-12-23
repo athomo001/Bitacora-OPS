@@ -82,6 +82,19 @@ export const CAPABILITIES: readonly { code: string; labelKey: MessageKey }[] = [
   { code: 'csm', labelKey: 'access.cap.csm' },
 ];
 
+/**
+ * Permisos extra por defecto al elegir nivel o marcar CSM (decisión del dueño, 2026-12-23):
+ * N1 solo escribe en el Directorio; N2 o más también borra y cambia el cliente de un ticket;
+ * CSM escribe y borra en el Directorio. «Enviar avisos» no se toca. El admin los ajusta después.
+ */
+export function defaultExtras(areas: Placement['areas'], extras: string[], levels: Level[]): string[] {
+  const keep = extras.filter((c) => c === 'notices:send' || c === 'csm');
+  const minRank = Math.min(...levels.map((l) => l.rank));
+  const senior = areas.some((a) => (levels.find((l) => l.id === a.levelId)?.rank ?? minRank) > minRank);
+  const base = extras.includes('csm') ? ['directory:write', 'directory:delete'] : senior ? ['directory:write', 'directory:delete', 'tickets:change_client'] : ['directory:write'];
+  return [...new Set([...base, ...keep])].sort();
+}
+
 const ROLES: readonly Role[] = ['admin', 'user', 'auditor'];
 const ROLE_OPTIONS: readonly RoleOption[] = ['super', 'admin', 'user', 'auditor'];
 
@@ -456,7 +469,7 @@ export class AdminAccessComponent implements OnInit {
       // Mismo orden que la lista de áreas, para comparar con lo guardado.
       const order = this.activeAreas().map((a) => a.code);
       areas.sort((x, y) => order.indexOf(x.code) - order.indexOf(y.code));
-      return { ...d, areas };
+      return { ...d, areas, extras: defaultExtras(areas, d.extras, this.levelList()) };
     });
   }
 
@@ -465,7 +478,12 @@ export class AdminAccessComponent implements OnInit {
   }
 
   protected togglePlaceExtra(cap: string): void {
-    this.draft.update((d) => d && { ...d, extras: d.extras.includes(cap) ? d.extras.filter((c) => c !== cap) : [...d.extras, cap].sort() });
+    this.draft.update((d) => {
+      if (!d) return d;
+      if (d.extras.includes(cap)) return { ...d, extras: d.extras.filter((c) => c !== cap) };
+      const extras = [...d.extras, cap].sort();
+      return { ...d, extras: cap === 'csm' ? defaultExtras(d.areas, extras, this.levelList()) : extras };
+    });
   }
 
   protected resetPlacement(): void {
