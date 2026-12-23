@@ -1,13 +1,16 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/audit"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/middleware"
+	"github.com/athomo001/Bitacora-OPS/backend-go/internal/modules"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/problemdetails"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository/db"
 	"github.com/google/uuid"
@@ -64,8 +67,12 @@ func (h *EscalationHandler) ListIncidents(w http.ResponseWriter, r *http.Request
 	if !h.checkModule(w, r, s) {
 		return
 	}
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
 	svc, asset, unit := scopeParams(s)
-	rows, err := h.Queries.ListEscalationIncidents(r.Context(), db.ListEscalationIncidentsParams{ServiceID: svc, AssetID: asset, TerritorialUnitID: unit})
+	rows, err := h.Queries.ListEscalationIncidents(r.Context(), db.ListEscalationIncidentsParams{ServiceID: svc, AssetID: asset, TerritorialUnitID: unit, VisibleAreas: acc.deptAreas()})
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer los incidentes")
 		return
@@ -109,8 +116,13 @@ func (h *EscalationHandler) CreateIncident(w http.ResponseWriter, r *http.Reques
 	if !h.checkModule(w, r, req.scope) {
 		return
 	}
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
 	user, _ := middleware.UserFromContext(ctx)
 	svc, asset, unit := scopeParams(req.scope)
+	area := h.incidentArea(ctx, acc, req.scope)
 	// Incidente y su entrada de bitácora (HU-1t punto 2) van juntos o no van.
 	tx, err := h.DB.Begin(ctx)
 	if err != nil {
@@ -121,7 +133,7 @@ func (h *EscalationHandler) CreateIncident(w http.ResponseWriter, r *http.Reques
 	q := h.Queries.WithTx(tx)
 	inc, err := q.CreateEscalationIncident(ctx, db.CreateEscalationIncidentParams{
 		ServiceID: svc, AssetID: asset, TerritorialUnitID: unit, Title: title,
-		GlpiTicket: pgtype.Text{String: glpi, Valid: glpi != ""}, TicketID: optionalUUID(req.TicketID), OpenedBy: user.ID,
+		GlpiTicket: pgtype.Text{String: glpi, Valid: glpi != ""}, TicketID: optionalUUID(req.TicketID), OpenedBy: user.ID, AreaID: area,
 	})
 	if isForeignKeyViolation(err) {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "el servicio, activo, unidad o ticket indicado no existe")
@@ -148,6 +160,56 @@ func (h *EscalationHandler) CreateIncident(w http.ResponseWriter, r *http.Reques
 	writeData(w, http.StatusCreated, toIncidentDTO(db.ListEscalationIncidentsRow(row)))
 }
 
+// incidentArea: el área dueña de un incidente nuevo (000081), que lo ve con
+// su departamento: la de la política que resuelve el caso; sin política, SOC
+// (servicio) o NOC (activo o zona), salvo que quien lo abre no esté en esa
+// área: entonces una de las suyas.
+func (h *EscalationHandler) incidentArea(ctx context.Context, acc areaAccess, s scope) uuid.UUID {
+	if res, err := h.resolve(ctx, s); err == nil && res.PolicyID != nil {
+		if p, err := h.Queries.GetPolicy(ctx, *res.PolicyID); err == nil {
+			return p.AreaID
+		}
+	}
+	def := uuid.MustParse(areaSOCID)
+	if s.module() == modules.NOC {
+		def = uuid.MustParse(areaNOCID)
+	}
+	own := acc.ownAreas()
+	if len(own) > 0 && !slices.Contains(own, def) {
+		slices.SortFunc(own, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
+		return own[0]
+	}
+	return def
+}
+
+// visibleIncident: el incidente existe y es del departamento de quien mira
+// (000081). Si no, ya respondió el 404.
+func (h *EscalationHandler) visibleIncident(w http.ResponseWriter, r *http.Request) (db.GetEscalationIncidentRow, bool) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "incidente no encontrado")
+		return db.GetEscalationIncidentRow{}, false
+	}
+	row, err := h.Queries.GetEscalationIncident(r.Context(), id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "incidente no encontrado")
+		return row, false
+	}
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer el incidente")
+		return row, false
+	}
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return row, false
+	}
+	if !acc.seesArea(row.AreaID) {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "incidente no encontrado")
+		return row, false
+	}
+	return row, true
+}
+
 func uuidString(id *uuid.UUID) string {
 	if id == nil {
 		return ""
@@ -162,18 +224,19 @@ type patchIncidentRequest struct {
 // PatchIncident es PATCH /api/escalation/incidents/{id}: cerrar o reabrir.
 func (h *EscalationHandler) PatchIncident(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	id, err := uuid.Parse(r.PathValue("id"))
-	if err != nil {
-		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "incidente no encontrado")
-		return
-	}
 	var req patchIncidentRequest
 	if err := decodeJSON(w, r, &req); err != nil || req.Closed == nil {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "indica closed: true o false")
 		return
 	}
+	inc, ok := h.visibleIncident(w, r)
+	if !ok {
+		return
+	}
+	id := inc.ID
 	user, _ := middleware.UserFromContext(ctx)
 	var n int64
+	var err error
 	if *req.Closed {
 		n, err = h.Queries.CloseEscalationIncident(ctx, db.CloseEscalationIncidentParams{ID: id, ClosedBy: pgtype.UUID{Bytes: user.ID, Valid: true}})
 	} else {
@@ -212,12 +275,11 @@ type incidentNoteDTO struct {
 
 // ListIncidentNotes es GET /api/escalation/incidents/{id}/notes.
 func (h *EscalationHandler) ListIncidentNotes(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(r.PathValue("id"))
-	if err != nil {
-		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "incidente no encontrado")
+	inc, ok := h.visibleIncident(w, r)
+	if !ok {
 		return
 	}
-	rows, err := h.Queries.ListEscalationIncidentNotes(r.Context(), id)
+	rows, err := h.Queries.ListEscalationIncidentNotes(r.Context(), inc.ID)
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer los comentarios")
 		return
@@ -237,11 +299,11 @@ type addNoteRequest struct {
 // comentario en el historial forense del incidente.
 func (h *EscalationHandler) AddIncidentNote(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	id, err := uuid.Parse(r.PathValue("id"))
-	if err != nil {
-		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "incidente no encontrado")
+	inc, ok := h.visibleIncident(w, r)
+	if !ok {
 		return
 	}
+	id := inc.ID
 	var req addNoteRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "cuerpo de la request inválido")
@@ -262,9 +324,7 @@ func (h *EscalationHandler) AddIncidentNote(w http.ResponseWriter, r *http.Reque
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo guardar el comentario")
 		return
 	}
-	if inc, getErr := h.Queries.GetEscalationIncident(ctx, id); getErr == nil {
-		h.logToEntry(ctx, inc.EntryID, user.ID, "Comentario: "+note)
-	}
+	h.logToEntry(ctx, inc.EntryID, user.ID, "Comentario: "+note)
 	h.AuditLog.Log(ctx, "escalation.incident.note", audit.LevelInfo, audit.Success(), map[string]any{"incidentId": id.String(), "noteId": n.ID.String()})
 	writeData(w, http.StatusCreated, incidentNoteDTO{ID: n.ID, Note: n.Note, Username: user.Username, CreatedAt: n.CreatedAt.Time})
 }
@@ -273,6 +333,8 @@ type patchPolicyRequest struct {
 	Reminder *string `json:"reminder"`
 	// Area: cambia el área dueña (9e). La jefatura solo la pasa entre sus áreas.
 	Area *string `json:"area"`
+	// Areas: las otras áreas de su departamento que la ven (000081).
+	Areas *[]string `json:"areas"`
 }
 
 // PatchPolicy es PATCH /api/escalation/policies/{id}: el Recordatorio del
@@ -285,31 +347,17 @@ func (h *EscalationHandler) PatchPolicy(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	var req patchPolicyRequest
-	if err := decodeJSON(w, r, &req); err != nil || (req.Reminder == nil && req.Area == nil) {
-		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "indica reminder (vacío lo quita) o area")
+	if err := decodeJSON(w, r, &req); err != nil || (req.Reminder == nil && req.Area == nil && req.Areas == nil) {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "indica reminder (vacío lo quita), area o areas")
 		return
 	}
 	if !h.managePolicy(w, r, id) {
 		return
 	}
-	if req.Area != nil {
-		acc, ok := mustLoadAreaAccess(w, r, h.Queries)
-		if !ok {
+	if req.Area != nil || req.Areas != nil {
+		if !h.setPolicyAreas(w, r, id, req) {
 			return
 		}
-		areaID, found := acc.idOf(*req.Area)
-		if !found {
-			problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "área inválida")
-			return
-		}
-		if !requireEscalationEdit(w, r, acc, *req.Area) {
-			return
-		}
-		if _, err := h.Queries.SetPolicyArea(ctx, db.SetPolicyAreaParams{AreaID: areaID, ID: id}); err != nil {
-			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo cambiar el área")
-			return
-		}
-		h.AuditLog.Log(ctx, "escalation.policy.area", audit.LevelInfo, audit.Success(), map[string]any{"policyId": id.String(), "area": *req.Area})
 		if req.Reminder == nil {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -331,4 +379,69 @@ func (h *EscalationHandler) PatchPolicy(w http.ResponseWriter, r *http.Request) 
 	}
 	h.AuditLog.Log(ctx, "escalation.policy.updated", audit.LevelInfo, audit.Success(), map[string]any{"policyId": p.ID.String(), "reminder": reminder != ""})
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// setPolicyAreas cambia el área dueña y las áreas marcadas (9e, 000081). Al
+// pasarla a otra área sin indicar las marcadas, quedan las que siguen siendo
+// de su departamento. Si devuelve false ya respondió.
+func (h *EscalationHandler) setPolicyAreas(w http.ResponseWriter, r *http.Request, id uuid.UUID, req patchPolicyRequest) bool {
+	ctx := r.Context()
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return false
+	}
+	p, err := h.Queries.GetPolicy(ctx, id)
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "política no encontrada")
+		return false
+	}
+	owner := p.AreaID
+	if req.Area != nil {
+		areaID, found := acc.idOf(*req.Area)
+		if !found {
+			problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "área inválida")
+			return false
+		}
+		if !requireEscalationEdit(w, r, acc, *req.Area) {
+			return false
+		}
+		owner = areaID
+	}
+	var marks []uuid.UUID
+	if req.Areas != nil {
+		var msg string
+		if marks, msg = acc.policyMarks(owner, *req.Areas); msg != "" {
+			problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", msg)
+			return false
+		}
+	} else {
+		current, err := h.policyAreaCodes(ctx, acc, []db.EscalationPolicy{p})
+		if err != nil {
+			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer las áreas de la política")
+			return false
+		}
+		marks = []uuid.UUID{}
+		for _, code := range current[id] {
+			if ids, msg := acc.policyMarks(owner, []string{code}); msg == "" {
+				marks = append(marks, ids...)
+			}
+		}
+	}
+	err = pgx.BeginFunc(ctx, h.DB, func(tx pgx.Tx) error {
+		q := h.Queries.WithTx(tx)
+		if _, err := q.SetPolicyArea(ctx, db.SetPolicyAreaParams{AreaID: owner, ID: id}); err != nil {
+			return err
+		}
+		return q.SetPolicyAreas(ctx, db.SetPolicyAreasParams{PolicyID: id, AreaIds: marks})
+	})
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo cambiar el área")
+		return false
+	}
+	codes := []string{}
+	for _, m := range marks {
+		codes = append(codes, acc.codeOf[m])
+	}
+	h.AuditLog.Log(ctx, "escalation.policy.area", audit.LevelInfo, audit.Success(), map[string]any{"policyId": id.String(), "area": acc.codeOf[owner], "areas": codes})
+	return true
 }

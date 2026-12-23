@@ -477,17 +477,17 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `POST` | `/api/escalation/actions` | Sesión |
 | `GET` | `/api/escalation/actions` | Sesión |
 | `POST` | `/api/escalation/notify` | Sesión |
-| `GET` | `/api/escalation/policies` | Sesión |
+| `GET` | `/api/escalation/policies` | Sesión · las de su área dueña o las marcadas para alguna de sus áreas (`areas`: la dueña primero) |
 | `POST` | `/api/escalation/policies` | Jefatura del área, N2 o más en ella, o admin |
 | `DELETE` | `/api/escalation/policies/{id}` | Jefatura del área, N2 o más en ella, o admin |
-| `PATCH` | `/api/escalation/policies/{id}` | Jefatura del área, N2 o más en ella, o admin |
-| `GET` | `/api/escalation/incidents` | Sesión |
+| `PATCH` | `/api/escalation/policies/{id}` | Jefatura del área, N2 o más en ella, o admin · `{reminder?, area?, areas?}`; `areas`: las otras áreas de su departamento que la ven |
+| `GET` | `/api/escalation/incidents` | Sesión · los de su departamento |
 | `POST` | `/api/escalation/incidents` | Sesión |
-| `PATCH` | `/api/escalation/incidents/{id}` | Sesión |
+| `PATCH` | `/api/escalation/incidents/{id}` | Sesión · uno de otro departamento responde 404 |
 | `GET` | `/api/escalation/incidents/{id}/notes` | Sesión |
 | `POST` | `/api/escalation/incidents/{id}/notes` | Sesión |
-| `GET` | `/api/escalation/pools` | Sesión |
-| `POST` | `/api/escalation/pools` | Admin |
+| `GET` | `/api/escalation/pools` | Sesión · los de su departamento (`area`: el área dueña) |
+| `POST` | `/api/escalation/pools` | Admin · `{name, organizationId?, area?}` (sin `area`, SOC) |
 | `PATCH` | `/api/escalation/pools/{id}` | Admin |
 | `DELETE` | `/api/escalation/pools/{id}` | Admin |
 | `GET` | `/api/escalation/pools/{id}/members` | Sesión |
@@ -540,7 +540,7 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `POST` | `/api/log-sources` | Admin |
 | `PATCH` | `/api/log-sources/{id}` | Admin |
 | `DELETE` | `/api/log-sources/{id}` | Admin — 409 si un activo la usa (se desactiva en vez de borrar) |
-| `GET` | `/api/services` | Sesión · módulo SOC, o persona de un área propia |
+| `GET` | `/api/services` | Sesión · módulo SOC, o persona de un área propia · solo los de clientes de sus departamentos |
 | `POST` | `/api/services` | Admin · módulo SOC |
 | `PATCH` | `/api/services/{id}` | Admin · módulo SOC |
 | `DELETE` | `/api/services/{id}` | Admin · módulo SOC · solo si nada lo usa; si no, 409 `service-in-use` (se desactiva) |
@@ -568,8 +568,8 @@ Matriz de responsabilidades del legacy (Escalamiento → Matriz RACI). Cada acti
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/raci` | Sesión (`?clientId=` filtra por cliente) |
-| `POST` | `/api/raci` | Admin |
+| `GET` | `/api/raci` | Sesión (`?clientId=` filtra por cliente) · las de su departamento |
+| `POST` | `/api/raci` | Admin · `area` (código; sin ella, SOC; al editar, sin ella, la que tenía) |
 | `PUT` | `/api/raci/{id}` | Admin (reemplaza la actividad y sus letras) |
 | `DELETE` | `/api/raci/{id}` | Admin |
 | `POST` | `/api/raci/people` | Admin (`{contactId}` → el equipo `raci` de esa persona; lo crea si no existe) |

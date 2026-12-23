@@ -20,11 +20,17 @@ type txBeginner interface {
 
 // areaAccess dice qué áreas ve y cuáles edita el usuario en guardias y
 // escalamiento (9e, spec/16 §3.6): ve las áreas de sus grupos (cualquier
-// perfil) y edita las de las que es jefatura; el administrador, todas.
+// perfil) y edita las de las que es jefatura; el administrador, todas. El
+// auditor ve todas sin editar (spec/16 §3.7.2).
 type areaAccess struct {
-	all    bool
-	view   map[string]bool
-	manage map[string]bool
+	all     bool
+	auditor bool
+	view    map[string]bool
+	// dept: las áreas de los departamentos de quien mira (spec/16 §3.7.5), para
+	// lo del escalamiento que se ve por departamento; departments, cuáles son.
+	dept        map[uuid.UUID]bool
+	departments map[uuid.UUID]bool
+	manage      map[string]bool
 	// escalate: áreas donde además edita el escalamiento por ser N2 o más
 	// (pedido del dueño: N2, N3, jefatura y admin; las guardias, no).
 	escalate map[string]bool
@@ -32,11 +38,14 @@ type areaAccess struct {
 	// guardan el id).
 	codeOf map[uuid.UUID]string
 	nameOf map[string]string
+	// deptOf: id → departamento de las áreas que están en uno.
+	deptOf map[uuid.UUID]uuid.UUID
 }
 
 func loadAreaAccess(ctx context.Context, q *db.Queries) (areaAccess, error) {
 	user, _ := middleware.UserFromContext(ctx)
-	acc := areaAccess{view: map[string]bool{}, manage: map[string]bool{}, escalate: map[string]bool{}, codeOf: map[uuid.UUID]string{}, nameOf: map[string]string{}}
+	acc := areaAccess{view: map[string]bool{}, manage: map[string]bool{}, escalate: map[string]bool{}, codeOf: map[uuid.UUID]string{}, nameOf: map[string]string{},
+		dept: map[uuid.UUID]bool{}, departments: map[uuid.UUID]bool{}, deptOf: map[uuid.UUID]uuid.UUID{}}
 	areas, err := q.ListAreas(ctx)
 	if err != nil {
 		return acc, err
@@ -44,10 +53,27 @@ func loadAreaAccess(ctx context.Context, q *db.Queries) (areaAccess, error) {
 	for _, a := range areas {
 		acc.codeOf[a.ID] = a.Code
 		acc.nameOf[a.Code] = a.Name
+		if a.DepartmentID.Valid {
+			acc.deptOf[a.ID] = uuid.UUID(a.DepartmentID.Bytes)
+		}
 	}
 	if user.Role == "admin" {
 		acc.all = true
 		return acc, nil
+	}
+	if user.Role == "auditor" {
+		acc.auditor = true
+		return acc, nil
+	}
+	deptAreas, err := q.ListUserDepartmentAreas(ctx, user.ID)
+	if err != nil {
+		return acc, err
+	}
+	for _, a := range deptAreas {
+		acc.dept[a.ID] = true
+		if a.DepartmentID.Valid {
+			acc.departments[uuid.UUID(a.DepartmentID.Bytes)] = true
+		}
 	}
 	codes, err := q.ListUserAreaCodes(ctx, user.ID)
 	if err != nil {
@@ -129,7 +155,62 @@ func (a areaAccess) idOf(code string) (uuid.UUID, bool) {
 	return uuid.Nil, false
 }
 
-func (a areaAccess) canView(code string) bool   { return a.all || a.view[code] }
+func (a areaAccess) canView(code string) bool { return a.all || a.auditor || a.view[code] }
+
+// policyMarks valida las áreas marcadas de una política (000081): existen y
+// son del departamento de su área dueña. Devuelve sus ids (sin la dueña, que
+// la ve siempre) o el mensaje del 400.
+func (a areaAccess) policyMarks(owner uuid.UUID, codes []string) ([]uuid.UUID, string) {
+	out := []uuid.UUID{}
+	for _, c := range codes {
+		id, ok := a.idOf(c)
+		if !ok {
+			return nil, "área inválida: " + c
+		}
+		if id == owner {
+			continue
+		}
+		dept, ok := a.deptOf[id]
+		if ownerDept, ownerOK := a.deptOf[owner]; !ok || !ownerOK || dept != ownerDept {
+			return nil, "una política solo se marca para áreas del departamento de su área dueña"
+		}
+		out = append(out, id)
+	}
+	return out, ""
+}
+
+// seesArea: lo de esa área se ve por departamento (incidentes, pools, RACI).
+func (a areaAccess) seesArea(id uuid.UUID) bool { return a.all || a.auditor || a.dept[id] }
+
+// deptAreas: las áreas de sus departamentos, para filtrar en SQL; nil = todas.
+func (a areaAccess) deptAreas() []uuid.UUID {
+	if a.all || a.auditor {
+		return nil
+	}
+	return uuidKeys(a.dept)
+}
+
+// ownAreas: las áreas propias, para filtrar en SQL; nil = todas.
+func (a areaAccess) ownAreas() []uuid.UUID {
+	if a.all || a.auditor {
+		return nil
+	}
+	out := []uuid.UUID{}
+	for id, code := range a.codeOf {
+		if a.view[code] {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// departmentIDs: sus departamentos, para filtrar clientes; nil = todos.
+func (a areaAccess) departmentIDs() []uuid.UUID {
+	if a.all || a.auditor {
+		return nil
+	}
+	return uuidKeys(a.departments)
+}
 func (a areaAccess) canManage(code string) bool { return a.all || a.manage[code] }
 
 // manageable: las áreas que el usuario edita (para que la pantalla muestre

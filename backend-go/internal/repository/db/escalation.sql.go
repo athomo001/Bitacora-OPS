@@ -153,9 +153,9 @@ func (q *Queries) CloseEscalationIncident(ctx context.Context, arg CloseEscalati
 }
 
 const createEscalationIncident = `-- name: CreateEscalationIncident :one
-INSERT INTO escalation_incidents (service_id, asset_id, territorial_unit_id, title, glpi_ticket, ticket_id, opened_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, service_id, asset_id, territorial_unit_id, title, glpi_ticket, ticket_id, opened_by, opened_at, closed_by, closed_at, entry_id
+INSERT INTO escalation_incidents (service_id, asset_id, territorial_unit_id, title, glpi_ticket, ticket_id, opened_by, area_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, service_id, asset_id, territorial_unit_id, title, glpi_ticket, ticket_id, opened_by, opened_at, closed_by, closed_at, entry_id, area_id
 `
 
 type CreateEscalationIncidentParams struct {
@@ -166,6 +166,7 @@ type CreateEscalationIncidentParams struct {
 	GlpiTicket        pgtype.Text `json:"glpi_ticket"`
 	TicketID          pgtype.UUID `json:"ticket_id"`
 	OpenedBy          uuid.UUID   `json:"opened_by"`
+	AreaID            uuid.UUID   `json:"area_id"`
 }
 
 func (q *Queries) CreateEscalationIncident(ctx context.Context, arg CreateEscalationIncidentParams) (EscalationIncident, error) {
@@ -177,6 +178,7 @@ func (q *Queries) CreateEscalationIncident(ctx context.Context, arg CreateEscala
 		arg.GlpiTicket,
 		arg.TicketID,
 		arg.OpenedBy,
+		arg.AreaID,
 	)
 	var i EscalationIncident
 	err := row.Scan(
@@ -192,21 +194,23 @@ func (q *Queries) CreateEscalationIncident(ctx context.Context, arg CreateEscala
 		&i.ClosedBy,
 		&i.ClosedAt,
 		&i.EntryID,
+		&i.AreaID,
 	)
 	return i, err
 }
 
 const createEscalationPool = `-- name: CreateEscalationPool :one
-INSERT INTO escalation_pools (organization_id, name) VALUES ($1, $2) RETURNING id, organization_id, name, active, created_at
+INSERT INTO escalation_pools (organization_id, name, area_id) VALUES ($1, $2, $3) RETURNING id, organization_id, name, active, created_at, area_id
 `
 
 type CreateEscalationPoolParams struct {
 	OrganizationID pgtype.UUID `json:"organization_id"`
 	Name           string      `json:"name"`
+	AreaID         uuid.UUID   `json:"area_id"`
 }
 
 func (q *Queries) CreateEscalationPool(ctx context.Context, arg CreateEscalationPoolParams) (EscalationPool, error) {
-	row := q.db.QueryRow(ctx, createEscalationPool, arg.OrganizationID, arg.Name)
+	row := q.db.QueryRow(ctx, createEscalationPool, arg.OrganizationID, arg.Name, arg.AreaID)
 	var i EscalationPool
 	err := row.Scan(
 		&i.ID,
@@ -214,6 +218,7 @@ func (q *Queries) CreateEscalationPool(ctx context.Context, arg CreateEscalation
 		&i.Name,
 		&i.Active,
 		&i.CreatedAt,
+		&i.AreaID,
 	)
 	return i, err
 }
@@ -321,7 +326,7 @@ func (q *Queries) CreatePolicy(ctx context.Context, arg CreatePolicyParams) (Esc
 }
 
 const createRaciActivity = `-- name: CreateRaciActivity :one
-INSERT INTO raci_activities (client_id, topic, activity, notes) VALUES ($1, $2, $3, $4) RETURNING id
+INSERT INTO raci_activities (client_id, topic, activity, notes, area_id) VALUES ($1, $2, $3, $4, $5) RETURNING id
 `
 
 type CreateRaciActivityParams struct {
@@ -329,6 +334,7 @@ type CreateRaciActivityParams struct {
 	Topic    string    `json:"topic"`
 	Activity string    `json:"activity"`
 	Notes    string    `json:"notes"`
+	AreaID   uuid.UUID `json:"area_id"`
 }
 
 func (q *Queries) CreateRaciActivity(ctx context.Context, arg CreateRaciActivityParams) (uuid.UUID, error) {
@@ -337,6 +343,7 @@ func (q *Queries) CreateRaciActivity(ctx context.Context, arg CreateRaciActivity
 		arg.Topic,
 		arg.Activity,
 		arg.Notes,
+		arg.AreaID,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -544,7 +551,7 @@ func (q *Queries) GetAssetForResolve(ctx context.Context, id uuid.UUID) (GetAsse
 }
 
 const getEscalationIncident = `-- name: GetEscalationIncident :one
-SELECT i.id, i.service_id, i.asset_id, i.territorial_unit_id, i.title, i.glpi_ticket, i.ticket_id, i.opened_by, i.opened_at, i.closed_by, i.closed_at, i.entry_id, u.username AS opened_by_username, t.ticket_number
+SELECT i.id, i.service_id, i.asset_id, i.territorial_unit_id, i.title, i.glpi_ticket, i.ticket_id, i.opened_by, i.opened_at, i.closed_by, i.closed_at, i.entry_id, i.area_id, u.username AS opened_by_username, t.ticket_number
 FROM escalation_incidents i
 JOIN users u ON u.id = i.opened_by
 LEFT JOIN tickets t ON t.id = i.ticket_id
@@ -564,6 +571,7 @@ type GetEscalationIncidentRow struct {
 	ClosedBy          pgtype.UUID        `json:"closed_by"`
 	ClosedAt          pgtype.Timestamptz `json:"closed_at"`
 	EntryID           pgtype.UUID        `json:"entry_id"`
+	AreaID            uuid.UUID          `json:"area_id"`
 	OpenedByUsername  string             `json:"opened_by_username"`
 	TicketNumber      pgtype.Text        `json:"ticket_number"`
 }
@@ -584,6 +592,7 @@ func (q *Queries) GetEscalationIncident(ctx context.Context, id uuid.UUID) (GetE
 		&i.ClosedBy,
 		&i.ClosedAt,
 		&i.EntryID,
+		&i.AreaID,
 		&i.OpenedByUsername,
 		&i.TicketNumber,
 	)
@@ -591,7 +600,7 @@ func (q *Queries) GetEscalationIncident(ctx context.Context, id uuid.UUID) (GetE
 }
 
 const getEscalationPool = `-- name: GetEscalationPool :one
-SELECT id, organization_id, name, active, created_at FROM escalation_pools WHERE id = $1
+SELECT id, organization_id, name, active, created_at, area_id FROM escalation_pools WHERE id = $1
 `
 
 func (q *Queries) GetEscalationPool(ctx context.Context, id uuid.UUID) (EscalationPool, error) {
@@ -603,6 +612,7 @@ func (q *Queries) GetEscalationPool(ctx context.Context, id uuid.UUID) (Escalati
 		&i.Name,
 		&i.Active,
 		&i.CreatedAt,
+		&i.AreaID,
 	)
 	return i, err
 }
@@ -737,16 +747,25 @@ WHERE ($1::uuid IS NULL OR l.policy_id = $1)
   AND ($2::uuid IS NULL OR l.entry_id = $2)
   AND ($3::uuid IS NULL OR l.incident_id = $3)
   AND ($4::timestamptz IS NULL OR l.created_at >= $4)
+  -- 000081: de una política que vale para las áreas de quien mira y de un
+  -- incidente de su departamento; NULL = sin restricción.
+  AND ($5::uuid[] IS NULL OR l.policy_id IS NULL
+    OR EXISTS (SELECT 1 FROM escalation_policies p WHERE p.id = l.policy_id AND p.area_id = ANY($5::uuid[]))
+    OR EXISTS (SELECT 1 FROM escalation_policy_areas pa WHERE pa.policy_id = l.policy_id AND pa.area_id = ANY($5::uuid[])))
+  AND ($6::uuid[] IS NULL OR l.incident_id IS NULL
+    OR EXISTS (SELECT 1 FROM escalation_incidents i WHERE i.id = l.incident_id AND i.area_id = ANY($6::uuid[])))
 ORDER BY l.created_at DESC
-LIMIT $5
+LIMIT $7
 `
 
 type ListActionLogsParams struct {
-	PolicyID   pgtype.UUID        `json:"policy_id"`
-	EntryID    pgtype.UUID        `json:"entry_id"`
-	IncidentID pgtype.UUID        `json:"incident_id"`
-	Since      pgtype.Timestamptz `json:"since"`
-	MaxRows    int32              `json:"max_rows"`
+	PolicyID     pgtype.UUID        `json:"policy_id"`
+	EntryID      pgtype.UUID        `json:"entry_id"`
+	IncidentID   pgtype.UUID        `json:"incident_id"`
+	Since        pgtype.Timestamptz `json:"since"`
+	PolicyAreas  []uuid.UUID        `json:"policy_areas"`
+	VisibleAreas []uuid.UUID        `json:"visible_areas"`
+	MaxRows      int32              `json:"max_rows"`
 }
 
 type ListActionLogsRow struct {
@@ -771,6 +790,8 @@ func (q *Queries) ListActionLogs(ctx context.Context, arg ListActionLogsParams) 
 		arg.EntryID,
 		arg.IncidentID,
 		arg.Since,
+		arg.PolicyAreas,
+		arg.VisibleAreas,
 		arg.MaxRows,
 	)
 	if err != nil {
@@ -909,7 +930,7 @@ func (q *Queries) ListEscalationIncidentNotes(ctx context.Context, incidentID uu
 }
 
 const listEscalationIncidents = `-- name: ListEscalationIncidents :many
-SELECT i.id, i.service_id, i.asset_id, i.territorial_unit_id, i.title, i.glpi_ticket, i.ticket_id, i.opened_by, i.opened_at, i.closed_by, i.closed_at, i.entry_id, u.username AS opened_by_username, t.ticket_number
+SELECT i.id, i.service_id, i.asset_id, i.territorial_unit_id, i.title, i.glpi_ticket, i.ticket_id, i.opened_by, i.opened_at, i.closed_by, i.closed_at, i.entry_id, i.area_id, u.username AS opened_by_username, t.ticket_number
 FROM escalation_incidents i
 JOIN users u ON u.id = i.opened_by
 LEFT JOIN tickets t ON t.id = i.ticket_id
@@ -917,6 +938,8 @@ WHERE ($1::uuid IS NULL OR i.service_id = $1)
   AND ($2::uuid IS NULL OR i.asset_id = $2)
   AND ($3::uuid IS NULL OR i.territorial_unit_id = $3)
   AND (i.closed_at IS NULL OR i.closed_at > now() - interval '48 hours')
+  -- 000081: los del departamento de quien mira; NULL = todos.
+  AND ($4::uuid[] IS NULL OR i.area_id = ANY($4::uuid[]))
 ORDER BY (i.closed_at IS NULL) DESC, i.opened_at DESC
 LIMIT 50
 `
@@ -925,6 +948,7 @@ type ListEscalationIncidentsParams struct {
 	ServiceID         pgtype.UUID `json:"service_id"`
 	AssetID           pgtype.UUID `json:"asset_id"`
 	TerritorialUnitID pgtype.UUID `json:"territorial_unit_id"`
+	VisibleAreas      []uuid.UUID `json:"visible_areas"`
 }
 
 type ListEscalationIncidentsRow struct {
@@ -940,6 +964,7 @@ type ListEscalationIncidentsRow struct {
 	ClosedBy          pgtype.UUID        `json:"closed_by"`
 	ClosedAt          pgtype.Timestamptz `json:"closed_at"`
 	EntryID           pgtype.UUID        `json:"entry_id"`
+	AreaID            uuid.UUID          `json:"area_id"`
 	OpenedByUsername  string             `json:"opened_by_username"`
 	TicketNumber      pgtype.Text        `json:"ticket_number"`
 }
@@ -947,7 +972,12 @@ type ListEscalationIncidentsRow struct {
 // Incidentes del servicio, activo o unidad: abiertos primero; los cerrados
 // de las últimas 48 horas también, para revisar lo reciente.
 func (q *Queries) ListEscalationIncidents(ctx context.Context, arg ListEscalationIncidentsParams) ([]ListEscalationIncidentsRow, error) {
-	rows, err := q.db.Query(ctx, listEscalationIncidents, arg.ServiceID, arg.AssetID, arg.TerritorialUnitID)
+	rows, err := q.db.Query(ctx, listEscalationIncidents,
+		arg.ServiceID,
+		arg.AssetID,
+		arg.TerritorialUnitID,
+		arg.VisibleAreas,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -968,6 +998,7 @@ func (q *Queries) ListEscalationIncidents(ctx context.Context, arg ListEscalatio
 			&i.ClosedBy,
 			&i.ClosedAt,
 			&i.EntryID,
+			&i.AreaID,
 			&i.OpenedByUsername,
 			&i.TicketNumber,
 		); err != nil {
@@ -1030,10 +1061,11 @@ func (q *Queries) ListEscalationPoolMembers(ctx context.Context, poolID uuid.UUI
 }
 
 const listEscalationPools = `-- name: ListEscalationPools :many
-SELECT p.id, p.organization_id, p.name, p.active, p.created_at, o.name AS organization_name,
+SELECT p.id, p.organization_id, p.name, p.active, p.created_at, p.area_id, o.name AS organization_name,
   (SELECT count(*) FROM escalation_pool_members pm WHERE pm.pool_id = p.id)::bigint AS members,
   (SELECT count(*) FROM team_members tm WHERE tm.pool_id = p.id AND tm.active)::bigint AS used_in
 FROM escalation_pools p LEFT JOIN organizations o ON o.id = p.organization_id
+WHERE $1::uuid[] IS NULL OR p.area_id = ANY($1::uuid[])
 ORDER BY o.name NULLS FIRST, p.name
 `
 
@@ -1043,13 +1075,15 @@ type ListEscalationPoolsRow struct {
 	Name             string             `json:"name"`
 	Active           bool               `json:"active"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	AreaID           uuid.UUID          `json:"area_id"`
 	OrganizationName pgtype.Text        `json:"organization_name"`
 	Members          int64              `json:"members"`
 	UsedIn           int64              `json:"used_in"`
 }
 
-func (q *Queries) ListEscalationPools(ctx context.Context) ([]ListEscalationPoolsRow, error) {
-	rows, err := q.db.Query(ctx, listEscalationPools)
+// 000081: los de los departamentos de quien mira; NULL = todos.
+func (q *Queries) ListEscalationPools(ctx context.Context, visibleAreas []uuid.UUID) ([]ListEscalationPoolsRow, error) {
+	rows, err := q.db.Query(ctx, listEscalationPools, visibleAreas)
 	if err != nil {
 		return nil, err
 	}
@@ -1063,6 +1097,7 @@ func (q *Queries) ListEscalationPools(ctx context.Context) ([]ListEscalationPool
 			&i.Name,
 			&i.Active,
 			&i.CreatedAt,
+			&i.AreaID,
 			&i.OrganizationName,
 			&i.Members,
 			&i.UsedIn,
@@ -1291,6 +1326,31 @@ func (q *Queries) ListPoliciesForUnits(ctx context.Context, unitIds []uuid.UUID)
 	return items, nil
 }
 
+const listPolicyAreas = `-- name: ListPolicyAreas :many
+SELECT policy_id, area_id FROM escalation_policy_areas WHERE policy_id = ANY($1::uuid[])
+`
+
+// Las áreas marcadas de cada política (000081): la ven además de su área dueña.
+func (q *Queries) ListPolicyAreas(ctx context.Context, policyIds []uuid.UUID) ([]EscalationPolicyArea, error) {
+	rows, err := q.db.Query(ctx, listPolicyAreas, policyIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EscalationPolicyArea
+	for rows.Next() {
+		var i EscalationPolicyArea
+		if err := rows.Scan(&i.PolicyID, &i.AreaID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPolicySteps = `-- name: ListPolicySteps :many
 SELECT st.id, st.policy_id, st.step_order, st.team_id, st.mode, st.wait_before_escalate_minutes, st.title, t.name AS team_name, t.kind AS team_kind FROM escalation_steps st JOIN teams t ON t.id = st.team_id
 WHERE st.policy_id = ANY($1::uuid[])
@@ -1419,11 +1479,18 @@ func (q *Queries) ListPoolMembersForTeams(ctx context.Context, teamIds []uuid.UU
 
 const listRaciActivities = `-- name: ListRaciActivities :many
 
-SELECT a.id, a.client_id, a.topic, a.activity, a.notes, o.name AS client_name
+SELECT a.id, a.client_id, a.topic, a.activity, a.notes, o.name AS client_name, a.area_id
 FROM raci_activities a JOIN organizations o ON o.id = a.client_id
 WHERE a.active AND ($1::uuid IS NULL OR a.client_id = $1)
+  -- 000081: las de los departamentos de quien mira; NULL = todas.
+  AND ($2::uuid[] IS NULL OR a.area_id = ANY($2::uuid[]))
 ORDER BY o.name, a.topic, a.activity
 `
+
+type ListRaciActivitiesParams struct {
+	ClientID     pgtype.UUID `json:"client_id"`
+	VisibleAreas []uuid.UUID `json:"visible_areas"`
+}
 
 type ListRaciActivitiesRow struct {
 	ID         uuid.UUID `json:"id"`
@@ -1432,12 +1499,13 @@ type ListRaciActivitiesRow struct {
 	Activity   string    `json:"activity"`
 	Notes      string    `json:"notes"`
 	ClientName string    `json:"client_name"`
+	AreaID     uuid.UUID `json:"area_id"`
 }
 
 // ===== RACI por cliente (paridad con el legacy: Escalamiento → Matriz RACI) =====
 // Actividades de un cliente (o de todos), con el nombre del cliente.
-func (q *Queries) ListRaciActivities(ctx context.Context, clientID pgtype.UUID) ([]ListRaciActivitiesRow, error) {
-	rows, err := q.db.Query(ctx, listRaciActivities, clientID)
+func (q *Queries) ListRaciActivities(ctx context.Context, arg ListRaciActivitiesParams) ([]ListRaciActivitiesRow, error) {
+	rows, err := q.db.Query(ctx, listRaciActivities, arg.ClientID, arg.VisibleAreas)
 	if err != nil {
 		return nil, err
 	}
@@ -1452,6 +1520,7 @@ func (q *Queries) ListRaciActivities(ctx context.Context, clientID pgtype.UUID) 
 			&i.Activity,
 			&i.Notes,
 			&i.ClientName,
+			&i.AreaID,
 		); err != nil {
 			return nil, err
 		}
@@ -1510,12 +1579,16 @@ const listServices = `-- name: ListServices :many
 SELECT s.id, s.organization_id, s.name, s.code, s.active, o.name AS organization_name, o.active AS organization_active FROM services s JOIN organizations o ON o.id = s.organization_id
 WHERE ($1::uuid IS NULL OR s.organization_id = $1)
   AND ($2::boolean IS NULL OR s.active = $2)
+  -- Solo los clientes de los departamentos de quien mira (spec/16 §3.7.1); NULL = todos.
+  AND ($3::uuid[] IS NULL OR o.all_departments
+    OR EXISTS (SELECT 1 FROM organization_departments od WHERE od.organization_id = o.id AND od.department_id = ANY($3::uuid[])))
 ORDER BY o.name, s.name
 `
 
 type ListServicesParams struct {
 	OrganizationID pgtype.UUID `json:"organization_id"`
 	Active         pgtype.Bool `json:"active"`
+	DepartmentIds  []uuid.UUID `json:"department_ids"`
 }
 
 type ListServicesRow struct {
@@ -1530,7 +1603,7 @@ type ListServicesRow struct {
 
 // ===== Servicios (módulo SOC) =====
 func (q *Queries) ListServices(ctx context.Context, arg ListServicesParams) ([]ListServicesRow, error) {
-	rows, err := q.db.Query(ctx, listServices, arg.OrganizationID, arg.Active)
+	rows, err := q.db.Query(ctx, listServices, arg.OrganizationID, arg.Active, arg.DepartmentIds)
 	if err != nil {
 		return nil, err
 	}
@@ -1960,6 +2033,26 @@ func (q *Queries) SetPolicyArea(ctx context.Context, arg SetPolicyAreaParams) (E
 	return i, err
 }
 
+const setPolicyAreas = `-- name: SetPolicyAreas :exec
+WITH del AS (
+  DELETE FROM escalation_policy_areas
+  WHERE policy_id = $1::uuid AND NOT area_id = ANY($2::uuid[])
+)
+INSERT INTO escalation_policy_areas (policy_id, area_id)
+SELECT $1::uuid, unnest($2::uuid[])
+ON CONFLICT DO NOTHING
+`
+
+type SetPolicyAreasParams struct {
+	PolicyID uuid.UUID   `json:"policy_id"`
+	AreaIds  []uuid.UUID `json:"area_ids"`
+}
+
+func (q *Queries) SetPolicyAreas(ctx context.Context, arg SetPolicyAreasParams) error {
+	_, err := q.db.Exec(ctx, setPolicyAreas, arg.PolicyID, arg.AreaIds)
+	return err
+}
+
 const shiftPolicySteps = `-- name: ShiftPolicySteps :exec
 UPDATE escalation_steps SET step_order = step_order + 100000 WHERE policy_id = $1
 `
@@ -1974,13 +2067,15 @@ const updateEscalationPool = `-- name: UpdateEscalationPool :one
 UPDATE escalation_pools SET
   name = COALESCE($1, name),
   active = COALESCE($2, active),
-  organization_id = CASE WHEN $3::boolean THEN $4::uuid ELSE organization_id END
-WHERE id = $5 RETURNING id, organization_id, name, active, created_at
+  area_id = COALESCE($3, area_id),
+  organization_id = CASE WHEN $4::boolean THEN $5::uuid ELSE organization_id END
+WHERE id = $6 RETURNING id, organization_id, name, active, created_at, area_id
 `
 
 type UpdateEscalationPoolParams struct {
 	Name            pgtype.Text `json:"name"`
 	Active          pgtype.Bool `json:"active"`
+	AreaID          pgtype.UUID `json:"area_id"`
 	SetOrganization bool        `json:"set_organization"`
 	OrganizationID  pgtype.UUID `json:"organization_id"`
 	ID              uuid.UUID   `json:"id"`
@@ -1990,6 +2085,7 @@ func (q *Queries) UpdateEscalationPool(ctx context.Context, arg UpdateEscalation
 	row := q.db.QueryRow(ctx, updateEscalationPool,
 		arg.Name,
 		arg.Active,
+		arg.AreaID,
 		arg.SetOrganization,
 		arg.OrganizationID,
 		arg.ID,
@@ -2001,6 +2097,7 @@ func (q *Queries) UpdateEscalationPool(ctx context.Context, arg UpdateEscalation
 		&i.Name,
 		&i.Active,
 		&i.CreatedAt,
+		&i.AreaID,
 	)
 	return i, err
 }
@@ -2065,16 +2162,17 @@ func (q *Queries) UpdatePolicyStep(ctx context.Context, arg UpdatePolicyStepPara
 }
 
 const updateRaciActivity = `-- name: UpdateRaciActivity :execrows
-UPDATE raci_activities SET client_id = $2, topic = $3, activity = $4, notes = $5, updated_at = now()
+UPDATE raci_activities SET client_id = $2, topic = $3, activity = $4, notes = $5, area_id = COALESCE($6, area_id), updated_at = now()
 WHERE id = $1 AND active
 `
 
 type UpdateRaciActivityParams struct {
-	ID       uuid.UUID `json:"id"`
-	ClientID uuid.UUID `json:"client_id"`
-	Topic    string    `json:"topic"`
-	Activity string    `json:"activity"`
-	Notes    string    `json:"notes"`
+	ID       uuid.UUID   `json:"id"`
+	ClientID uuid.UUID   `json:"client_id"`
+	Topic    string      `json:"topic"`
+	Activity string      `json:"activity"`
+	Notes    string      `json:"notes"`
+	AreaID   pgtype.UUID `json:"area_id"`
 }
 
 func (q *Queries) UpdateRaciActivity(ctx context.Context, arg UpdateRaciActivityParams) (int64, error) {
@@ -2084,6 +2182,7 @@ func (q *Queries) UpdateRaciActivity(ctx context.Context, arg UpdateRaciActivity
 		arg.Topic,
 		arg.Activity,
 		arg.Notes,
+		arg.AreaID,
 	)
 	if err != nil {
 		return 0, err

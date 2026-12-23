@@ -3038,3 +3038,24 @@ CREATE TABLE organization_departments (
   PRIMARY KEY (organization_id, department_id)
 );
 CREATE INDEX idx_organization_departments_department ON organization_departments(department_id);
+
+-- ===== 000081: escalamiento por departamento =====
+-- Áreas marcadas de cada política: la ven además de su área dueña (un trigger
+-- marca SOC y NOC en las de esas dos áreas).
+CREATE TABLE escalation_policy_areas (
+  policy_id UUID NOT NULL REFERENCES escalation_policies(id) ON DELETE CASCADE,
+  area_id UUID NOT NULL REFERENCES areas(id) ON DELETE CASCADE,
+  PRIMARY KEY (policy_id, area_id)
+);
+CREATE INDEX idx_escalation_policy_areas_area ON escalation_policy_areas(area_id);
+
+-- Incidentes, pools y RACI con área dueña (se ven dentro de su departamento).
+ALTER TABLE escalation_incidents
+  ADD COLUMN area_id UUID NOT NULL DEFAULT 'a0000000-0000-4000-8000-000000000001' REFERENCES areas(id) ON DELETE RESTRICT;
+CREATE INDEX idx_escalation_incidents_area ON escalation_incidents(area_id);
+ALTER TABLE escalation_pools
+  ADD COLUMN area_id UUID NOT NULL DEFAULT 'a0000000-0000-4000-8000-000000000001' REFERENCES areas(id) ON DELETE RESTRICT;
+CREATE INDEX idx_escalation_pools_area ON escalation_pools(area_id);
+ALTER TABLE raci_activities
+  ADD COLUMN area_id UUID NOT NULL DEFAULT 'a0000000-0000-4000-8000-000000000001' REFERENCES areas(id) ON DELETE RESTRICT;
+CREATE INDEX idx_raci_activities_area ON raci_activities(area_id);

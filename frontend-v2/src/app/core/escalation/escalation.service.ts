@@ -100,6 +100,8 @@ export interface EscalationPool {
   active: boolean;
   members: number;
   usedIn: number;
+  /** Área dueña: el pool se ve dentro de su departamento. */
+  area?: string;
 }
 
 export interface EscalationPoolMember {
@@ -203,6 +205,8 @@ export interface Policy extends EscalationScope {
   reminder?: string;
   /** Área dueña (9e): esa área la ve; su jefatura y el admin la editan. */
   area: string;
+  /** Las que la ven: la dueña primero y las marcadas de su departamento. */
+  areas?: string[];
   editable: boolean;
 }
 
@@ -372,11 +376,11 @@ export class EscalationService {
     return (await firstValueFrom(this.http.get<ApiEnvelope<EscalationPool[]>>('/api/escalation/pools'))).data;
   }
 
-  async createPool(pool: { name: string; organizationId?: string }): Promise<EscalationPool> {
+  async createPool(pool: { name: string; organizationId?: string; area?: string }): Promise<EscalationPool> {
     return (await firstValueFrom(this.http.post<ApiEnvelope<EscalationPool>>('/api/escalation/pools', pool))).data;
   }
 
-  async patchPool(id: string, patch: { name?: string; active?: boolean; organizationId?: string; clearOrganization?: boolean }): Promise<EscalationPool> {
+  async patchPool(id: string, patch: { name?: string; active?: boolean; organizationId?: string; clearOrganization?: boolean; area?: string }): Promise<EscalationPool> {
     return (await firstValueFrom(this.http.patch<ApiEnvelope<EscalationPool>>(`/api/escalation/pools/${id}`, patch))).data;
   }
 
@@ -439,6 +443,11 @@ export class EscalationService {
   /** Cambia el área dueña de una política (admin, o jefatura entre sus áreas). */
   async setPolicyArea(id: string, area: string): Promise<void> {
     await firstValueFrom(this.http.patch(`/api/escalation/policies/${id}`, { area }));
+  }
+
+  /** Las otras áreas de su departamento que ven la política (la dueña la ve siempre). */
+  async setPolicyAreas(id: string, areas: string[]): Promise<void> {
+    await firstValueFrom(this.http.patch(`/api/escalation/policies/${id}`, { areas }));
   }
 
   async deletePolicy(id: string): Promise<void> {

@@ -855,7 +855,8 @@ type Querier interface {
 	// de las últimas 48 horas también, para revisar lo reciente.
 	ListEscalationIncidents(ctx context.Context, arg ListEscalationIncidentsParams) ([]ListEscalationIncidentsRow, error)
 	ListEscalationPoolMembers(ctx context.Context, poolID uuid.UUID) ([]ListEscalationPoolMembersRow, error)
-	ListEscalationPools(ctx context.Context) ([]ListEscalationPoolsRow, error)
+	// 000081: los de los departamentos de quien mira; NULL = todos.
+	ListEscalationPools(ctx context.Context, visibleAreas []uuid.UUID) ([]ListEscalationPoolsRow, error)
 	// Copias automáticas fuera de la retención: el planificador las borra (archivo y fila).
 	ListExpiredAutoBackups(ctx context.Context, startedAt pgtype.Timestamptz) ([]BackupRun, error)
 	// Lo que está a nombre de la persona (decisión del dueño 2026-10-15: lo
@@ -890,8 +891,8 @@ type Querier interface {
 	// nivel; quien no está en ningún área sale una vez sin área (solo lo ve el admin).
 	ListGoalPeople(ctx context.Context) ([]ListGoalPeopleRow, error)
 	// Quién valida la certificación de una persona: el perfil Gestión (la CSM)
-	// sin alcance, o con alguna de las áreas de la persona en su alcance. Nunca
-	// la persona misma. Sin cuenta (NULL), solo las CSM sin alcance.
+	// que ve todo (fila «todo», 000080), o con alguna de las áreas de la persona
+	// en su alcance. Nunca la persona misma. Sin cuenta (NULL), solo las que ven todo.
 	ListGoalValidators(ctx context.Context, personID pgtype.UUID) ([]uuid.UUID, error)
 	// Las metas con los nombres que muestra la pantalla y su avance.
 	ListGoals(ctx context.Context, arg ListGoalsParams) ([]ListGoalsRow, error)
@@ -1020,6 +1021,8 @@ type Querier interface {
 	// ===== Políticas y pasos =====
 	ListPolicies(ctx context.Context, arg ListPoliciesParams) ([]EscalationPolicy, error)
 	ListPoliciesForUnits(ctx context.Context, unitIds []uuid.UUID) ([]ListPoliciesForUnitsRow, error)
+	// Las áreas marcadas de cada política (000081): la ven además de su área dueña.
+	ListPolicyAreas(ctx context.Context, policyIds []uuid.UUID) ([]EscalationPolicyArea, error)
 	ListPolicySteps(ctx context.Context, policyIds []uuid.UUID) ([]ListPolicyStepsRow, error)
 	// ===== Rediseño de escalamiento (#17, canvas v26) =====
 	// Integrantes que son un pool (TI-Nexo…): se expanden a sus personas en el
@@ -1055,7 +1058,7 @@ type Querier interface {
 	ListQualityEntries(ctx context.Context, arg ListQualityEntriesParams) ([]ListQualityEntriesRow, error)
 	// ===== RACI por cliente (paridad con el legacy: Escalamiento → Matriz RACI) =====
 	// Actividades de un cliente (o de todos), con el nombre del cliente.
-	ListRaciActivities(ctx context.Context, clientID pgtype.UUID) ([]ListRaciActivitiesRow, error)
+	ListRaciActivities(ctx context.Context, arg ListRaciActivitiesParams) ([]ListRaciActivitiesRow, error)
 	// Las letras R/A/C/I de varias actividades, con su equipo.
 	ListRaciLetters(ctx context.Context, activityIds []uuid.UUID) ([]ListRaciLettersRow, error)
 	ListRecentAuditForComplement(ctx context.Context, limit int32) ([]ListRecentAuditForComplementRow, error)
@@ -1160,6 +1163,9 @@ type Querier interface {
 	// Las áreas que ve un usuario: la unión de las de sus grupos activos.
 	ListUserAreaCodes(ctx context.Context, userID uuid.UUID) ([]string, error)
 	ListUserCapabilities(ctx context.Context, userID uuid.UUID) ([]string, error)
+	// Lo que alguien ve por departamento (spec/16 §3.7.5): sus áreas y las demás
+	// de sus departamentos. department_id NULL: un área que no está en ninguno.
+	ListUserDepartmentAreas(ctx context.Context, userID uuid.UUID) ([]ListUserDepartmentAreasRow, error)
 	// Usuarios por área y nivel (2026-10-13): la persona se ubica en cada área
 	// con un nivel; los grupos («Infra N1», «Jefatura Infra», «Directorio:
 	// escribir») se arman solos.
@@ -1476,6 +1482,7 @@ type Querier interface {
 	SetPasswordResetToken(ctx context.Context, arg SetPasswordResetTokenParams) error
 	// El área dueña de la política (9e): esa área la ve y su jefatura la edita.
 	SetPolicyArea(ctx context.Context, arg SetPolicyAreaParams) (EscalationPolicy, error)
+	SetPolicyAreas(ctx context.Context, arg SetPolicyAreasParams) error
 	SetRetention(ctx context.Context, arg SetRetentionParams) error
 	SetSMTPEnabled(ctx context.Context, enabled bool) error
 	// Saltar o volver a aplicar una vez; aplicar igual en feriado (queda quién) o quitarlo.

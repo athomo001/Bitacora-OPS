@@ -84,6 +84,19 @@
             </span>
             <span class="adm-small adm-muted">{{ i18n.t('escAdmin.ownerHint') }}</span>
           </div>
+          @if (sameDepartment(p); as others) {
+            @if (others.length) {
+              <div class="adm-field">
+                <span class="adm-label">{{ i18n.t('escAdmin.alsoAreas') }}</span>
+                <span class="ea__owner" role="group" [attr.aria-label]="i18n.t('escAdmin.alsoAreas')">
+                  @for (a of others; track a.code) {
+                    <button type="button" class="seg" [attr.aria-pressed]="(p.areas ?? []).includes(a.code)" [disabled]="busy()" (click)="toggleMark(p, a.code)">{{ a.name }}</button>
+                  }
+                </span>
+                <span class="adm-small adm-muted">{{ i18n.t('escAdmin.alsoHint') }}</span>
+              </div>
+            }
+          }
         </div>
       }
       <form class="ea__reminder" (ngSubmit)="saveReminder(p)">

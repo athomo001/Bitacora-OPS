@@ -43,6 +43,8 @@ type raciActivityDTO struct {
 	Activity   string                   `json:"activity"`
 	Notes      string                   `json:"notes"`
 	Letters    map[string][]raciTeamDTO `json:"letters"`
+	// Area: el área dueña (000081); la actividad se ve dentro de su departamento.
+	Area string `json:"area"`
 }
 
 // ListRaci es GET /api/raci?clientId=: las actividades con sus letras y,
@@ -54,12 +56,16 @@ func (h *EscalationHandler) ListRaci(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-parameter", "clientId inválido")
 		return
 	}
-	acts, err := h.Queries.ListRaciActivities(ctx, client)
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
+	acts, err := h.Queries.ListRaciActivities(ctx, db.ListRaciActivitiesParams{ClientID: client, VisibleAreas: acc.deptAreas()})
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer el RACI")
 		return
 	}
-	out, err := h.raciDTOs(ctx, acts)
+	out, err := h.raciDTOs(ctx, acc, acts)
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo leer el RACI")
 		return
@@ -67,7 +73,7 @@ func (h *EscalationHandler) ListRaci(w http.ResponseWriter, r *http.Request) {
 	writeData(w, http.StatusOK, out)
 }
 
-func (h *EscalationHandler) raciDTOs(ctx context.Context, acts []db.ListRaciActivitiesRow) ([]raciActivityDTO, error) {
+func (h *EscalationHandler) raciDTOs(ctx context.Context, acc areaAccess, acts []db.ListRaciActivitiesRow) ([]raciActivityDTO, error) {
 	out := make([]raciActivityDTO, 0, len(acts))
 	if len(acts) == 0 {
 		return out, nil
@@ -92,7 +98,7 @@ func (h *EscalationHandler) raciDTOs(ctx context.Context, acts []db.ListRaciActi
 		byActivity[l.ActivityID][string(l.Role)] = append(byActivity[l.ActivityID][string(l.Role)], teams[l.TeamID])
 	}
 	for _, a := range acts {
-		dto := raciActivityDTO{ID: a.ID, ClientID: a.ClientID, ClientName: a.ClientName, Topic: a.Topic, Activity: a.Activity, Notes: a.Notes,
+		dto := raciActivityDTO{ID: a.ID, ClientID: a.ClientID, ClientName: a.ClientName, Topic: a.Topic, Activity: a.Activity, Notes: a.Notes, Area: acc.codeOf[a.AreaID],
 			Letters: map[string][]raciTeamDTO{}}
 		for _, role := range raciRoles {
 			dto.Letters[role] = byActivity[a.ID][role]
@@ -201,6 +207,9 @@ type raciRequest struct {
 	Accountable []uuid.UUID `json:"accountable"`
 	Consulted   []uuid.UUID `json:"consulted"`
 	Informed    []uuid.UUID `json:"informed"`
+	// Area: el área dueña por su código (000081); al crear, sin ella, SOC;
+	// al editar, sin ella, la que tenía.
+	Area *string `json:"area"`
 }
 
 func (req *raciRequest) clean() string {
@@ -253,10 +262,26 @@ func (h *EscalationHandler) saveRaci(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	creating := id == uuid.Nil
-	ok := h.raciTx(w, r, func(q *db.Queries) (int, string) {
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
+	var area pgtype.UUID
+	if code := deref(req.Area); code != "" || creating {
+		if code == "" {
+			code = "soc"
+		}
+		areaID, found := acc.idOf(code)
+		if !found {
+			problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "área inválida")
+			return
+		}
+		area = pgtype.UUID{Bytes: areaID, Valid: true}
+	}
+	ok = h.raciTx(w, r, func(q *db.Queries) (int, string) {
 		var status int
 		var msg string
-		id, status, msg = writeRaci(ctx, q, id, req)
+		id, status, msg = writeRaci(ctx, q, id, area, req)
 		return status, msg
 	})
 	if !ok {
@@ -267,12 +292,12 @@ func (h *EscalationHandler) saveRaci(w http.ResponseWriter, r *http.Request, id 
 		action, status = "raci.create", http.StatusCreated
 	}
 	h.AuditLog.Log(ctx, action, audit.LevelInfo, audit.Success(), map[string]any{"raciId": id.String(), "clientId": req.ClientID.String(), "activity": req.Activity})
-	acts, err := h.Queries.ListRaciActivities(ctx, pgtype.UUID{Bytes: req.ClientID, Valid: true})
+	acts, err := h.Queries.ListRaciActivities(ctx, db.ListRaciActivitiesParams{ClientID: pgtype.UUID{Bytes: req.ClientID, Valid: true}})
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "se guardó, pero no se pudo leer de vuelta")
 		return
 	}
-	dtos, err := h.raciDTOs(ctx, acts)
+	dtos, err := h.raciDTOs(ctx, acc, acts)
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "se guardó, pero no se pudo leer de vuelta")
 		return
@@ -286,11 +311,12 @@ func (h *EscalationHandler) saveRaci(w http.ResponseWriter, r *http.Request, id 
 	writeData(w, status, map[string]any{"id": id})
 }
 
-// writeRaci crea (id nulo) o reemplaza la actividad y sus letras. Devuelve el
-// id y, si falla, el código y el mensaje para el usuario.
-func writeRaci(ctx context.Context, q *db.Queries, id uuid.UUID, req raciRequest) (uuid.UUID, int, string) {
+// writeRaci crea (id nulo) o reemplaza la actividad y sus letras; area nulo al
+// editar deja la que tenía. Devuelve el id y, si falla, el código y el mensaje
+// para el usuario.
+func writeRaci(ctx context.Context, q *db.Queries, id uuid.UUID, area pgtype.UUID, req raciRequest) (uuid.UUID, int, string) {
 	if id == uuid.Nil {
-		newID, err := q.CreateRaciActivity(ctx, db.CreateRaciActivityParams{ClientID: req.ClientID, Topic: req.Topic, Activity: req.Activity, Notes: req.Notes})
+		newID, err := q.CreateRaciActivity(ctx, db.CreateRaciActivityParams{ClientID: req.ClientID, Topic: req.Topic, Activity: req.Activity, Notes: req.Notes, AreaID: uuid.UUID(area.Bytes)})
 		if isForeignKeyViolation(err) {
 			return id, http.StatusBadRequest, "el cliente no existe"
 		}
@@ -299,7 +325,7 @@ func writeRaci(ctx context.Context, q *db.Queries, id uuid.UUID, req raciRequest
 		}
 		id = newID
 	} else {
-		n, err := q.UpdateRaciActivity(ctx, db.UpdateRaciActivityParams{ID: id, ClientID: req.ClientID, Topic: req.Topic, Activity: req.Activity, Notes: req.Notes})
+		n, err := q.UpdateRaciActivity(ctx, db.UpdateRaciActivityParams{ID: id, ClientID: req.ClientID, Topic: req.Topic, Activity: req.Activity, Notes: req.Notes, AreaID: area})
 		switch {
 		case isForeignKeyViolation(err):
 			return id, http.StatusBadRequest, "el cliente no existe"

@@ -2,7 +2,7 @@
 
 > Generado por `backend-go/cmd/er-docs` desde `backend-go/sql/schema/0001_init_schema.sql`, el esquema que usa sqlc, con todas las migraciones aplicadas. **No se edita a mano**: si cambia el esquema, se regenera con `go run ./cmd/er-docs` desde `backend-go/`.
 
-130 tablas en PostgreSQL, agrupadas en 17 dominios. Notación pata de gallo: `||` uno, `|o` / `o|` cero o uno, `o{` cero o muchos. La etiqueta de cada línea es la columna que hace la referencia.
+131 tablas en PostgreSQL, agrupadas en 17 dominios. Notación pata de gallo: `||` uno, `|o` / `o|` cero o uno, `o{` cero o muchos. La etiqueta de cada línea es la columna que hace la referencia.
 
 - Cada entidad muestra todas sus columnas salvo `created_at` y `updated_at`. `PK` clave primaria, `FK` referencia a otra tabla, `UK` valor único.
 - Las tablas de otros dominios aparecen como cajas sin columnas: son la misma tabla, dibujada donde se une.
@@ -15,7 +15,7 @@
 2. [Territorio, organizaciones y activos](#2-territorio-organizaciones-y-activos) — 19 tablas
 3. [Directorio de contactos](#3-directorio-de-contactos) — 2 tablas
 4. [Ticketera](#4-ticketera) — 8 tablas
-5. [Equipos y escalamiento](#5-equipos-y-escalamiento) — 15 tablas
+5. [Equipos y escalamiento](#5-equipos-y-escalamiento) — 16 tablas
 6. [Turnos, guardias y dotación](#6-turnos-guardias-y-dotación) — 11 tablas
 7. [Agenda](#7-agenda) — 8 tablas
 8. [Gestión CSM](#8-gestión-csm) — 11 tablas
@@ -743,6 +743,10 @@ erDiagram
         text reminder
         uuid area_id FK
     }
+    ESCALATION_POLICY_AREAS {
+        uuid policy_id PK, FK
+        uuid area_id PK, FK
+    }
     ESCALATION_STEPS {
         uuid id PK
         uuid policy_id FK
@@ -757,6 +761,7 @@ erDiagram
         uuid organization_id FK
         text name
         boolean active
+        uuid area_id FK
     }
     ESCALATION_POOL_MEMBERS {
         uuid id PK
@@ -778,6 +783,7 @@ erDiagram
         uuid closed_by FK
         timestamptz closed_at
         uuid entry_id FK
+        uuid area_id FK
     }
     ESCALATION_INCIDENT_NOTES {
         uuid id PK
@@ -850,6 +856,7 @@ erDiagram
         text activity
         text notes
         boolean active
+        uuid area_id FK
     }
     RACI_ASSIGNMENTS {
         uuid id PK
@@ -862,7 +869,11 @@ erDiagram
     AREAS |o--o{ MAINTENANCE_WINDOWS : "area_id"
     AREAS |o--o{ MAINTENANCE_WINDOW_SERIES : "area_id"
     AREAS |o--o{ TEAMS : "area_id"
+    AREAS ||--o{ ESCALATION_INCIDENTS : "area_id"
     AREAS ||--o{ ESCALATION_POLICIES : "area_id"
+    AREAS ||--o{ ESCALATION_POLICY_AREAS : "area_id"
+    AREAS ||--o{ ESCALATION_POOLS : "area_id"
+    AREAS ||--o{ RACI_ACTIVITIES : "area_id"
     ASSETS |o--o{ ESCALATION_INCIDENTS : "asset_id"
     ASSETS |o--o{ ESCALATION_POLICIES : "asset_id"
     ASSETS |o--o{ MAINTENANCE_WINDOWS : "asset_id"
@@ -875,6 +886,7 @@ erDiagram
     ESCALATION_INCIDENTS |o--o{ ESCALATION_ACTION_LOGS : "incident_id"
     ESCALATION_INCIDENTS ||--o{ ESCALATION_INCIDENT_NOTES : "incident_id"
     ESCALATION_POLICIES |o--o{ ESCALATION_ACTION_LOGS : "policy_id"
+    ESCALATION_POLICIES ||--o{ ESCALATION_POLICY_AREAS : "policy_id"
     ESCALATION_POLICIES ||--o{ ESCALATION_STEPS : "policy_id"
     ESCALATION_POOLS |o--o{ TEAM_MEMBERS : "pool_id"
     ESCALATION_POOLS ||--o{ ESCALATION_POOL_MEMBERS : "pool_id"

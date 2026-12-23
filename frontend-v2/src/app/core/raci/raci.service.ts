@@ -29,6 +29,8 @@ export interface RaciActivity {
   activity: string;
   notes: string;
   letters: Record<RaciRole, RaciTeam[]>;
+  /** Área dueña: la actividad se ve dentro de su departamento. */
+  area?: string;
 }
 
 export interface RaciForm {
@@ -40,6 +42,7 @@ export interface RaciForm {
   accountable: string[];
   consulted: string[];
   informed: string[];
+  area?: string;
 }
 
 /** RACI por cliente (paridad con el legacy: Escalamiento → Matriz RACI). */

@@ -15,6 +15,10 @@ const TEAMS = [
   { id: 't1', name: 'Lista CDC', slug: 'lista-cdc', kind: 'raci', audience: 'client', active: true },
   { id: 'g1', name: 'Guardia SOC N2', slug: 'guardia-n2', kind: 'oncall', audience: 'internal', active: true },
 ];
+const AREAS = [
+  { id: 'a-soc', code: 'soc', name: 'SOC', active: true, system: true, profile: 'operativo', groupCount: 1 },
+  { id: 'a-ti', code: 'ti', name: 'TI', active: true, system: false, profile: 'resolutor', groupCount: 1 },
+];
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 describe('Administración → RACI', () => {
@@ -31,6 +35,7 @@ describe('Administración → RACI', () => {
     http.expectOne('/api/raci').flush({ data: [ACTIVITY] });
     http.expectOne((r) => r.url === '/api/organizations').flush({ data: CLIENTS });
     http.expectOne('/api/teams').flush({ data: TEAMS });
+    http.expectOne('/api/areas').flush({ data: AREAS });
     await settle();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
@@ -50,6 +55,11 @@ describe('Administración → RACI', () => {
     type('raciTopic', 'Monitoreo CDC');
     type('raciActivity', 'Monitoreo de alertas');
     type('raciNotes', 'Después de las 17 h, grupo de WhatsApp');
+    // Área dueña: la actividad se ve dentro de su departamento.
+    const area = el.querySelector('[name="raciArea"]') as HTMLSelectElement;
+    area.value = 'ti';
+    area.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
     expect(el.textContent).toContain('Falta quién es responsable (R).');
     const save = () => el.querySelector('.ra__form .adm-row .adm-btn--primary') as HTMLButtonElement;
     expect(save().disabled).toBe(true);
@@ -85,7 +95,7 @@ describe('Administración → RACI', () => {
     save().click();
     const req = http.expectOne({ method: 'POST', url: '/api/raci' });
     expect(req.request.body).toEqual({ clientId: 'c1', topic: 'Monitoreo CDC', activity: 'Monitoreo de alertas', notes: 'Después de las 17 h, grupo de WhatsApp',
-      responsible: ['g1'], accountable: ['t2'], consulted: [], informed: [] });
+      area: 'ti', responsible: ['g1'], accountable: ['t2'], consulted: [], informed: [] });
     req.flush({ data: ACTIVITY });
     await settle();
     http.expectOne('/api/raci').flush({ data: [ACTIVITY] });

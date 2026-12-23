@@ -358,6 +358,8 @@ Solo para la **jefatura de área**: quien tiene un grupo con la capacidad *Jefat
 
 Cada guardia y cada política tiene un **área dueña**: la gente del área la ve (en Turnos y Escalamiento) y su jefatura la edita. La gente de TI o Infraestructura ve en Turnos las pestañas Guardias (solo mirar) y Dotación de su área.
 
+**El escalamiento no se comparte entre departamentos.** Una política la ve su área dueña y además las áreas de su departamento marcadas en **También la ven** (Administración → Escalamiento); las de SOC y NOC vienen marcadas para las dos, y se puede dejar una solo para NOC. Los incidentes, sus intentos, los pools y el RACI se ven dentro del departamento de su área dueña: SOC y NOC (mismo departamento) comparten; TI ve solo lo de TI. Un cliente atendido por dos departamentos tiene un servicio y una política en cada uno, y cada analista ve solo la de su departamento. En Escalamiento solo aparecen los servicios de los clientes de tu departamento (Catálogos → Organizaciones, columna Departamentos). El auditor ve todo; las ventanas de mantenimiento siguen siendo de todos.
+
 ---
 
 ## Administración

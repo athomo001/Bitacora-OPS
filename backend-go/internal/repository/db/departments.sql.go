@@ -445,6 +445,45 @@ func (q *Queries) ListSharedSets(ctx context.Context) ([]ListSharedSetsRow, erro
 	return items, nil
 }
 
+const listUserDepartmentAreas = `-- name: ListUserDepartmentAreas :many
+WITH mine AS (
+  SELECT DISTINCT pa.area_id FROM user_permission_groups upg
+  JOIN permission_groups pg ON pg.id = upg.permission_group_id AND pg.active
+  JOIN permission_group_areas pa ON pa.permission_group_id = pg.id
+  WHERE upg.user_id = $1
+)
+SELECT a.id, a.department_id FROM areas a
+WHERE a.id IN (SELECT area_id FROM mine)
+   OR a.department_id IN (SELECT a2.department_id FROM areas a2 JOIN mine ON mine.area_id = a2.id)
+`
+
+type ListUserDepartmentAreasRow struct {
+	ID           uuid.UUID   `json:"id"`
+	DepartmentID pgtype.UUID `json:"department_id"`
+}
+
+// Lo que alguien ve por departamento (spec/16 §3.7.5): sus áreas y las demás
+// de sus departamentos. department_id NULL: un área que no está en ninguno.
+func (q *Queries) ListUserDepartmentAreas(ctx context.Context, userID uuid.UUID) ([]ListUserDepartmentAreasRow, error) {
+	rows, err := q.db.Query(ctx, listUserDepartmentAreas, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUserDepartmentAreasRow
+	for rows.Next() {
+		var i ListUserDepartmentAreasRow
+		if err := rows.Scan(&i.ID, &i.DepartmentID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const renameDepartment = `-- name: RenameDepartment :exec
 UPDATE departments SET name = $2 WHERE id = $1
 `

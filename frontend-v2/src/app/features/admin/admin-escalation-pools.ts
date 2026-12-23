@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { EscalationPool, EscalationService } from '../../core/escalation/escalation.service';
+import { Area, AreasService } from '../../core/areas/areas.service';
 import { Organization, OrganizationsService } from '../../core/organizations/organizations.service';
 import { DirectoryContact, DirectoryService } from '../../core/directory/directory.service';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -60,6 +61,14 @@ interface DraftMember {
           </select>
         </label>
         <label class="adm-field"><span class="adm-label">{{ i18n.t('pools.name') }}</span><input class="adm-input" name="poolName" placeholder="TI" [ngModel]="newName()" (ngModelChange)="newName.set($event)" /></label>
+        @if (areaList().length > 1) {
+          <label class="adm-field">
+            <span class="adm-label">{{ i18n.t('pools.area') }}</span>
+            <select class="adm-input" name="poolArea" [ngModel]="newArea()" (ngModelChange)="newArea.set($event)">
+              @for (a of areaList(); track a.code) { <option [value]="a.code">{{ a.name }}</option> }
+            </select>
+          </label>
+        }
         <button type="submit" class="adm-btn adm-btn--primary" [disabled]="busy() || !newName().trim()"><mat-icon>add</mat-icon>{{ i18n.t('pools.create') }}</button>
       </form>
       <div class="ep__grid">
@@ -69,7 +78,7 @@ interface DraftMember {
             <tbody>
               @for (p of pools(); track p.id) {
                 <tr class="adm-row-click" [class.adm-row--active]="selectedId() === p.id" appRowAction (click)="select(p)">
-                  <td><strong>{{ p.name }}</strong>@if (p.organizationName) { <span class="adm-small adm-secondary">-{{ p.organizationName }}</span> }@if (!p.active) { <span class="pill tone-neutral">{{ i18n.t('pools.inactive') }}</span> }</td>
+                  <td><strong>{{ p.name }}</strong>@if (p.organizationName) { <span class="adm-small adm-secondary">-{{ p.organizationName }}</span> }@if (areaList().length > 1 && p.area) { <span class="adm-small adm-secondary"> · {{ areaName(p.area) }}</span> }@if (!p.active) { <span class="pill tone-neutral">{{ i18n.t('pools.inactive') }}</span> }</td>
                   <td class="mono adm-num">{{ p.members }}</td>
                   <td class="mono adm-num">{{ p.usedIn }}</td>
                 </tr>
@@ -82,6 +91,14 @@ interface DraftMember {
           @if (selected(); as p) {
             <div class="adm-row">
               <label class="adm-field"><span class="adm-label">{{ i18n.t('pools.name') }}</span><input class="adm-input" name="editName" [ngModel]="editName()" (ngModelChange)="editName.set($event)" /></label>
+              @if (areaList().length > 1) {
+                <label class="adm-field">
+                  <span class="adm-label">{{ i18n.t('pools.area') }}</span>
+                  <select class="adm-input" name="editArea" [ngModel]="editArea()" (ngModelChange)="editArea.set($event)">
+                    @for (a of areaList(); track a.code) { <option [value]="a.code">{{ a.name }}</option> }
+                  </select>
+                </label>
+              }
               <label class="switch">
                 <input class="switch__input" type="checkbox" role="switch" name="poolActive" [checked]="p.active" [disabled]="busy()" (change)="toggleActive(p)" />
                 <span class="switch__track" aria-hidden="true"></span>{{ i18n.t('pools.active') }}
@@ -140,6 +157,7 @@ export class AdminEscalationPoolsComponent implements OnInit {
   private readonly api = inject(EscalationService);
   private readonly orgs = inject(OrganizationsService);
   private readonly directory = inject(DirectoryService);
+  private readonly areasApi = inject(AreasService);
 
   protected readonly pools = signal<EscalationPool[]>([]);
   protected readonly orgList = signal<Organization[]>([]);
@@ -149,6 +167,10 @@ export class AdminEscalationPoolsComponent implements OnInit {
   protected readonly editName = signal('');
   protected readonly newName = signal('');
   protected readonly newOrg = signal('');
+  /** Área dueña: el pool se ve dentro de su departamento. */
+  protected readonly areaList = signal<Area[]>([]);
+  protected readonly newArea = signal('soc');
+  protected readonly editArea = signal('');
   protected readonly query = signal('');
   protected readonly results = signal<DirectoryContact[]>([]);
   protected readonly busy = signal(false);
@@ -158,9 +180,10 @@ export class AdminEscalationPoolsComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.run(async () => {
-      const [pools, orgs] = await Promise.all([this.api.listPools(), this.orgs.list()]);
+      const [pools, orgs, areas] = await Promise.all([this.api.listPools(), this.orgs.list(), this.areasApi.areas().catch(() => [] as Area[])]);
       this.pools.set(pools);
       this.orgList.set(orgs);
+      this.areaList.set(areas.filter((a) => a.active));
     });
   }
 
@@ -168,6 +191,7 @@ export class AdminEscalationPoolsComponent implements OnInit {
     this.selectedId.set(p.id);
     this.selected.set(p);
     this.editName.set(p.name);
+    this.editArea.set(p.area ?? 'soc');
     this.confirmDelete.set(false);
     this.query.set('');
     this.results.set([]);
@@ -181,7 +205,7 @@ export class AdminEscalationPoolsComponent implements OnInit {
     const name = this.newName().trim();
     if (!name) return;
     await this.run(async () => {
-      const p = await this.api.createPool({ name, organizationId: this.newOrg() || undefined });
+      const p = await this.api.createPool({ name, organizationId: this.newOrg() || undefined, area: this.newArea() });
       this.newName.set('');
       await this.reload();
       await this.select({ ...p, organizationName: this.orgList().find((o) => o.id === p.organizationId)?.name });
@@ -227,6 +251,7 @@ export class AdminEscalationPoolsComponent implements OnInit {
   protected async save(p: EscalationPool): Promise<void> {
     await this.run(async () => {
       if (this.editName().trim() !== p.name) await this.api.patchPool(p.id, { name: this.editName().trim() });
+      if (this.editArea() && this.editArea() !== p.area) await this.api.patchPool(p.id, { area: this.editArea() });
       await this.api.setPoolMembers(p.id, this.draft().map((m) => (m.contactId ? { contactId: m.contactId } : { userId: m.userId })));
       await this.reload();
     });
@@ -247,6 +272,10 @@ export class AdminEscalationPoolsComponent implements OnInit {
       this.draft.set([]);
       await this.reload();
     });
+  }
+
+  protected areaName(code: string): string {
+    return this.areaList().find((a) => a.code === code)?.name ?? code.toUpperCase();
   }
 
   private async reload(): Promise<void> {

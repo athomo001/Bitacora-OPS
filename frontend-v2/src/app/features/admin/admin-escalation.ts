@@ -82,7 +82,24 @@ export class AdminEscalationComponent implements OnInit {
     if (area === p.area) return;
     await this.run(async () => {
       await this.api.setPolicyArea(p.id, area);
-      this.policies.update((list) => list.map((x) => (x.id === p.id ? { ...x, area } : x)));
+      // Las marcadas de otro departamento se caen: se releen del servidor.
+      await this.refreshPolicies();
+    });
+  }
+
+  /** Las otras áreas del departamento de su área dueña (las que se pueden marcar). */
+  protected sameDepartment(p: Policy): Area[] {
+    const owner = this.areaList().find((a) => a.code === p.area);
+    if (!owner?.departmentId) return [];
+    return this.areaList().filter((a) => a.code !== p.area && a.departmentId === owner.departmentId);
+  }
+
+  protected async toggleMark(p: Policy, code: string): Promise<void> {
+    const marks = (p.areas ?? []).filter((c) => c !== p.area);
+    const next = marks.includes(code) ? marks.filter((c) => c !== code) : [...marks, code];
+    await this.run(async () => {
+      await this.api.setPolicyAreas(p.id, next);
+      this.policies.update((list) => list.map((x) => (x.id === p.id ? { ...x, areas: [p.area, ...next] } : x)));
     });
   }
   protected readonly error = signal<string | null>(null);

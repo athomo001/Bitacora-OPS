@@ -21,6 +21,14 @@
               @for (c of clients(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
             </select>
           </label>
+          @if (areaList().length > 1) {
+            <label class="adm-field">
+              <span class="adm-label">{{ i18n.t('raci.form.area') }}</span>
+              <select class="adm-input" name="raciArea" [ngModel]="d.area" (ngModelChange)="patch({ area: $event })">
+                @for (a of areaList(); track a.code) { <option [value]="a.code">{{ a.name }}</option> }
+              </select>
+            </label>
+          }
           <label class="adm-field">
             <span class="adm-label">{{ i18n.t('raci.form.topic') }}</span>
             <input class="adm-input" name="raciTopic" list="raci-topics" [placeholder]="i18n.t('raci.form.topicPlaceholder')" [ngModel]="d.topic" (ngModelChange)="patch({ topic: $event })" />

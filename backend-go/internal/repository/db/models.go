@@ -1904,6 +1904,7 @@ type EscalationIncident struct {
 	ClosedBy          pgtype.UUID        `json:"closed_by"`
 	ClosedAt          pgtype.Timestamptz `json:"closed_at"`
 	EntryID           pgtype.UUID        `json:"entry_id"`
+	AreaID            uuid.UUID          `json:"area_id"`
 }
 
 type EscalationIncidentNote struct {
@@ -1924,12 +1925,18 @@ type EscalationPolicy struct {
 	AreaID            uuid.UUID   `json:"area_id"`
 }
 
+type EscalationPolicyArea struct {
+	PolicyID uuid.UUID `json:"policy_id"`
+	AreaID   uuid.UUID `json:"area_id"`
+}
+
 type EscalationPool struct {
 	ID             uuid.UUID          `json:"id"`
 	OrganizationID pgtype.UUID        `json:"organization_id"`
 	Name           string             `json:"name"`
 	Active         bool               `json:"active"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	AreaID         uuid.UUID          `json:"area_id"`
 }
 
 type EscalationPoolMember struct {
@@ -2481,6 +2488,7 @@ type RaciActivity struct {
 	Active    bool               `json:"active"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	AreaID    uuid.UUID          `json:"area_id"`
 }
 
 type RaciAssignment struct {

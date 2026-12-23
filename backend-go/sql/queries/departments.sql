@@ -126,6 +126,19 @@ DELETE FROM management_scopes WHERE area_id = ANY(sqlc.arg('area_ids')::uuid[]);
 -- una CSM con alcance, además de los suyos.
 SELECT DISTINCT t.client_id FROM tickets t WHERE t.area_id = ANY(sqlc.arg('area_ids')::uuid[]);
 
+-- name: ListUserDepartmentAreas :many
+-- Lo que alguien ve por departamento (spec/16 §3.7.5): sus áreas y las demás
+-- de sus departamentos. department_id NULL: un área que no está en ninguno.
+WITH mine AS (
+  SELECT DISTINCT pa.area_id FROM user_permission_groups upg
+  JOIN permission_groups pg ON pg.id = upg.permission_group_id AND pg.active
+  JOIN permission_group_areas pa ON pa.permission_group_id = pg.id
+  WHERE upg.user_id = $1
+)
+SELECT a.id, a.department_id FROM areas a
+WHERE a.id IN (SELECT area_id FROM mine)
+   OR a.department_id IN (SELECT a2.department_id FROM areas a2 JOIN mine ON mine.area_id = a2.id);
+
 -- name: ListClientsOfCSM :many
 -- Los clientes que la CSM tiene a cargo: mira sus tickets en cualquier área.
 SELECT id FROM organizations WHERE csm_user_id = $1 AND archived_at IS NULL;

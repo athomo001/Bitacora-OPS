@@ -3,6 +3,7 @@ package handler
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,7 +34,12 @@ func (h *EscalationHandler) ListServices(w http.ResponseWriter, r *http.Request)
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-parameter", "organizationId inválido")
 		return
 	}
-	rows, err := h.Queries.ListServices(r.Context(), db.ListServicesParams{OrganizationID: org, Active: queryBool(q.Get("active"))})
+	acc, ok := mustLoadAreaAccess(w, r, h.Queries)
+	if !ok {
+		return
+	}
+	// Solo los clientes de sus departamentos (spec/16 §3.7.1).
+	rows, err := h.Queries.ListServices(r.Context(), db.ListServicesParams{OrganizationID: org, Active: queryBool(q.Get("active")), DepartmentIds: acc.departmentIDs()})
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron listar los servicios")
 		return
@@ -175,9 +181,11 @@ type policyDTO struct {
 	Steps             []policyStepDTO `json:"steps"`
 	Reminder          *string         `json:"reminder,omitempty"`
 	// Area: el área dueña (9e); Editable: el usuario la puede cambiar
-	// (jefatura de esa área o admin).
-	Area     string `json:"area"`
-	Editable bool   `json:"editable"`
+	// (jefatura de esa área o admin). Areas: las que la ven, la dueña primero
+	// y las marcadas de su departamento (000081).
+	Area     string   `json:"area"`
+	Areas    []string `json:"areas"`
+	Editable bool     `json:"editable"`
 }
 
 func (h *EscalationHandler) ListPolicies(w http.ResponseWriter, r *http.Request) {
@@ -195,12 +203,17 @@ func (h *EscalationHandler) ListPolicies(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	// Cada área ve sus políticas (9e); ?area= acota a una.
+	// Cada política la ven su área y las marcadas (9e, 000081); ?area= acota a una.
+	areas, err := h.policyAreaCodes(r.Context(), acc, all)
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer las áreas de las políticas")
+		return
+	}
 	onlyArea := r.URL.Query().Get("area")
 	rows := all[:0]
 	for _, p := range all {
-		code := acc.codeOf[p.AreaID]
-		if acc.canView(code) && (onlyArea == "" || onlyArea == code) {
+		codes := areas[p.ID]
+		if acc.seesAny(codes) && (onlyArea == "" || slices.Contains(codes, onlyArea)) {
 			rows = append(rows, p)
 		}
 	}
@@ -218,6 +231,9 @@ func (h *EscalationHandler) CreatePolicy(w http.ResponseWriter, r *http.Request)
 		scope
 		// Area: el área dueña (9e); sin ella, SOC.
 		Area string `json:"area"`
+		// Areas: las otras áreas de su departamento que la ven (000081); sin
+		// ellas, las de siempre (una de SOC o de NOC, las dos).
+		Areas *[]string `json:"areas"`
 	}
 	if err := decodeJSON(w, r, &body); err != nil || body.count() != 1 {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-scope", "indica exactamente uno: serviceId, assetId o territorialUnitId")
@@ -242,6 +258,14 @@ func (h *EscalationHandler) CreatePolicy(w http.ResponseWriter, r *http.Request)
 	if !requireEscalationEdit(w, r, acc, body.Area) {
 		return
 	}
+	var marks []uuid.UUID
+	if body.Areas != nil {
+		var msg string
+		if marks, msg = acc.policyMarks(areaID, *body.Areas); msg != "" {
+			problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", msg)
+			return
+		}
+	}
 	p, err := h.Queries.CreatePolicy(ctx, db.CreatePolicyParams{ServiceID: optionalUUID(req.ServiceID), AssetID: optionalUUID(req.AssetID), TerritorialUnitID: optionalUUID(req.TerritorialUnitID), AreaID: areaID})
 	if isUniqueViolation(err) {
 		problemdetails.Write(w, r, http.StatusConflict, "policy-exists", "ya existe una política para ese servicio/activo/unidad")
@@ -254,6 +278,12 @@ func (h *EscalationHandler) CreatePolicy(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo crear la política")
 		return
+	}
+	if marks != nil {
+		if err := h.Queries.SetPolicyAreas(ctx, db.SetPolicyAreasParams{PolicyID: p.ID, AreaIds: marks}); err != nil {
+			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron guardar las áreas de la política")
+			return
+		}
 	}
 	h.AuditLog.Log(ctx, "escalation.policy.create", audit.LevelInfo, audit.Success(), map[string]any{"policyId": p.ID.String()})
 	dtos, _ := h.policiesWithSteps(ctx, []db.EscalationPolicy{p})

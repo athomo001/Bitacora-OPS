@@ -108,8 +108,14 @@ func TestTicketAreas_ColasYAcceso(t *testing.T) {
 	if got := list(pedro, "all"); len(got) != 2 {
 		t.Errorf("Pedro sin «todas»: solo su cola y lo pedido; vio %v", got)
 	}
+	if got := list(carla, "all"); len(got) != 0 {
+		t.Errorf("Gestión sin alcance no ve nada: %v", got)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO management_scopes (user_id) VALUES ($1)`, carla); err != nil {
+		t.Fatal(err)
+	}
 	if got := list(carla, "all"); len(got) != 3 {
-		t.Errorf("Gestión ve todos: %v", got)
+		t.Errorf("Gestión con «ve todo» ve todos: %v", got)
 	}
 
 	access := func(user, ticketID uuid.UUID, method, path string) int {
