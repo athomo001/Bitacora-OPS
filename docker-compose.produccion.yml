@@ -9,6 +9,9 @@ services:
       - ./respaldos-app:/backups # copias en el servidor; la carpeta debe ser del usuario 65532
 
   bitacora-ops-proxy:
+    # Let's Encrypt con el Caddyfile.produccion que trae la imagen del proxy; no
+    # usa HTTPS_MODE ni el script de arranque.
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile.produccion", "--adapter", "caddyfile"]
     environment:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?pon en .env la dirección con https://}
       COMPLEMENTS_PUBLIC_URL: ${COMPLEMENTS_PUBLIC_URL:?pon en .env la dirección con https://}
@@ -17,7 +20,6 @@ services:
       - "443:443"
       - "8443:8443"
     volumes: !override
-      - ./Caddyfile.produccion:/etc/caddy/Caddyfile:ro
       - caddy-data:/data # certificados: no borrar
 
 volumes:

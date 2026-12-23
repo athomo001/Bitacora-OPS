@@ -1,7 +1,8 @@
 name: Imagen Docker
 
-# Publica la imagen de la app en GitHub Container Registry
-# (ghcr.io/athomo001/bitacora-ops), solo con el CI de ese commit en verde:
+# Publica las imágenes de la app y del proxy en GitHub Container Registry
+# (ghcr.io/athomo001/bitacora-ops y bitacora-ops-proxy), solo con el CI de ese
+# commit en verde:
 #   main    → versión nueva (vX.Y.Z según los commits), release en GitHub e
 #             imagen X.Y.Z, X.Y y latest.
 #   develop → rama inestable: imagen develop y develop-<commit>, sin versión.
@@ -130,6 +131,25 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # El proxy (Caddy con su configuración adentro) sale con las mismas etiquetas que la app.
+      - name: Etiquetas del proxy
+        id: p
+        env:
+          TAGS: ${{ steps.v.outputs.tags }}
+        run: echo "tags=$(echo "$TAGS" | sed "s#$IMAGE:#$IMAGE-proxy:#g")" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: proxy/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.p.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.v.outputs.app_version }}
+
       # El tag y el release van después de la imagen: si el build falla no queda una versión sin imagen.
       - name: Release
         if: steps.v.outputs.release != ''
@@ -139,4 +159,4 @@ jobs:
           V: ${{ steps.v.outputs.app_version }}
         run: |
           gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes \
-            --notes "Imagen: \`docker pull $IMAGE:$V\`. Para actualizar: \`docker compose pull && docker compose up -d\`; la app migra la base al arrancar (docs/operacion.md)."
+            --notes "Imágenes: \`$IMAGE:$V\` y \`$IMAGE-proxy:$V\`. Para actualizar: \`docker compose pull && docker compose up -d\`; la app migra la base al arrancar (docs/operacion.md)."
