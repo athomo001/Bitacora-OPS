@@ -96,8 +96,8 @@ export interface ExportDialogData {
           <app-button (pressed)="sending.set(false)">{{ i18n.t('mg.cancel') }}</app-button>
           <app-button variant="primary" [disabled]="!to().trim() || busy()" (pressed)="send()">{{ i18n.t('mg.exp.send') }}</app-button>
         } @else {
-          <app-button [disabled]="!summary()" (pressed)="sending.set(true)"><mat-icon>mail</mat-icon>{{ i18n.t('mg.exp.mail') }}</app-button>
-          <app-button variant="primary" [disabled]="!summary()" (pressed)="print()"><mat-icon>picture_as_pdf</mat-icon>{{ i18n.t('mg.exp.pdf') }}</app-button>
+          <app-button icon="mail" [disabled]="!summary()" (pressed)="sending.set(true)">{{ i18n.t('mg.exp.mail') }}</app-button>
+          <app-button variant="primary" icon="picture_as_pdf" [disabled]="!summary()" (pressed)="print()">{{ i18n.t('mg.exp.pdf') }}</app-button>
         }
       </ng-container>
     </app-modal>

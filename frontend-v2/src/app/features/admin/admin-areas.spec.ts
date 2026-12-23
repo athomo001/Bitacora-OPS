@@ -201,7 +201,7 @@ describe('AdminAreasComponent (Áreas y niveles: ficha del área)', () => {
     http.expectOne('/api/users/u2/placement').flush({ data: { areas: [{ code: 'soc', levelId: 'l1', lead: false }, { code: 'infra', levelId: 'l1', lead: false }], extras: [] } });
     await settle();
     const put = http.expectOne({ method: 'PUT', url: '/api/users/u2/placement' });
-    expect(put.request.body).toEqual({ areas: [{ code: 'infra', levelId: 'l1', lead: false }, { code: 'soc', levelId: 'l2', lead: false }], extras: [] });
+    expect(put.request.body).toEqual({ areas: [{ code: 'infra', levelId: 'l1', lead: false }, { code: 'soc', levelId: 'l2', lead: false }], extras: ['directory:delete', 'directory:write', 'tickets:change_client'] }); // por defecto de N2
     put.flush({ data: put.request.body });
     await settle();
     http.expectOne('/api/areas/soc/people').flush({ data: SOC_PEOPLE });
