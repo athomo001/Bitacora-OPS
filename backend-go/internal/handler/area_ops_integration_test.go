@@ -180,7 +180,7 @@ func TestAreaOps_GuardiasYEscalamientoPorArea(t *testing.T) {
 	}
 
 	// El área es gente, el módulo son funciones: apagar el área SOC no apaga el módulo.
-	ah := &AreasHandler{Queries: q, AuditLog: logger}
+	ah := &AreasHandler{Queries: q, Pool: tx, AuditLog: logger}
 	admin := middleware.WithUser(ctx, middleware.AuthenticatedUser{ID: lead, Username: "admin", Role: "admin"})
 	if w := call(admin, ah.Patch, map[string]any{"active": false}, map[string]string{"code": "soc"}, ""); w.Code != http.StatusOK {
 		t.Fatalf("apagar el área SOC: %d %s", w.Code, w.Body)

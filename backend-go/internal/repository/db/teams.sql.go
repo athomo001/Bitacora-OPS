@@ -305,7 +305,7 @@ func (q *Queries) ListTeamGroups(ctx context.Context, arg ListTeamGroupsParams) 
 }
 
 const listTeamMembers = `-- name: ListTeamMembers :many
-SELECT m.id, m.team_id, m.user_id, m.contact_id, m.recipient_type, m.role_in_team, m.priority, m.active, m.pool_id, COALESCE(u.username, c.name, 'Pool ' || p.name, '')::text AS display_name
+SELECT m.id, m.team_id, m.user_id, m.contact_id, m.recipient_type, m.role_in_team, m.priority, m.active, m.pool_id, COALESCE(NULLIF(u.full_name, ''), u.username, c.name, 'Pool ' || p.name, '')::text AS display_name
 FROM team_members m
 LEFT JOIN users u ON u.id = m.user_id
 LEFT JOIN contacts c ON c.id = m.contact_id

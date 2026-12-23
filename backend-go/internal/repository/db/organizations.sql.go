@@ -142,6 +142,15 @@ func (q *Queries) DeleteOrganizationGroups(ctx context.Context, clientID pgtype.
 	return err
 }
 
+const deleteOrganizationLogo = `-- name: DeleteOrganizationLogo :exec
+DELETE FROM organization_logos WHERE organization_id = $1
+`
+
+func (q *Queries) DeleteOrganizationLogo(ctx context.Context, organizationID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteOrganizationLogo, organizationID)
+	return err
+}
+
 const deleteOrganizationRaci = `-- name: DeleteOrganizationRaci :exec
 DELETE FROM raci_activities WHERE client_id = $1::uuid
 `
@@ -283,6 +292,22 @@ func (q *Queries) GetOrganization(ctx context.Context, id uuid.UUID) (Organizati
 		&i.RenewalDate,
 		&i.SlaTarget,
 	)
+	return i, err
+}
+
+const getOrganizationLogo = `-- name: GetOrganizationLogo :one
+SELECT logo, logo_type FROM organization_logos WHERE organization_id = $1
+`
+
+type GetOrganizationLogoRow struct {
+	Logo     []byte `json:"logo"`
+	LogoType string `json:"logo_type"`
+}
+
+func (q *Queries) GetOrganizationLogo(ctx context.Context, organizationID uuid.UUID) (GetOrganizationLogoRow, error) {
+	row := q.db.QueryRow(ctx, getOrganizationLogo, organizationID)
+	var i GetOrganizationLogoRow
+	err := row.Scan(&i.Logo, &i.LogoType)
 	return i, err
 }
 
@@ -532,10 +557,11 @@ func (q *Queries) ListOrganizationTypes(ctx context.Context) ([]ListOrganization
 }
 
 const listOrganizations = `-- name: ListOrganizations :many
-SELECT o.id, o.name, o.code, o.type, o.active, o.created_at, o.via_organization_id, o.archived_at, o.csm_user_id, o.service_start_date, o.renewal_date, o.sla_target, v.name AS via_name
+SELECT o.id, o.name, o.code, o.type, o.active, o.created_at, o.via_organization_id, o.archived_at, o.csm_user_id, o.service_start_date, o.renewal_date, o.sla_target, v.name AS via_name, l.updated_at AS logo_updated_at
 FROM organizations o
 JOIN organization_types t ON t.code = o.type
 LEFT JOIN organizations v ON v.id = o.via_organization_id
+LEFT JOIN organization_logos l ON l.organization_id = o.id
 WHERE o.archived_at IS NULL
   AND ($1::text IS NULL OR o.type = $1)
   AND ($2::boolean IS NULL OR o.active = $2)
@@ -563,6 +589,7 @@ type ListOrganizationsRow struct {
 	RenewalDate       pgtype.Date        `json:"renewal_date"`
 	SlaTarget         pgtype.Int4        `json:"sla_target"`
 	ViaName           pgtype.Text        `json:"via_name"`
+	LogoUpdatedAt     pgtype.Timestamptz `json:"logo_updated_at"`
 }
 
 // clients_only: los de tipos que cuentan como cliente (Cliente, Mandante…).
@@ -589,6 +616,7 @@ func (q *Queries) ListOrganizations(ctx context.Context, arg ListOrganizationsPa
 			&i.RenewalDate,
 			&i.SlaTarget,
 			&i.ViaName,
+			&i.LogoUpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -764,6 +792,22 @@ func (q *Queries) RenameTeam(ctx context.Context, arg RenameTeamParams) (int64, 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setOrganizationLogo = `-- name: SetOrganizationLogo :exec
+INSERT INTO organization_logos (organization_id, logo, logo_type) VALUES ($1, $2, $3)
+ON CONFLICT (organization_id) DO UPDATE SET logo = EXCLUDED.logo, logo_type = EXCLUDED.logo_type, updated_at = now()
+`
+
+type SetOrganizationLogoParams struct {
+	OrganizationID uuid.UUID `json:"organization_id"`
+	Logo           []byte    `json:"logo"`
+	LogoType       string    `json:"logo_type"`
+}
+
+func (q *Queries) SetOrganizationLogo(ctx context.Context, arg SetOrganizationLogoParams) error {
+	_, err := q.db.Exec(ctx, setOrganizationLogo, arg.OrganizationID, arg.Logo, arg.LogoType)
+	return err
 }
 
 const updateOrganization = `-- name: UpdateOrganization :one

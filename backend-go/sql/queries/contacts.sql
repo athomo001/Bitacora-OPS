@@ -44,8 +44,8 @@ FROM contacts c JOIN organizations o ON o.id = c.organization_id
 WHERE c.id = $1;
 
 -- name: CreateContact :one
-INSERT INTO contacts (organization_id, name, position, specialty, scope, source, is_favorite, notes)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO contacts (organization_id, name, position, specialty, scope, source, is_favorite, notes, kind)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, sqlc.arg('kind'))
 RETURNING id;
 
 -- name: UpdateContact :execrows
@@ -57,6 +57,7 @@ UPDATE contacts SET
   scope = COALESCE(sqlc.narg('scope'), scope),
   is_favorite = COALESCE(sqlc.narg('is_favorite'), is_favorite),
   notes = COALESCE(sqlc.narg('notes'), notes),
+  kind = COALESCE(sqlc.narg('kind'), kind),
   updated_at = now()
 WHERE id = sqlc.arg('id');
 

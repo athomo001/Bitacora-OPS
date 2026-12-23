@@ -2990,3 +2990,23 @@ ALTER TABLE app_config
   ADD COLUMN tickets_retention_years SMALLINT CHECK (tickets_retention_years BETWEEN 3 AND 20),
   -- Nunca se usó: lo reemplaza audit_retention_years.
   DROP COLUMN audit_ttl_days;
+
+-- Logo de cada organización (para reconocer al cliente de un vistazo). Tabla
+-- aparte: organizations se lee entera en muchos lados y el logo pesaría en
+-- cada listado. Va en Postgres, como el de la marca: los respaldos lo llevan.
+CREATE TABLE organization_logos (
+  organization_id UUID PRIMARY KEY REFERENCES organizations(id) ON DELETE CASCADE,
+  logo BYTEA NOT NULL CHECK (octet_length(logo) <= 524288),
+  logo_type TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Tipo de contacto, como en el legacy: una persona o una lista de correo.
+-- El ETL lo había dejado solo en las notas: "Lista de correo (legacy)." al
+-- inicio (directorio) o "· lista de correo." (contactos de escalamiento).
+-- Aquí pasa a ser el dato y se quita la línea automática del directorio.
+ALTER TABLE contacts ADD COLUMN kind TEXT NOT NULL DEFAULT 'person' CHECK (kind IN ('person', 'list'));
+UPDATE contacts SET kind = 'list',
+  notes = NULLIF(btrim(regexp_replace(notes, '^Lista de correo \(legacy\)\.\s*', ''), E' \n'), '')
+WHERE notes LIKE 'Lista de correo (legacy).%' OR notes LIKE '%· lista de correo.%';

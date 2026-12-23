@@ -66,6 +66,8 @@ export interface Resolution {
   steps: ResolvedStep[];
   /** Recordatorio del cliente bajo el flujo ("Llamar 3 veces y 1 minuto por cada llamada"). */
   reminder?: string;
+  /** Quien mira puede editar estos llamados (jefatura del área, N2 o más, admin). */
+  canEdit?: boolean;
 }
 
 /** Un evento escalado ("Virus en RRHH 15:02") enlazado a un ticket GLPI o interno. */

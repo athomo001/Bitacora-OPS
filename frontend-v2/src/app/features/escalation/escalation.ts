@@ -20,11 +20,15 @@ import {
   ResolvedVia,
   StepMode,
   SocService,
+  Policy,
+  EscalationPool,
 } from '../../core/escalation/escalation.service';
+import { EscalationStepsComponent } from '../admin/escalation-steps';
 import { TerritoryService } from '../../core/territory/territory.service';
 import { TerritorialUnit } from '../../core/territory/territory.models';
 import { ModuleAccessService } from '../../core/auth/module-access.service';
-import { OrganizationsService } from '../../core/organizations/organizations.service';
+import { Organization, OrganizationsService, TeamSummary, orgLogoUrl } from '../../core/organizations/organizations.service';
+import { AuthImgDirective } from '../../shared/ui/auth-img';
 import { SystemFeaturesService } from '../../core/system-features/system-features.service';
 import { Ticket, TicketsService } from '../../core/tickets/tickets.service';
 import { MaintenanceWindowsComponent } from './maintenance-windows';
@@ -97,7 +101,7 @@ const CHANNEL_ICON: Record<ChannelType, string> = { call: 'call', sms: 'sms', wh
 @Component({
   selector: 'app-escalation',
   standalone: true,
-  imports: [FormsModule, DatePipe, MatIconModule, RouterLink, MaintenanceWindowsComponent, RaciPanelComponent, ComplementPageLinksComponent],
+  imports: [FormsModule, DatePipe, MatIconModule, RouterLink, MaintenanceWindowsComponent, RaciPanelComponent, ComplementPageLinksComponent, AuthImgDirective, EscalationStepsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './escalation.html',
   styleUrl: './escalation.css',
@@ -129,9 +133,13 @@ export class EscalationComponent implements OnInit {
   private readonly units = signal<TerritorialUnit[]>([]);
   private readonly services = signal<SocService[]>([]);
   /** Mandante de cada organización ("ALFA a través de Nexo"). */
-  private readonly viaByOrg = signal<Record<string, string>>({});
+  private readonly orgById = signal<Record<string, Organization>>({});
 
   protected readonly resolution = signal<Resolution | null>(null);
+  /** La política abierta en «Editar escalamiento» (N2, N3, jefatura y admin). */
+  protected readonly editing = signal<Policy | null>(null);
+  protected readonly editTeams = signal<TeamSummary[]>([]);
+  protected readonly editPools = signal<EscalationPool[]>([]);
   protected readonly notFound = signal(false);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -219,14 +227,15 @@ export class EscalationComponent implements OnInit {
     if (this.scopeKind() === 'service') {
       const s = this.services().find((x) => x.id === id);
       if (!s) return null;
-      return { kind: 'service' as const, name: s.name, code: s.code, client: s.organizationName ?? '', via: this.viaByOrg()[s.organizationId] ?? '' };
+      const org = this.orgById()[s.organizationId];
+      return { kind: 'service' as const, name: s.name, code: s.code, client: s.organizationName ?? '', via: org?.viaName ?? '', logo: orgLogoUrl(org) };
     }
     if (this.scopeKind() === 'asset') {
       const a = this.assets().find((x) => x.id === id);
-      return a ? { kind: 'asset' as const, name: a.name, code: a.code, client: '', via: '' } : null;
+      return a ? { kind: 'asset' as const, name: a.name, code: a.code, client: '', via: '', logo: null } : null;
     }
     const u = this.units().find((x) => x.id === id);
-    return u ? { kind: 'unit' as const, name: u.name, code: u.code, client: '', via: '' } : null;
+    return u ? { kind: 'unit' as const, name: u.name, code: u.code, client: '', via: '', logo: null } : null;
   });
 
   protected readonly state = computed<FlowState | null>(() => {
@@ -318,7 +327,7 @@ export class EscalationComponent implements OnInit {
         this.socEnabled() ? this.api.listServices().then((s) => this.services.set(s)) : null,
         this.orgs
           .list()
-          .then((list) => this.viaByOrg.set(Object.fromEntries(list.filter((o) => o.viaName).map((o) => [o.id, o.viaName as string]))))
+          .then((list) => this.orgById.set(Object.fromEntries(list.map((o) => [o.id, o]))))
           .catch(() => null),
       ]);
     } catch (error) {
@@ -426,7 +435,30 @@ export class EscalationComponent implements OnInit {
     }
   }
 
+  protected async openEdit(policyId: string): Promise<void> {
+    this.error.set(null);
+    try {
+      const [policies, teams, pools] = await Promise.all([this.api.listPolicies(), this.orgs.listTeams(), this.api.listPools()]);
+      this.editTeams.set(teams.filter((t) => t.active));
+      this.editPools.set(pools);
+      this.editing.set(policies.find((p) => p.id === policyId) ?? null);
+    } catch (error) {
+      this.error.set(problemDetail(error, this.i18n.t('esc.editError')));
+    }
+  }
+
+  /** Cierra el editor y vuelve a resolver para ver el flujo ya cambiado. */
+  protected async closeEdit(): Promise<void> {
+    this.editing.set(null);
+    try {
+      this.resolution.set(await this.api.resolve(this.scope()));
+    } catch (error) {
+      this.error.set(problemDetail(error, this.i18n.t('esc.resolveError')));
+    }
+  }
+
   protected async load(): Promise<void> {
+    this.editing.set(null);
     this.loading.set(true);
     this.error.set(null);
     this.notFound.set(false);

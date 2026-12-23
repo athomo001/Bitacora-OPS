@@ -15,7 +15,7 @@ INSERT INTO rotation_cycles (team_id, start_day_of_week, start_time_utc, duratio
 VALUES ($1, $2, $3, $4, $5) RETURNING *;
 
 -- name: ListRotationSlotsByCycle :many
-SELECT s.*, COALESCE(u.username, c.name, '')::text AS display_name
+SELECT s.*, COALESCE(NULLIF(u.full_name, ''), u.username, c.name, '')::text AS display_name
 FROM rotation_slots s
 JOIN team_members m ON m.id = s.team_member_id
 LEFT JOIN users u ON u.id = m.user_id
@@ -28,7 +28,7 @@ ORDER BY s.week_start_date DESC;
 -- is_paused: el handler decide qué hacer con eso vía internal/rotation.Resolve).
 -- Puede haber más de uno: en el legacy un rol (N2, OL) tenía a veces 2-3
 -- personas a la vez, y todas están de guardia.
-SELECT s.*, COALESCE(u.username, c.name, '')::text AS display_name
+SELECT s.*, COALESCE(NULLIF(u.full_name, ''), u.username, c.name, '')::text AS display_name
 FROM rotation_slots s
 JOIN team_members m ON m.id = s.team_member_id
 LEFT JOIN users u ON u.id = m.user_id
@@ -79,7 +79,7 @@ RETURNING *;
 DELETE FROM rotation_overrides WHERE id = $1;
 
 -- name: GetTeamMemberDisplay :one
-SELECT m.id, m.team_id, m.user_id, m.contact_id, COALESCE(u.username, c.name, '')::text AS display_name
+SELECT m.id, m.team_id, m.user_id, m.contact_id, COALESCE(NULLIF(u.full_name, ''), u.username, c.name, '')::text AS display_name
 FROM team_members m
 LEFT JOIN users u ON u.id = m.user_id
 LEFT JOIN contacts c ON c.id = m.contact_id

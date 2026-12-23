@@ -190,7 +190,8 @@ export class AdminAccessComponent implements OnInit {
   protected readonly noArea = computed(() => {
     const out = new Set<string>();
     if (!this.groupsLoaded()) return out;
-    const withArea = new Set(this.groups().filter((g) => g.active && g.areas.length).map((g) => g.id));
+    // Una CSM no va en un área: ve las suyas por su alcance.
+    const withArea = new Set(this.groups().filter((g) => g.active && (g.areas.length || g.capabilities.includes('csm'))).map((g) => g.id));
     for (const user of this.users()) {
       if (user.active && !(this.userGroups()[user.id] ?? []).some((id) => withArea.has(id))) out.add(user.id);
     }

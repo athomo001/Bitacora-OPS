@@ -25,6 +25,9 @@ type areaAccess struct {
 	all    bool
 	view   map[string]bool
 	manage map[string]bool
+	// escalate: áreas donde además edita el escalamiento por ser N2 o más
+	// (pedido del dueño: N2, N3, jefatura y admin; las guardias, no).
+	escalate map[string]bool
 	// codeOf: id → código de todas las áreas (para guardias y políticas, que
 	// guardan el id).
 	codeOf map[uuid.UUID]string
@@ -33,7 +36,7 @@ type areaAccess struct {
 
 func loadAreaAccess(ctx context.Context, q *db.Queries) (areaAccess, error) {
 	user, _ := middleware.UserFromContext(ctx)
-	acc := areaAccess{view: map[string]bool{}, manage: map[string]bool{}, codeOf: map[uuid.UUID]string{}, nameOf: map[string]string{}}
+	acc := areaAccess{view: map[string]bool{}, manage: map[string]bool{}, escalate: map[string]bool{}, codeOf: map[uuid.UUID]string{}, nameOf: map[string]string{}}
 	areas, err := q.ListAreas(ctx)
 	if err != nil {
 		return acc, err
@@ -61,7 +64,51 @@ func loadAreaAccess(ctx context.Context, q *db.Queries) (areaAccess, error) {
 		acc.manage[a.Code] = true
 		acc.view[a.Code] = true
 	}
-	return acc, nil
+	return acc, acc.loadEscalate(ctx, q, user.ID)
+}
+
+// escalationMinLevel: desde este nivel (y los de más rango) se edita el
+// escalamiento del área donde se está.
+const escalationMinLevel = "n2"
+
+func (a areaAccess) loadEscalate(ctx context.Context, q *db.Queries, userID uuid.UUID) error {
+	levels, err := q.ListLevels(ctx)
+	if err != nil {
+		return err
+	}
+	rank, min := map[string]int32{}, int32(-1)
+	for _, l := range levels {
+		rank[l.ID.String()] = l.Rank
+		if l.Code == escalationMinLevel {
+			min = l.Rank
+		}
+	}
+	if min < 0 {
+		return nil // sin ese nivel, solo jefatura y admin
+	}
+	p, err := placementOf(ctx, q, userID)
+	if err != nil {
+		return err
+	}
+	for _, area := range p.Areas {
+		if r, ok := rank[area.LevelID]; ok && r >= min {
+			a.escalate[area.Code] = true
+		}
+	}
+	return nil
+}
+
+// canEditEscalation: políticas y llamados del área (jefatura, N2 o más, admin).
+func (a areaAccess) canEditEscalation(code string) bool {
+	return a.canManage(code) || a.escalate[code]
+}
+
+func requireEscalationEdit(w http.ResponseWriter, r *http.Request, acc areaAccess, code string) bool {
+	if acc.canEditEscalation(code) {
+		return true
+	}
+	problemdetails.Write(w, r, http.StatusForbidden, "area-not-managed", "solo N2, N3, la jefatura de esa área o un administrador puede cambiar su escalamiento")
+	return false
 }
 
 // code: el código del área de una guardia o política (vacío si no tiene).

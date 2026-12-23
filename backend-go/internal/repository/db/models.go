@@ -1780,6 +1780,7 @@ type Contact struct {
 	Active         bool               `json:"active"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	Kind           string             `json:"kind"`
 }
 
 type ContactChannel struct {
@@ -2354,6 +2355,14 @@ type Organization struct {
 	ServiceStartDate  pgtype.Date        `json:"service_start_date"`
 	RenewalDate       pgtype.Date        `json:"renewal_date"`
 	SlaTarget         pgtype.Int4        `json:"sla_target"`
+}
+
+type OrganizationLogo struct {
+	OrganizationID uuid.UUID          `json:"organization_id"`
+	Logo           []byte             `json:"logo"`
+	LogoType       string             `json:"logo_type"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
 type OrganizationType struct {

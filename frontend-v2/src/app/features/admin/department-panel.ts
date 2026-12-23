@@ -123,7 +123,7 @@ interface UserOption { id: string; username: string; fullName?: string; active: 
           <span class="dp__sec">{{ i18n.t('dep.sharedHint') }}</span>
           <div class="dp__chips">
             @for (a of deptAreas(); track a.code) {
-              <button type="button" class="seg" [attr.aria-pressed]="shareDraft().includes(a.code)" (click)="toggleShare(a.code)"><mat-icon>{{ shareDraft().includes(a.code) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>{{ a.name }}</button>
+              <button type="button" class="seg" [attr.aria-pressed]="shareDraft().includes(a.code)" (click)="toggleShare(a.code)"><mat-icon>{{ shareDraft().includes(a.code) ? 'check_box' : 'check_box_outline_blank' }}</mat-icon>{{ a.name }}@if (!a.active) { <span class="adm-muted">· {{ i18n.t('dep.areaOff') }}</span> }</button>
             }
           </div>
           @if (mergePreview().length) {
@@ -216,7 +216,8 @@ export class DepartmentPanelComponent {
   });
   /** Quién entra a qué área al igualar las marcadas (con su nivel de más rango). */
   protected readonly mergePreview = computed(() => {
-    const set = this.shareDraft();
+    // Un área apagada no recibe gente (el servidor tampoco la iguala).
+    const set = this.shareDraft().filter((c) => this.areas().find((a) => a.code === c)?.active);
     if (set.length < 2 || !this.shareChanged()) return [];
     const rank = new Map(this.levels().map((l) => [l.id, l.rank]));
     const best = new Map<string, { name: string; levelId: string }>();

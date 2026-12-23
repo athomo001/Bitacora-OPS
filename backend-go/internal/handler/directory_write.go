@@ -163,6 +163,7 @@ type contactInput struct {
 	Position       *string        `json:"position"`
 	Specialty      *string        `json:"specialty"`
 	Scope          *string        `json:"scope"`
+	Kind           *string        `json:"kind"`
 	IsFavorite     *bool          `json:"isFavorite"`
 	Notes          *string        `json:"notes"`
 	Email          *string        `json:"email"`
@@ -225,6 +226,14 @@ func (h *DirectoryHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if req.Scope != nil && *req.Scope == "internal" {
 		scope = "internal"
 	}
+	kind := "person"
+	if req.Kind != nil {
+		if !validContactKind(*req.Kind) {
+			problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "kind debe ser person o list")
+			return
+		}
+		kind = *req.Kind
+	}
 
 	var contactID uuid.UUID
 	err := h.inTx(ctx, func(q *db.Queries) error {
@@ -238,7 +247,7 @@ func (h *DirectoryHandler) Create(w http.ResponseWriter, r *http.Request) {
 		contactID, err = q.CreateContact(ctx, db.CreateContactParams{
 			OrganizationID: *req.OrganizationID, Name: *name, Position: nonEmptyText(sanitizedPtr(req.Position, 120)),
 			Specialty: nonEmptyText(sanitizedPtr(req.Specialty, 120)), Scope: db.ContactScope(scope), Source: db.ContactSourceManual,
-			IsFavorite: req.IsFavorite != nil && *req.IsFavorite, Notes: nonEmptyText(req.Notes),
+			IsFavorite: req.IsFavorite != nil && *req.IsFavorite, Notes: nonEmptyText(req.Notes), Kind: kind,
 		})
 		if err != nil {
 			return err
@@ -316,7 +325,7 @@ func (h *DirectoryHandler) Update(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if current.Source == db.ContactSourceUserSync {
-			req.Name, req.Email, req.Position, req.Specialty, req.Notes = nil, nil, nil, nil, nil
+			req.Name, req.Email, req.Position, req.Specialty, req.Notes, req.Kind = nil, nil, nil, nil, nil, nil
 		}
 		name := sanitizedPtr(req.Name, 120)
 		if name != nil && *name == "" {
@@ -332,6 +341,12 @@ func (h *DirectoryHandler) Update(w http.ResponseWriter, r *http.Request) {
 				return validationError{"scope debe ser internal o external"}
 			}
 			params.Scope = db.NullContactScope{ContactScope: db.ContactScope(*req.Scope), Valid: true}
+		}
+		if req.Kind != nil {
+			if !validContactKind(*req.Kind) {
+				return validationError{"kind debe ser person o list"}
+			}
+			params.Kind = pgtype.Text{String: *req.Kind, Valid: true}
 		}
 		if _, err := q.UpdateContact(ctx, params); err != nil {
 			if isForeignKeyViolation(err) {
@@ -389,4 +404,14 @@ func (h *DirectoryHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	}
 	h.AuditLog.Log(ctx, "directory.contact.delete", audit.LevelWarn, audit.Success(), map[string]any{"contactId": id.String(), "name": current.Name})
 	writeNoContent(w)
+}
+
+// validContactKind: una persona o una lista de correo (el Tipo del legacy).
+func validContactKind(k string) bool { return k == "person" || k == "list" }
+
+func contactKindOf(list bool) string {
+	if list {
+		return "list"
+	}
+	return "person"
 }

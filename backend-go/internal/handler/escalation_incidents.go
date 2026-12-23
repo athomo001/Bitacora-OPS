@@ -302,7 +302,7 @@ func (h *EscalationHandler) PatchPolicy(w http.ResponseWriter, r *http.Request) 
 			problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "área inválida")
 			return
 		}
-		if !requireManage(w, r, acc, *req.Area) {
+		if !requireEscalationEdit(w, r, acc, *req.Area) {
 			return
 		}
 		if _, err := h.Queries.SetPolicyArea(ctx, db.SetPolicyAreaParams{AreaID: areaID, ID: id}); err != nil {

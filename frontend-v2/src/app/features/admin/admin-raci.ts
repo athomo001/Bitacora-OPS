@@ -204,7 +204,7 @@ export class AdminRaciComponent implements OnInit {
     if (!d || !p.name.trim()) return;
     try {
       const contact = await this.directory.create({ organizationId: d.clientId, name: p.name.trim(), email: p.email.trim(), phone: p.phone.trim(),
-        position: '', specialty: '', scope: 'external', isFavorite: false });
+        position: '', specialty: '', scope: 'external', kind: 'person', isFavorite: false });
       await this.addContact(contact);
     } catch (error) {
       this.error.set(problemDetail(error, this.i18n.t('raci.saveError')));

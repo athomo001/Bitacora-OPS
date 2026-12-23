@@ -107,7 +107,7 @@ describe('EscalationComponent (flujo de llamados, canvas v26)', () => {
     expect(input.value).toBe('Los Ríos');
   });
 
-  async function render(incidents: unknown[] = [INCIDENT], role?: string) {
+  async function render(incidents: unknown[] = [INCIDENT], role?: string, resolution: object = RESOLUTION) {
     const fixture = TestBed.createComponent(EscalationComponent);
     fixture.detectChanges();
     answerModules({ socEnabled: true, nocEnabled: false }, 'soc', role);
@@ -123,7 +123,7 @@ describe('EscalationComponent (flujo de llamados, canvas v26)', () => {
     fixture.detectChanges();
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     await tick();
-    httpMock.expectOne((r) => r.url === '/api/escalation/resolve').flush({ data: RESOLUTION });
+    httpMock.expectOne((r) => r.url === '/api/escalation/resolve').flush({ data: resolution });
     httpMock.expectOne((r) => r.url === '/api/escalation/incidents').flush({ data: incidents });
     await tick();
     if (incidents.length) {
@@ -162,6 +162,23 @@ describe('EscalationComponent (flujo de llamados, canvas v26)', () => {
     fixture.detectChanges();
     expect(el.querySelector('.flow__card--current')?.textContent).toContain('ALFA · 1er llamado');
     expect(buttonIn(rowOf('Aníbal Ortiz'), 'Contestó')).toBeTruthy();
+  });
+
+  it('sin permiso para editar (N1, auditor) no hay «Editar escalamiento»', async () => {
+    const { el } = await render();
+    expect(el.textContent).not.toContain('Editar escalamiento');
+  });
+
+  it('«Editar escalamiento» solo aparece si el servidor dice que puede (N2, N3, jefatura, admin) y abre los llamados ahí mismo', async () => {
+    const { fixture, el, buttonIn } = await render([INCIDENT], undefined, { ...RESOLUTION, canEdit: true });
+    buttonIn(el.querySelector('.flow')!, 'Editar escalamiento').click();
+    httpMock.expectOne('/api/escalation/policies').flush({ data: [{ id: 'p1', serviceId: 's1', active: true, steps: [] }] });
+    httpMock.expectOne('/api/teams').flush({ data: [] });
+    httpMock.expectOne('/api/escalation/pools').flush({ data: [] });
+    await tick();
+    fixture.detectChanges();
+    expect(el.querySelector('.flow__edit app-escalation-steps')).not.toBeNull();
+    expect(el.textContent).not.toContain('Editar escalamiento');
   });
 
   it('el auditor ve el flujo y el historial, sin registrar llamados ni cerrar', async () => {

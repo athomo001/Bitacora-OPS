@@ -4,12 +4,15 @@ import (
 	"context"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/audit"
+	"github.com/athomo001/Bitacora-OPS/backend-go/internal/middleware"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/problemdetails"
+	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository/db"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -38,6 +41,8 @@ type AreasHandler struct {
 		Begin(ctx context.Context) (pgx.Tx, error)
 	}
 	AuditLog *audit.Logger
+	// Hub avisa a las pantallas cuando apagar un área apaga su módulo.
+	Hub eventPublisher
 }
 
 type areaDTO struct {
@@ -173,10 +178,59 @@ func (h *AreasHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	if req.Active != nil {
 		p.Active = pgtype.Bool{Bool: *req.Active, Valid: true}
 	}
-	a, err := h.Queries.UpdateArea(ctx, p)
+	tx, err := h.Pool.Begin(ctx)
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo guardar el área")
+		return
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := h.Queries.WithTx(tx)
+	a, err := q.UpdateArea(ctx, p)
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "área no encontrada")
 		return
+	}
+	// Encender un área que comparte equipo le trae la gente de sus hermanas
+	// (apagada no la recibía: ver equalizeShared).
+	if req.Active != nil && *req.Active && a.SharesTeam {
+		sets, err := sharedSets(ctx, q)
+		if err == nil {
+			for _, set := range sets {
+				if slices.Contains(set, a.Code) {
+					actor, _ := middleware.UserFromContext(ctx)
+					_, err = equalizeShared(ctx, q, set, actor.ID)
+				}
+			}
+		}
+		if err != nil {
+			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo igualar la gente del área")
+			return
+		}
+	}
+	// Apagar el área SOC/NOC apaga también su módulo (dueño, 2026-12-22: "si
+	// está desactivado no debe aparecer"). Al revés no: el módulo se vuelve a
+	// encender en Módulos. Nunca deja la instalación sin ningún módulo.
+	var modulesNow *modulesResponse
+	if req.Active != nil && !*req.Active && a.IsSystem && (a.Code == "soc" || a.Code == "noc") {
+		f, err := repository.ModuleFlags(ctx, q)
+		if err == nil {
+			soc, noc := f.SOC && a.Code != "soc", f.NOC && a.Code != "noc"
+			if (soc != f.SOC || noc != f.NOC) && (soc || noc || featureEnabled(ctx, q, ticketsFeature)) {
+				err = setModuleFlags(ctx, q, soc, noc)
+				modulesNow = &modulesResponse{SocEnabled: soc, NocEnabled: noc}
+			}
+		}
+		if err != nil {
+			problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo apagar el módulo del área")
+			return
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo guardar el área")
+		return
+	}
+	if modulesNow != nil {
+		publishSync(ctx, h.Hub, "config.modules.updated", *modulesNow)
 	}
 	h.AuditLog.Log(ctx, "area.update", audit.LevelInfo, audit.Success(), map[string]any{"code": a.Code, "active": a.Active, "renamed": req.Name != nil, "profile": a.DefaultProfile})
 	writeData(w, http.StatusOK, areaDTO{ID: a.ID, Code: a.Code, Name: a.Name, Active: a.Active, System: a.IsSystem, Profile: a.DefaultProfile})

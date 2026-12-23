@@ -198,6 +198,8 @@ type resolutionDTO struct {
 	Steps        []resolvedStepDTO `json:"steps"`
 	// Reminder: el Recordatorio del cliente bajo el flujo ("Llamar 3 veces…").
 	Reminder *string `json:"reminder,omitempty"`
+	// CanEdit: quien mira puede editar estos llamados (jefatura, N2 o más, admin).
+	CanEdit bool `json:"canEdit"`
 
 	unitPath []uuid.UUID       // camino territorial (para ventanas de mantenimiento)
 	steps    []escalation.Step // lo mismo en el modelo puro (para Next/Recipients)
@@ -581,6 +583,13 @@ func (h *EscalationHandler) Resolve(w http.ResponseWriter, r *http.Request) {
 	res, ok := h.resolveVisible(w, r, s)
 	if !ok {
 		return
+	}
+	if res.PolicyID != nil {
+		if p, err := h.Queries.GetPolicy(r.Context(), *res.PolicyID); err == nil {
+			if acc, err := loadAreaAccess(r.Context(), h.Queries); err == nil {
+				res.CanEdit = acc.canEditEscalation(acc.codeOf[p.AreaID])
+			}
+		}
 	}
 	// Ver a quién llamar (nombres y teléfonos) es lectura de PII: auditada
 	// como en el legacy (escalation.view.contacts.read).

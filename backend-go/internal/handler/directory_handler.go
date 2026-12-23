@@ -66,6 +66,8 @@ type contactDTO struct {
 	Position         *string      `json:"position,omitempty"`
 	Specialty        *string      `json:"specialty,omitempty"`
 	Scope            string       `json:"scope"`
+	// Kind: "person" o "list" (lista de correo), como el Tipo del legacy.
+	Kind             string       `json:"kind"`
 	Source           string       `json:"source"`
 	IsFavorite       bool         `json:"isFavorite"`
 	Email            string       `json:"email"`
@@ -96,16 +98,17 @@ type contactRow struct {
 	Active           bool
 	CreatedAt        pgtype.Timestamptz
 	UpdatedAt        pgtype.Timestamptz
+	Kind             string
 }
 
 func fromListRow(c db.ListDirectoryRow) contactRow {
 	return contactRow{c.ID, c.OrganizationID, c.OrganizationName, c.OrganizationType, c.Name, c.Position, c.Specialty,
-		c.Scope, c.Source, c.IsFavorite, c.EmailEncrypted, c.PhoneEncrypted, c.Notes, c.Active, c.CreatedAt, c.UpdatedAt}
+		c.Scope, c.Source, c.IsFavorite, c.EmailEncrypted, c.PhoneEncrypted, c.Notes, c.Active, c.CreatedAt, c.UpdatedAt, c.Kind}
 }
 
 func fromGetRow(c db.GetDirectoryContactRow) contactRow {
 	return contactRow{c.ID, c.OrganizationID, c.OrganizationName, c.OrganizationType, c.Name, c.Position, c.Specialty,
-		c.Scope, c.Source, c.IsFavorite, c.EmailEncrypted, c.PhoneEncrypted, c.Notes, c.Active, c.CreatedAt, c.UpdatedAt}
+		c.Scope, c.Source, c.IsFavorite, c.EmailEncrypted, c.PhoneEncrypted, c.Notes, c.Active, c.CreatedAt, c.UpdatedAt, c.Kind}
 }
 
 func (h *DirectoryHandler) decrypt(t pgtype.Text) string {
@@ -126,7 +129,7 @@ func (h *DirectoryHandler) toChannelDTO(c db.ContactChannel) channelDTO {
 func (h *DirectoryHandler) toContactDTO(c contactRow, channels []db.ContactChannel) contactDTO {
 	dto := contactDTO{
 		ID: c.ID, OrganizationID: c.OrganizationID, OrganizationName: c.OrganizationName, OrganizationType: c.OrganizationType,
-		Name: c.Name, Position: textPtr(c.Position), Specialty: textPtr(c.Specialty), Scope: string(c.Scope), Source: string(c.Source),
+		Name: c.Name, Position: textPtr(c.Position), Specialty: textPtr(c.Specialty), Scope: string(c.Scope), Kind: c.Kind, Source: string(c.Source),
 		IsFavorite: c.IsFavorite, Email: h.decrypt(c.EmailEncrypted), Phone: h.decrypt(c.PhoneEncrypted), Notes: textPtr(c.Notes),
 		Active: c.Active, CreatedAt: c.CreatedAt.Time, UpdatedAt: c.UpdatedAt.Time, Channels: []channelDTO{},
 	}
@@ -292,7 +295,7 @@ func (h *DirectoryHandler) Export(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", `attachment; filename="contactos.csv"`)
 	_, _ = w.Write([]byte("\xef\xbb\xbf")) // BOM: Excel abre bien los acentos
 	writer := csv.NewWriter(w)
-	_ = writer.Write([]string{"Nombre", "Correo", "Teléfono", "Empresa", "Cargo", "Especialidad", "Ámbito", "Favorito"})
+	_ = writer.Write([]string{"Nombre", "Correo", "Teléfono", "Empresa", "Cargo", "Especialidad", "Ámbito", "Favorito", "Tipo"})
 	for _, c := range all {
 		scope, fav := "Externo", "no"
 		if c.Scope == "internal" {
@@ -301,8 +304,12 @@ func (h *DirectoryHandler) Export(w http.ResponseWriter, r *http.Request) {
 		if c.IsFavorite {
 			fav = "sí"
 		}
+		kind := "Persona"
+		if c.Kind == "list" {
+			kind = "Lista"
+		}
 		_ = writer.Write([]string{csvCell(c.Name), csvCell(c.Email), csvCell(c.Phone), csvCell(c.OrganizationName),
-			csvCell(deref(c.Position)), csvCell(deref(c.Specialty)), scope, fav})
+			csvCell(deref(c.Position)), csvCell(deref(c.Specialty)), scope, fav, kind})
 	}
 	writer.Flush()
 }

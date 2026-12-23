@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/middleware"
+	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository"
 	"github.com/athomo001/Bitacora-OPS/backend-go/internal/repository/db"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -406,5 +407,44 @@ func TestPermisosPorArea_Escalamiento(t *testing.T) {
 	paWant(t, "DeletePolicy jefatura de A", code, 204)
 	if got := paVal(t, tx, `SELECT count(*)::text FROM escalation_policies WHERE id = $1`, pol); got != "0" {
 		t.Errorf("DeletePolicy no borró la política")
+	}
+}
+
+// Escalamiento por nivel (pedido del dueño): N2 o más edita el escalamiento
+// de su área sin ser jefatura; N1 no; un N2 de otra área tampoco. Las
+// guardias siguen siendo solo de la jefatura.
+func TestPermisosPorArea_EscalamientoPorNivel(t *testing.T) {
+	for _, c := range []struct {
+		level  string
+		canA   bool
+		status int
+	}{{"n1", false, 403}, {"n2", true, 201}, {"n3", true, 201}} {
+		t.Run(c.level, func(t *testing.T) {
+			tx, log := securityTx(t)
+			level := paVal(t, tx, `SELECT id::text FROM levels WHERE code = $1`, c.level)
+			paVal(t, tx, `UPDATE app_config SET soc_module_enabled = true RETURNING 'ok'`)
+			d := paSetup(t, tx, level)
+			h := &EscalationHandler{DB: tx, Queries: db.New(tx), AuditLog: log, Modules: &repository.ModuleAccess{Queries: db.New(tx)}}
+			org := insertID(t, tx, `INSERT INTO organizations (name, code) VALUES ('Orion '||$1::text, 'or'||$1::text) RETURNING id`, d.n)
+			svc := insertID(t, tx, `INSERT INTO services (organization_id, name, code) VALUES ($1, 'Svc', 'svc'||$2::text) RETURNING id`, org, d.n)
+			pol := insertID(t, tx, `INSERT INTO escalation_policies (service_id, area_id) VALUES ($1, $2) RETURNING id`, svc, d.areaA).String()
+			step := `{"mode":"unique","waitBeforeEscalateMinutes":5,"title":"x"}`
+
+			code, _ := paReq(h.AddStep, paAs(d.pedroB), "POST", "/x", step, "id", pol)
+			paWant(t, "AddStep "+c.level+" de otra área", code, 403)
+			code, _ = paReq(h.AddStep, paAs(d.anaA), "POST", "/x", step, "id", pol)
+			paWant(t, "AddStep "+c.level+" de A", code, c.status)
+
+			code, out := paReq(h.Resolve, paAs(d.anaA), "GET", "/x?serviceId="+svc.String(), "")
+			if code != 200 || strings.Contains(out, `"canEdit":true`) != c.canA {
+				t.Errorf("Resolve %s: canEdit esperado %v: %s", c.level, c.canA, out)
+			}
+
+			g := &GuardsHandler{Pool: tx, Queries: db.New(tx), AuditLog: log}
+			team := insertID(t, tx, `INSERT INTO teams (name, slug, kind, audience, area_id) VALUES ('Guardia '||$1::text, 'g-'||$1::text, 'oncall', 'internal', $2) RETURNING id`, d.n, d.areaA)
+			cycle := insertID(t, tx, `INSERT INTO rotation_cycles (team_id, start_day_of_week, start_time_utc) VALUES ($1, 1, '12:00') RETURNING id`, team)
+			code, _ = paReq(g.UpdateGuard, paAs(d.anaA), "PATCH", "/x", `{"mustBeCovered":true}`, "cycleId", cycle.String())
+			paWant(t, "UpdateGuard "+c.level+" sin jefatura", code, 403)
+		})
 	}
 }

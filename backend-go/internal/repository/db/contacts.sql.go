@@ -77,8 +77,8 @@ func (q *Queries) CountDirectory(ctx context.Context, arg CountDirectoryParams) 
 }
 
 const createContact = `-- name: CreateContact :one
-INSERT INTO contacts (organization_id, name, position, specialty, scope, source, is_favorite, notes)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO contacts (organization_id, name, position, specialty, scope, source, is_favorite, notes, kind)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 RETURNING id
 `
 
@@ -91,6 +91,7 @@ type CreateContactParams struct {
 	Source         ContactSource `json:"source"`
 	IsFavorite     bool          `json:"is_favorite"`
 	Notes          pgtype.Text   `json:"notes"`
+	Kind           string        `json:"kind"`
 }
 
 func (q *Queries) CreateContact(ctx context.Context, arg CreateContactParams) (uuid.UUID, error) {
@@ -103,6 +104,7 @@ func (q *Queries) CreateContact(ctx context.Context, arg CreateContactParams) (u
 		arg.Source,
 		arg.IsFavorite,
 		arg.Notes,
+		arg.Kind,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -288,7 +290,7 @@ func (q *Queries) FindContactByNameAndOrg(ctx context.Context, arg FindContactBy
 }
 
 const getDirectoryContact = `-- name: GetDirectoryContact :one
-SELECT c.id, c.organization_id, c.name, c.position, c.specialty, c.scope, c.source, c.is_favorite, c.email_encrypted, c.email_hash, c.phone_encrypted, c.phone_hash, c.notes, c.active, c.created_at, c.updated_at, o.name AS organization_name, o.type AS organization_type
+SELECT c.id, c.organization_id, c.name, c.position, c.specialty, c.scope, c.source, c.is_favorite, c.email_encrypted, c.email_hash, c.phone_encrypted, c.phone_hash, c.notes, c.active, c.created_at, c.updated_at, c.kind, o.name AS organization_name, o.type AS organization_type
 FROM contacts c JOIN organizations o ON o.id = c.organization_id
 WHERE c.id = $1
 `
@@ -310,6 +312,7 @@ type GetDirectoryContactRow struct {
 	Active           bool               `json:"active"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	Kind             string             `json:"kind"`
 	OrganizationName string             `json:"organization_name"`
 	OrganizationType string             `json:"organization_type"`
 }
@@ -334,6 +337,7 @@ func (q *Queries) GetDirectoryContact(ctx context.Context, id uuid.UUID) (GetDir
 		&i.Active,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Kind,
 		&i.OrganizationName,
 		&i.OrganizationType,
 	)
@@ -461,7 +465,7 @@ func (q *Queries) ListContactsForDedupe(ctx context.Context) ([]ListContactsForD
 
 const listDirectory = `-- name: ListDirectory :many
 
-SELECT c.id, c.organization_id, c.name, c.position, c.specialty, c.scope, c.source, c.is_favorite, c.email_encrypted, c.email_hash, c.phone_encrypted, c.phone_hash, c.notes, c.active, c.created_at, c.updated_at, o.name AS organization_name, o.type AS organization_type
+SELECT c.id, c.organization_id, c.name, c.position, c.specialty, c.scope, c.source, c.is_favorite, c.email_encrypted, c.email_hash, c.phone_encrypted, c.phone_hash, c.notes, c.active, c.created_at, c.updated_at, c.kind, o.name AS organization_name, o.type AS organization_type
 FROM contacts c JOIN organizations o ON o.id = c.organization_id
 WHERE c.active = $1::boolean
   AND ($2::uuid IS NULL OR c.organization_id = $2)
@@ -509,6 +513,7 @@ type ListDirectoryRow struct {
 	Active           bool               `json:"active"`
 	CreatedAt        pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+	Kind             string             `json:"kind"`
 	OrganizationName string             `json:"organization_name"`
 	OrganizationType string             `json:"organization_type"`
 }
@@ -555,6 +560,7 @@ func (q *Queries) ListDirectory(ctx context.Context, arg ListDirectoryParams) ([
 			&i.Active,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Kind,
 			&i.OrganizationName,
 			&i.OrganizationType,
 		); err != nil {
@@ -672,8 +678,9 @@ UPDATE contacts SET
   scope = COALESCE($5, scope),
   is_favorite = COALESCE($6, is_favorite),
   notes = COALESCE($7, notes),
+  kind = COALESCE($8, kind),
   updated_at = now()
-WHERE id = $8
+WHERE id = $9
 `
 
 type UpdateContactParams struct {
@@ -684,6 +691,7 @@ type UpdateContactParams struct {
 	Scope          NullContactScope `json:"scope"`
 	IsFavorite     pgtype.Bool      `json:"is_favorite"`
 	Notes          pgtype.Text      `json:"notes"`
+	Kind           pgtype.Text      `json:"kind"`
 	ID             uuid.UUID        `json:"id"`
 }
 
@@ -696,6 +704,7 @@ func (q *Queries) UpdateContact(ctx context.Context, arg UpdateContactParams) (i
 		arg.Scope,
 		arg.IsFavorite,
 		arg.Notes,
+		arg.Kind,
 		arg.ID,
 	)
 	if err != nil {
@@ -703,7 +712,6 @@ func (q *Queries) UpdateContact(ctx context.Context, arg UpdateContactParams) (i
 	}
 	return result.RowsAffected(), nil
 }
-
 const bulkSoftDeleteContacts = `-- name: BulkSoftDeleteContacts :execrows
 UPDATE contacts SET active = false, updated_at = now()
 WHERE id = ANY($1::uuid[]) AND active AND source <> 'user_sync'

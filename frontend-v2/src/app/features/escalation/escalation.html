@@ -85,7 +85,11 @@
     </div>
     @if (target()?.client; as client) {
       <span class="hero__sep" aria-hidden="true"></span>
-      <span class="hero__icon hero__icon--client"><mat-icon>apartment</mat-icon></span>
+      @if (target()?.logo; as src) {
+        <span class="hero__icon hero__icon--logo"><img [appAuthSrc]="src" alt="" /></span>
+      } @else {
+        <span class="hero__icon hero__icon--client"><mat-icon>apartment</mat-icon></span>
+      }
       <div class="hero__block">
         <span class="hero__label hero__label--client">{{ i18n.t('esc.client') }}</span>
         <span class="hero__name">{{ client }}</span>
@@ -168,6 +172,9 @@
             } @else {
               <span class="adm-hint esc__push">{{ i18n.t('esc.flowHint') }}</span>
             }
+            @if (res.canEdit && res.policyId && !editing()) {
+              <button type="button" class="adm-btn" (click)="openEdit(res.policyId)"><mat-icon>edit</mat-icon>{{ i18n.t('esc.editFlow') }}</button>
+            }
           </div>
           <ol class="flow__steps">
             @for (step of steps(); track step.order; let last = $last) {
@@ -185,6 +192,12 @@
           </ol>
           @if (res.reminder) {
             <p class="flow__reminder"><mat-icon>lightbulb</mat-icon><strong>{{ i18n.t('esc.reminder') }}</strong> {{ res.reminder }}</p>
+          }
+          @if (editing(); as p) {
+            <div class="flow__edit">
+              <app-escalation-steps [policy]="p" [teams]="editTeams()" [pools]="editPools()" (changed)="editing.set($event)" />
+              <button type="button" class="adm-btn adm-btn--primary" (click)="closeEdit()"><mat-icon>check</mat-icon>{{ i18n.t('esc.editDone') }}</button>
+            </div>
           }
         </section>
 

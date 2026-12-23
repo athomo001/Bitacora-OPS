@@ -478,9 +478,9 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `GET` | `/api/escalation/actions` | Sesión |
 | `POST` | `/api/escalation/notify` | Sesión |
 | `GET` | `/api/escalation/policies` | Sesión |
-| `POST` | `/api/escalation/policies` | Jefatura del área o admin |
-| `DELETE` | `/api/escalation/policies/{id}` | Jefatura del área o admin |
-| `PATCH` | `/api/escalation/policies/{id}` | Jefatura del área o admin |
+| `POST` | `/api/escalation/policies` | Jefatura del área, N2 o más en ella, o admin |
+| `DELETE` | `/api/escalation/policies/{id}` | Jefatura del área, N2 o más en ella, o admin |
+| `PATCH` | `/api/escalation/policies/{id}` | Jefatura del área, N2 o más en ella, o admin |
 | `GET` | `/api/escalation/incidents` | Sesión |
 | `POST` | `/api/escalation/incidents` | Sesión |
 | `PATCH` | `/api/escalation/incidents/{id}` | Sesión |
@@ -492,10 +492,10 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `DELETE` | `/api/escalation/pools/{id}` | Admin |
 | `GET` | `/api/escalation/pools/{id}/members` | Sesión |
 | `PUT` | `/api/escalation/pools/{id}/members` | Admin |
-| `POST` | `/api/escalation/policies/{id}/steps` | Jefatura del área o admin |
-| `DELETE` | `/api/escalation/policies/{id}/steps/{stepOrder}` | Jefatura del área o admin |
-| `PUT` | `/api/escalation/policies/{id}/steps/{stepId}` | Jefatura del área o admin |
-| `POST` | `/api/escalation/policies/{id}/steps/reorder` | Jefatura del área o admin |
+| `POST` | `/api/escalation/policies/{id}/steps` | Jefatura del área, N2 o más en ella, o admin |
+| `DELETE` | `/api/escalation/policies/{id}/steps/{stepOrder}` | Jefatura del área, N2 o más en ella, o admin |
+| `PUT` | `/api/escalation/policies/{id}/steps/{stepId}` | Jefatura del área, N2 o más en ella, o admin |
+| `POST` | `/api/escalation/policies/{id}/steps/reorder` | Jefatura del área, N2 o más en ella, o admin |
 
 ### Directorio
 
@@ -525,6 +525,9 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `PATCH` | `/api/organizations/{id}` | Admin |
 | `DELETE` | `/api/organizations/{id}` | Admin |
 | `GET` | `/api/organizations/{id}/dependents` | Admin |
+| `GET` | `/api/organizations/{id}/logo` | Sesión |
+| `PUT` | `/api/organizations/{id}/logo` | Admin |
+| `DELETE` | `/api/organizations/{id}/logo` | Admin |
 | `POST` | `/api/organizations/import` | Admin — `?dryRun=true`, cuerpo CSV (hasta 5 MB; no se guarda). Por código; con SOC, la columna `servicios` agrega o renombra servicios (nunca borra) |
 | `GET` | `/api/organizations/import/template` | Admin |
 | `GET` | `/api/organizations/export` | Admin — en el formato de la carga |

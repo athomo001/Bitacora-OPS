@@ -111,6 +111,7 @@
             <th>{{ i18n.t('dir.phone') }}</th>
             <th>{{ i18n.t('dir.email') }}</th>
             <th>{{ i18n.t('teams.org') }}</th>
+            <th>{{ i18n.t('dir.kind') }}</th>
             <th>{{ i18n.t('dir.scope') }}</th>
             <th></th>
           </tr>
@@ -136,6 +137,7 @@
                 @if (person.email) { <button type="button" class="dir__copy mono" [title]="i18n.t('dir.clickToCopy')" (click)="copy(person.email, i18n.t('dir.email'))">{{ person.email }}</button> } @else { — }
               </td>
               <td class="adm-secondary">{{ person.organizationName }}</td>
+              <td><span class="pill" [class]="person.kind === 'list' ? 'tone-warn' : 'tone-neutral'">{{ i18n.t(person.kind === 'list' ? 'dir.kindList' : 'dir.kindPerson') }}</span></td>
               <td>
                 <span class="pill" [class]="person.scope === 'internal' ? 'tone-info' : 'tone-neutral'">{{ i18n.t(person.scope === 'internal' ? 'dir.internal' : 'dir.external') }}</span>
                 @if (person.source === 'user_sync') { <span class="pill tone-system dir__synced" [title]="i18n.t('dir.syncedHint')">{{ i18n.t('dir.synced') }}</span> }
@@ -192,6 +194,11 @@
         <label class="adm-field"><span class="adm-label">{{ i18n.t('dir.specialty') }}</span><input class="adm-input" name="specialty" [placeholder]="i18n.t('dir.specialtyPlaceholder')" [disabled]="editingSynced()" [ngModel]="form().specialty" (ngModelChange)="setFormField('specialty', $event)" /></label>
         <label class="adm-field"><span class="adm-label">{{ i18n.t('dir.phone') }}</span><input class="adm-input mono" name="phone" type="tel" [ngModel]="form().phone" (ngModelChange)="setFormField('phone', $event)" /></label>
         <label class="adm-field"><span class="adm-label">{{ i18n.t('dir.email') }}</span><input class="adm-input" name="email" type="email" [disabled]="editingSynced()" [ngModel]="form().email" (ngModelChange)="setFormField('email', $event)" /></label>
+        <span class="adm-label">{{ i18n.t('dir.kind') }}</span>
+        <span class="dir__segs" role="group" [attr.aria-label]="i18n.t('dir.kind')">
+          <button type="button" class="seg" [attr.aria-pressed]="form().kind === 'person'" [disabled]="editingSynced()" (click)="setFormField('kind', 'person')">{{ i18n.t('dir.kindPerson') }}</button>
+          <button type="button" class="seg" [attr.aria-pressed]="form().kind === 'list'" [disabled]="editingSynced()" (click)="setFormField('kind', 'list')">{{ i18n.t('dir.kindList') }}</button>
+        </span>
         <span class="adm-label">{{ i18n.t('dir.scope') }}</span>
         <span class="dir__segs">
           <button type="button" class="seg" [attr.aria-pressed]="form().scope === 'external'" (click)="setFormField('scope', 'external')">{{ i18n.t('dir.external') }}</button>
