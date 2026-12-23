@@ -103,7 +103,7 @@ func TestAdminDepartamento(t *testing.T) {
 	paWant(t, "niveles", func() int { c, _ := paReq(areas.ListLevels, adminTI, "GET", "/api/levels", ""); return c }(), 200)
 
 	newUser := func(role string) string {
-		return `{"username":"nu` + role + n + `","email":"nu` + role + n + `@test.local","password":"Clave-Segura-123456","role":"` + role + `"}`
+		return `{"username":"nu` + role + n + `","email":"nu` + role + n + `@test.local","password":"una-clave-de-12-o-mas","role":"` + role + `"}`
 	}
 	paWant(t, "crea un admin", func() int { c, _ := paReq(users.Create, adminTI, "POST", "/api/users", newUser("admin")); return c }(), 403)
 	paWant(t, "crea un usuario", func() int { c, _ := paReq(users.Create, adminTI, "POST", "/api/users", newUser("user")); return c }(), 201)
