@@ -6,7 +6,6 @@ Bitácora Ops se configura en dos lugares:
 2. **Administración** dentro de la aplicación. Ahí está todo lo demás: correo, marca, módulos, turnos, permisos y respaldos. Se guarda en la base, se cambia sin reiniciar y queda en la Auditoría.
 
 - [1. Variables de entorno](#1-variables-de-entorno)
-- [2. Variables de las herramientas de línea de comandos](#2-variables-de-las-herramientas-de-línea-de-comandos)
 - [3. Lo que se configura desde la aplicación](#3-lo-que-se-configura-desde-la-aplicación)
 - [4. Módulos y funcionalidades](#4-módulos-y-funcionalidades)
 
@@ -48,6 +47,7 @@ Sin estas, el servidor no arranca y escribe en el log cuál falta.
 | `RATE_LIMIT_RESET_SECRET` | vacío | Secreto para `POST /api/system/rate-limit-reset`, la válvula de emergencia para desbloquear el login. Vacío = la ruta responde 404 (no existe). |
 | `RATE_LIMIT_DISABLED` | vacío | `true`, `1`, `yes` o `sí` apaga los límites de intentos. **Solo funciona si `PUBLIC_BASE_URL` es local** (`localhost` o `127.0.0.1`); en cualquier otro caso se ignora y queda un error en el log. |
 | `APP_VERSION` | vacío | Versión que se informa a los complementos por su API interna. |
+| `MIGRATE_ON_START` | `true` | La app crea y actualiza las tablas al arrancar. `false` deja las migraciones a mano (`migrate … up`). |
 
 ### Administrador inicial automático
 

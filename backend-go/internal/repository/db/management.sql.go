@@ -1319,10 +1319,12 @@ SELECT o.id, o.name, o.active, o.csm_user_id, COALESCE(NULLIF(cu.full_name, ''),
      WHERE k.organization_id = o.id AND k.active AND oc.status = 'pending' AND oc.due_date >= $2::date
      ORDER BY oc.due_date, k.name LIMIT 1), '')::text AS next_action_name,
   (SELECT min(oc.due_date) FROM agenda_occurrences oc JOIN agenda_tasks k ON k.id = oc.task_id
-     WHERE k.organization_id = o.id AND k.active AND oc.status = 'pending' AND oc.due_date >= $2::date)::date AS next_action_due
+     WHERE k.organization_id = o.id AND k.active AND oc.status = 'pending' AND oc.due_date >= $2::date)::date AS next_action_due,
+  l.updated_at AS logo_updated_at
 FROM clients c
 JOIN organizations o ON o.id = c.id
 LEFT JOIN users cu ON cu.id = o.csm_user_id
+LEFT JOIN organization_logos l ON l.organization_id = o.id
 WHERE $3::uuid IS NULL OR o.id = $3::uuid
 ORDER BY o.name
 `
@@ -1355,6 +1357,7 @@ type ListManagementClientsRow struct {
 	LastMeetingKind  string             `json:"last_meeting_kind"`
 	NextActionName   string             `json:"next_action_name"`
 	NextActionDue    pgtype.Date        `json:"next_action_due"`
+	LogoUpdatedAt    pgtype.Timestamptz `json:"logo_updated_at"`
 }
 
 // ===== Cartera =====
@@ -1394,6 +1397,7 @@ func (q *Queries) ListManagementClients(ctx context.Context, arg ListManagementC
 			&i.LastMeetingKind,
 			&i.NextActionName,
 			&i.NextActionDue,
+			&i.LogoUpdatedAt,
 		); err != nil {
 			return nil, err
 		}

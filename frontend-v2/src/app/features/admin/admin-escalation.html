@@ -120,10 +120,30 @@
     </form>
     <div class="adm-table-wrap">
       <table class="adm-table">
-        <thead><tr><th>{{ i18n.t('escAdmin.service') }}</th><th>{{ i18n.t('orgs.code') }}</th><th>{{ i18n.t('orgs.type.client') }}</th></tr></thead>
+        <thead><tr><th>{{ i18n.t('escAdmin.service') }}</th><th>{{ i18n.t('orgs.code') }}</th><th>{{ i18n.t('orgs.type.client') }}</th><th><span class="sr-only">{{ i18n.t('escAdmin.svcActions') }}</span></th></tr></thead>
         <tbody>
           @for (s of services(); track s.id) {
-            <tr><td><strong>{{ s.name }}</strong></td><td class="mono adm-secondary">{{ s.code }}</td><td>{{ s.organizationName }}</td></tr>
+            @if (svcEdit()?.id === s.id) {
+              <tr>
+                <td><input class="adm-input" name="svcEditName" [attr.aria-label]="i18n.t('teams.name')" [ngModel]="svcEdit()!.name" (ngModelChange)="svcEdit.set({ id: s.id, name: $event, code: svcEdit()!.code })" /></td>
+                <td><input class="adm-input mono" name="svcEditCode" [attr.aria-label]="i18n.t('orgs.code')" [ngModel]="svcEdit()!.code" (ngModelChange)="svcEdit.set({ id: s.id, name: svcEdit()!.name, code: $event })" /></td>
+                <td>{{ s.organizationName }}</td>
+                <td class="ea__svc-actions">
+                  <button type="button" class="adm-btn adm-btn--primary" [disabled]="busy() || !svcEdit()!.name.trim() || !svcEdit()!.code.trim()" (click)="saveService()">{{ i18n.t('escAdmin.svcSave') }}</button>
+                  <button type="button" class="adm-btn" (click)="svcEdit.set(null)">{{ i18n.t('orgs.cancel') }}</button>
+                </td>
+              </tr>
+            } @else {
+              <tr [class.ea__svc--off]="!s.active">
+                <td><strong>{{ s.name }}</strong>@if (!s.active) { <span class="pill tone-neutral">{{ i18n.t('escAdmin.svcInactive') }}</span> }</td>
+                <td class="mono adm-secondary">{{ s.code }}</td>
+                <td>{{ s.organizationName }}</td>
+                <td class="ea__svc-actions">
+                  <button type="button" class="adm-btn" [disabled]="busy()" (click)="editService(s)">{{ i18n.t('orgs.edit') }}</button>
+                  <button type="button" class="adm-btn" [disabled]="busy()" (click)="toggleService(s)">{{ i18n.t(s.active ? 'escAdmin.svcDeactivate' : 'escAdmin.svcActivate') }}</button>
+                </td>
+              </tr>
+            }
           }
         </tbody>
       </table>

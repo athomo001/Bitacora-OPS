@@ -40,12 +40,11 @@ flowchart TB
 | Para | Necesitas | Versión |
 | --- | --- | --- |
 | Correr la aplicación | Docker con Docker Compose v2 | reciente |
-| Crear o actualizar la base | [`golang-migrate`](https://github.com/golang-migrate/migrate) (comando `migrate`) | con driver `postgres` |
 | Desarrollar el backend | Go | 1.27 |
 | Desarrollar el frontend | Node.js y pnpm | Node ≥ 24.15, pnpm 12 |
 | Regenerar consultas SQL | [`sqlc`](https://sqlc.dev) | reciente |
 
-Para solo **usar** la aplicación basta con Docker y `migrate`. La imagen compila Go y Angular por dentro.
+Para solo **usar** la aplicación basta con Docker. La imagen trae Go, Angular y las migraciones de la base.
 
 ---
 
@@ -78,39 +77,19 @@ bitacora-ops-proxy   Up 20 seconds           127.0.0.1:8081->80/tcp, 127.0.0.1:8
 bitacora-ops-db      Up 30 seconds (healthy) 127.0.0.1:25432->5432/tcp
 ```
 
-### Paso 3. Crear las tablas
+### Paso 3. Las tablas se crean solas
 
-La aplicación **no migra la base sola**: hay que aplicar las migraciones. Sin ellas la app no puede crear el admin y el log dice `BOOTSTRAP_ADMIN_* rechazado` o `relation "users" does not exist`.
-
-Desde la carpeta del repositorio. La contraseña se toma del `.env`, así que el comando sirve igual en desarrollo y en un servidor:
+No hay que hacer nada: al arrancar, la aplicación crea las tablas que falten y recién entonces atiende. En una actualización aplica solo los cambios nuevos. Para verlo en el log:
 
 ```bash
-PGPASS=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
-migrate -path backend-go/sql/migrations \
-  -database "postgres://bitacora:${PGPASS}@127.0.0.1:25432/bitacora?sslmode=disable" up
+docker compose logs bitacora-ops-app | grep migraciones
 ```
-
-**Sin `migrate` instalado** (por ejemplo, en un servidor), usa su imagen de Docker en la red de los contenedores; no hay que instalar nada:
-
-```bash
-PGPASS=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
-docker run --rm --network bitacora-rewrite_bitacora-ops-net \
-  -v "$PWD/backend-go/sql/migrations:/migrations:ro" migrate/migrate:v4.18.3 \
-  -path=/migrations \
-  -database "postgres://bitacora:${PGPASS}@bitacora-ops-db:5432/bitacora?sslmode=disable" up
-```
-
-La contraseña va dentro de una URL: si tiene `@`, `/`, `:`, `+` o `#`, la conexión falla. Por eso conviene generarla con `openssl rand -hex 24` (solo letras y números). La salida termina con la última migración aplicada:
 
 ```text
-76/u sponsor (12.3ms)
+{"time":"…","level":"INFO","msg":"migraciones aplicadas","desde":0,"hasta":78}
 ```
 
-Reinicia la aplicación para que arranque con las tablas ya creadas:
-
-```bash
-docker compose restart bitacora-ops-app
-```
+Si una migración falla, la aplicación **no arranca** y el log dice cuál fue. Así nunca queda funcionando con la base a medias (ver [Problemas comunes](#7-problemas-comunes)).
 
 ### Paso 4. Abrir la aplicación
 
@@ -232,20 +211,14 @@ mkdir -p respaldos-app && sudo chown 65532:65532 respaldos-app
 
 > **Por qué importa:** sin el `chown` la aplicación no puede escribir las copias. Después de instalar, prueba con *Administración → Respaldos → Crear copia ahora* y revisa que el archivo aparezca en `respaldos-app/`.
 
-### Paso 5. Levantar, migrar y configurar
+### Paso 5. Levantar y configurar
 
 ```bash
 docker compose pull        # baja la última versión publicada: no compila nada
-docker compose up -d
-PGPASS=$(grep '^POSTGRES_PASSWORD=' .env | cut -d= -f2-)
-migrate -path backend-go/sql/migrations \
-  -database "postgres://bitacora:${PGPASS}@127.0.0.1:25432/bitacora?sslmode=disable" up
-docker compose restart bitacora-ops-app
+docker compose up -d       # al arrancar, la app crea sus tablas
 ```
 
 No uses `--build` aquí: obliga a compilar en el servidor aunque la imagen exista.
-
-Sin `migrate` en el servidor, usa la variante con Docker del [paso 3 de la sección 3](#paso-3-crear-las-tablas).
 
 Entra a `https://bitacora.ejemplo.cl` y completa el asistente `/setup`.
 
@@ -275,9 +248,9 @@ Orden recomendado. Todo se hace desde **Administración**:
 | --- | --- | --- |
 | `bitacora-ops-app` se reinicia y el log dice `DATABASE_URL no configurada`, `JWT_SIGNING_KEY no configurada` o `APP_ENCRYPTION_KEY no configurada` | Falta la variable. | Defínela en `.env` y ejecuta `docker compose up -d`. |
 | El log dice que la clave de cifrado es inválida | `APP_ENCRYPTION_KEY` no son 32 bytes en base64. | Genera una con `openssl rand -base64 32`. |
-| La página muestra errores 500 o "relation … does not exist" | No se aplicaron las migraciones. | Ejecuta `migrate … up` (sección 3, paso 3) y reinicia `bitacora-ops-app`. |
-| `migrate: no such host` o `connection refused` | La base no está arriba o el puerto no es el 25432. | `docker compose ps`; espera a que `bitacora-ops-db` diga `healthy`. |
-| `Dirty database version N` | Una migración falló a medias. | Revisa el error, corrige y ejecuta `migrate … force N-1`, luego `up` de nuevo. Haz un respaldo antes. |
+| `bitacora-ops-app` se reinicia y el log dice `no se pudo aplicar las migraciones` | Una migración falló al arrancar. | El log dice cuál y por qué. Corrige la causa y vuelve a `docker compose up -d`. |
+| El log dice `la migración N quedó a medias (base "dirty")` | Una migración se cortó a la mitad. | Haz un respaldo, revisa qué alcanzó a hacer y marca la versión con `migrate … force N-1` ([golang-migrate](https://github.com/golang-migrate/migrate)); al reiniciar, la app la vuelve a aplicar. |
+| El log dice `falta schema_migrations` | Base creada a mano, sin el registro de migraciones. | Marca la versión que tiene con `migrate … force <versión>`; la app sigue desde ahí. |
 | No llega a `127.0.0.1:8081` | Caddy no está arriba (por ejemplo, después de reconstruir solo la app). | `docker compose up -d` (sin nombre de servicio) para levantar los tres. |
 | La pantalla no se actualiza sola (hay que recargar) | El proxy retiene los eventos en vivo. | Agrega `flush_interval -1` en el `reverse_proxy` de la app. |
 | Al probar, "demasiados intentos" frena el login | 5 contraseñas malas seguidas, o 20 desde la misma IP en 15 minutos. | En desarrollo: `RATE_LIMIT_DISABLED=true`. En producción: espera, o usa `RATE_LIMIT_RESET_SECRET` (ver [operacion.md](operacion.md#desbloquear-el-login)). |

@@ -541,6 +541,7 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `DELETE` | `/api/log-sources/{id}` | Admin — 409 si un activo la usa (se desactiva en vez de borrar) |
 | `GET` | `/api/services` | Sesión · módulo SOC, o persona de un área propia |
 | `POST` | `/api/services` | Admin · módulo SOC |
+| `PATCH` | `/api/services/{id}` | Admin · módulo SOC |
 
 ### Equipos
 

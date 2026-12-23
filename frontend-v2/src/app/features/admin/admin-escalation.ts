@@ -43,6 +43,10 @@ type ScopeKind = 'asset' | 'unit' | 'service';
     :host { display: flex; flex-direction: column; gap: 16px; }
     mat-icon { width: 16px; height: 16px; font-size: 16px; }
     .ea__lead { padding-bottom: 0; }
+    .ea__svc-actions { white-space: nowrap; text-align: right; }
+    .ea__svc-actions .adm-btn + .adm-btn { margin-left: 6px; }
+    .ea__svc--off td { color: var(--text-muted); }
+    .ea__svc--off .pill { margin-left: 6px; }
     .ea__form { padding: 12px 14px; border-bottom: 1px solid var(--border-subtle); }
     .ea__name { margin-top: 3px; }
     .ea__confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
@@ -105,6 +109,8 @@ export class AdminEscalationComponent implements OnInit {
   protected readonly svcOrg = signal('');
   protected readonly svcName = signal('');
   protected readonly svcCode = signal('');
+  /** Servicio en edición (nombre y código en la misma fila). */
+  protected readonly svcEdit = signal<{ id: string; name: string; code: string } | null>(null);
 
   protected readonly targetOptions = computed(() => this.optionsFor(this.policyKind()));
 
@@ -219,6 +225,28 @@ export class AdminEscalationComponent implements OnInit {
       await this.api.createService({ organizationId: this.svcOrg(), name: this.svcName().trim(), code: this.svcCode().trim() });
       this.svcName.set('');
       this.svcCode.set('');
+      await this.refreshServices();
+    });
+  }
+
+  protected editService(s: SocService): void {
+    this.svcEdit.set({ id: s.id, name: s.name, code: s.code });
+  }
+
+  protected async saveService(): Promise<void> {
+    const e = this.svcEdit();
+    if (!e) return;
+    await this.run(async () => {
+      await this.api.updateService(e.id, { name: e.name.trim(), code: e.code.trim() });
+      this.svcEdit.set(null);
+      await this.refreshServices();
+    });
+  }
+
+  /** Desactivar no borra: deja de ofrecerse, lo ya registrado lo conserva. */
+  protected async toggleService(s: SocService): Promise<void> {
+    await this.run(async () => {
+      await this.api.updateService(s.id, { active: !s.active });
       await this.refreshServices();
     });
   }

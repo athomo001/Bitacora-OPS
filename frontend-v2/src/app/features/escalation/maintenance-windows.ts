@@ -324,6 +324,7 @@ export class MaintenanceWindowsComponent implements OnInit {
         return this.teams().map((t) => ({ id: t.id, label: t.name }));
       default:
         return this.services()
+          .filter((s) => s.active)
           .map((s) => ({ id: s.id, label: serviceLabel(s) }))
           .sort((a, b) => a.label.localeCompare(b.label));
     }

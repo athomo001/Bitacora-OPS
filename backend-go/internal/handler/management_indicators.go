@@ -223,7 +223,7 @@ func (h *ManagementHandler) Indicators(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, cl := range clients {
-			if clientAllowed(scope, cl.ID, cl.CsmUserID, u.id) {
+			if cl.Active && clientAllowed(scope, cl.ID, cl.CsmUserID, u.id) {
 				keys = append(keys, keyName{cl.ID, cl.Name, slaTargetFor(cl, settings)})
 			}
 		}

@@ -29,6 +29,8 @@ export interface MgmtClient {
   id: string;
   name: string;
   active: boolean;
+  /** Tiene logo (Organizaciones y servicios): ver orgLogoUrl. */
+  logoVersion?: number;
   csmId?: string;
   csmName?: string;
   /** El CSM a cargo es el usuario («Mis cuentas»). */

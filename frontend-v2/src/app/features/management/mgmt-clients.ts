@@ -23,6 +23,8 @@ import { ExportDialogComponent, ExportDialogData } from './export-dialog';
 import { GoalDialogComponent, GoalDialogData } from './goal-dialog';
 import { MgmtNav } from './management';
 import { DirectoryContact, DirectoryService } from '../../core/directory/directory.service';
+import { orgLogoUrl } from '../../core/organizations/organizations.service';
+import { AuthImgDirective } from '../../shared/ui/auth-img';
 
 /** «Mis cuentas» se recuerda por persona (solo en este navegador). */
 const SCOPE_KEY = 'bitacora.mgmt.scope';
@@ -47,7 +49,7 @@ interface RenewalView {
 @Component({
   selector: 'app-mgmt-clients',
   standalone: true,
-  imports: [DatePipe, MatIconModule, RouterLink, MgmtNotesComponent, ComplementFrameComponent],
+  imports: [DatePipe, MatIconModule, RouterLink, MgmtNotesComponent, ComplementFrameComponent, AuthImgDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './mgmt-clients.html',
   styleUrl: './mgmt-clients.css',
@@ -169,6 +171,10 @@ export class MgmtClientsComponent {
     } catch {
       // Sin almacenamiento, vale para esta visita.
     }
+  }
+
+  protected logoUrl(c: MgmtClient): string | null {
+    return orgLogoUrl(c);
   }
 
   protected select(id: string | null): void {
