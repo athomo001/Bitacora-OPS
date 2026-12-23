@@ -103,13 +103,18 @@ All screenshots use made-up data. The app is available in English and Spanish; t
 | **Directory** | Internal and external contacts with their channels (phone, WhatsApp, email). |
 | **Reports** | Incident reports and bulletins for customers, with preview and email delivery. |
 | **Add-ons** | Your own mini-apps, embedded in an isolated origin. |
-| **Administration** | Users, areas and levels, on-call, shifts, checklists, escalation, ticketing, email, notifications, schedule, organizations, territory, inventory, devices, branding, modules, GLPI, backups and audit log. |
+| **Administration** | Users, areas, levels and departments (with their department admins), on-call, shifts, checklists, escalation, ticketing, email, notifications, schedule, organizations, territory, inventory, devices, branding, modules, GLPI, backups and audit log. |
 
 The app is available in **Spanish and English**. It has 3 themes (light, dark and pink), a font for readers with dyslexia (OpenDyslexic) and 6 login screen themes.
 
 **Modules.** An installation can be **SOC** only, **NOC** only, both, or **ticketing only**. Anything turned off does not appear in the menus.
 
 **Areas and profiles.** Each person has a level (N1, N2, N3) in one or more areas, and each area has a profile that decides what they see. The *Operativo* (operations) profile opens the shift log, shifts, escalation and reports; *Resolutor* (resolver) and *Gestión* (management) work from ticketing, inventory and the schedule. Nobody sees screens they do not need.
+
+**Departments.** Areas are grouped into departments (for example, a CDC with SOC and NOC, and IT), and **departments do not share information with each other**. Each one sees only its own shift log, escalation, shifts, checklists, staffing board, sent reports and room board. Ticketing, CSM management, on-call, the directory and the client list are shared; everyone sees the inventory, but only the owning department changes it. Each department can have a **department admin** who manages its people and groups. Administrators see everything, auditors see everything read-only, and people with no area see nothing.
+
+> [!IMPORTANT]
+> **Major change (2026-12-23): department isolation.** If you upgrade from an earlier version, what each person sees changes: people with no area stop seeing tickets, inventory and the schedule; an area with no department shares with no one (put SOC and NOC in the same department if they should see the same things); and existing escalation, shifts, reports and the room board move to SOC. Before upgrading, read **[what to do when upgrading](docs/operacion.md#3-actualizar-a-una-versión-nueva)** and **[who sees what](docs/guia-de-uso.md#departamentos-qué-ve-cada-uno)** (in Spanish).
 
 Full guide to every screen: **[docs/guia-de-uso.md](docs/guia-de-uso.md)** (in Spanish).
 

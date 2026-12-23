@@ -23,6 +23,7 @@ type Querier interface {
 	AddAssetEvent(ctx context.Context, arg AddAssetEventParams) error
 	AddAssetIP(ctx context.Context, arg AddAssetIPParams) error
 	AddAssetResponsible(ctx context.Context, arg AddAssetResponsibleParams) error
+	AddDepartmentAdmin(ctx context.Context, arg AddDepartmentAdminParams) error
 	AddEscalationIncidentNote(ctx context.Context, arg AddEscalationIncidentNoteParams) (EscalationIncidentNote, error)
 	AddEscalationPoolMember(ctx context.Context, arg AddEscalationPoolMemberParams) error
 	AddForwardStats(ctx context.Context, arg AddForwardStatsParams) error
@@ -91,6 +92,7 @@ type Querier interface {
 	ClearAssetIPs(ctx context.Context, assetID uuid.UUID) error
 	ClearAssetResponsibles(ctx context.Context, assetID uuid.UUID) error
 	ClearDefaultTicketSeries(ctx context.Context) error
+	ClearDepartmentAdmins(ctx context.Context, departmentID uuid.UUID) error
 	ClearDepartmentAreas(ctx context.Context, departmentID pgtype.UUID) error
 	// Las CSM asignadas a un departamento (al departamento entero o a sus áreas).
 	ClearDepartmentScopes(ctx context.Context, departmentID pgtype.UUID) error
@@ -497,6 +499,7 @@ type Querier interface {
 	GetComplementFile(ctx context.Context, arg GetComplementFileParams) (GetComplementFileRow, error)
 	GetComplementStorage(ctx context.Context, arg GetComplementStorageParams) (ComplementStorage, error)
 	GetComplementUpload(ctx context.Context, id uuid.UUID) (ComplementUpload, error)
+	GetDepartmentNotes(ctx context.Context, departmentID uuid.UUID) (GetDepartmentNotesRow, error)
 	GetDirectoryContact(ctx context.Context, id uuid.UUID) (GetDirectoryContactRow, error)
 	GetEntry(ctx context.Context, id uuid.UUID) (GetEntryRow, error)
 	GetEntryCommentPush(ctx context.Context, id uuid.UUID) (GetEntryCommentPushRow, error)
@@ -608,6 +611,8 @@ type Querier interface {
 	GetUserForLogin(ctx context.Context, login string) (User, error)
 	// Una meta escrita a mano no puede llevar el correo de alguien que ya es usuario.
 	GetUserNameByEmail(ctx context.Context, email string) (GetUserNameByEmailRow, error)
+	// El pizarrón que ve alguien: el departamento de una de sus áreas (SOC primero).
+	GetUserNotesDepartment(ctx context.Context, userID uuid.UUID) (GetUserNotesDepartmentRow, error)
 	// El aviso de comentarios al cliente que todavía junta (ventana abierta).
 	GetWaitingCommentMail(ctx context.Context, ticketID uuid.UUID) (TicketMailOutbox, error)
 	GetWorkShiftByID(ctx context.Context, id uuid.UUID) (WorkShift, error)
@@ -684,6 +689,11 @@ type Querier interface {
 	// Solo lo que salió bien y solo los eventos de trabajo que se piden.
 	// day: 1 = lunes … 7 = domingo.
 	ListActivityCounts(ctx context.Context, arg ListActivityCountsParams) ([]ListActivityCountsRow, error)
+	// Fase 6 del aislamiento por departamento (spec/16 §3.7.2): el admin de
+	// departamento y el pizarrón de cada departamento.
+	// Los departamentos que alguien administra y sus áreas (code NULL: un
+	// departamento todavía sin áreas).
+	ListAdminScope(ctx context.Context, userID uuid.UUID) ([]ListAdminScopeRow, error)
 	ListAdminUserIDs(ctx context.Context) ([]uuid.UUID, error)
 	// paused: su cliente está desactivado (como las tareas).
 	ListAgendaFlows(ctx context.Context, includeInactive bool) ([]ListAgendaFlowsRow, error)
@@ -804,6 +814,7 @@ type Querier interface {
 	// Puede haber más de uno: en el legacy un rol (N2, OL) tenía a veces 2-3
 	// personas a la vez, y todas están de guardia.
 	ListCurrentRotationSlots(ctx context.Context, arg ListCurrentRotationSlotsParams) ([]ListCurrentRotationSlotsRow, error)
+	ListDepartmentAdmins(ctx context.Context) ([]ListDepartmentAdminsRow, error)
 	// La gente del grupo de jefatura de cada departamento.
 	ListDepartmentLeads(ctx context.Context) ([]ListDepartmentLeadsRow, error)
 	// Departamentos (spec/16 §3.5.1, 000060).
@@ -1197,6 +1208,9 @@ type Querier interface {
 	// ?role=&active= son opcionales (04-contratos-api.md) — sqlc.narg + el
 	// patrón "columna = $n OR $n IS NULL" evita escribir dos queries a mano.
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]User, error)
+	// Las áreas de cada persona de una vez (la lista de Usuarios del admin de
+	// departamento); quien no tiene áreas no sale.
+	ListUsersAreaCodes(ctx context.Context) ([]ListUsersAreaCodesRow, error)
 	// El técnico de GLPI es la persona de la app con el mismo correo.
 	ListUsersByEmails(ctx context.Context, emails []string) ([]ListUsersByEmailsRow, error)
 	// Activos o en mantenimiento; la visibilidad por rol y grupo se filtra en Go.
@@ -1667,6 +1681,7 @@ type Querier interface {
 	// Si la tarea ya existía se queda con la próxima ejecución más cercana.
 	UpsertComplementSchedule(ctx context.Context, arg UpsertComplementScheduleParams) error
 	UpsertComplementStorage(ctx context.Context, arg UpsertComplementStorageParams) (ComplementStorage, error)
+	UpsertDepartmentNotes(ctx context.Context, arg UpsertDepartmentNotesParams) (DepartmentNote, error)
 	UpsertDotacionDay(ctx context.Context, arg UpsertDotacionDayParams) error
 	// Borradores (Autosave, HU-7d): generaliza personal_notes a cualquier
 	// formulario largo. draft_key es libre (no FK): el recurso final puede no

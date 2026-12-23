@@ -284,4 +284,23 @@ describe('AdminAccessComponent', () => {
     expect(req.request.body).toEqual({ areas: ['infra'], profile: 'resolutor', setLevel: true, levelId: 'l2' });
     req.flush({ data: { ...GROUPS[0], areas: ['infra'], profile: 'resolutor', levelId: 'l2' } });
   });
+
+  // Fase 6 (spec/16 §3.7.2): el admin de departamento no cambia roles, no da de baja ni carga CSV.
+  it('al admin de departamento le esconde lo que es solo del admin', async () => {
+    const fixture = await render();
+    httpMock.expectOne('/api/users/me').flush({ data: { id: 'me', username: 'ada', email: 'ada@x.cl', role: 'user' } });
+    httpMock.expectOne('/api/users/me/capabilities').flush({ data: { moduleScope: 'none', capabilities: [], departmentAdmin: true } });
+    httpMock.expectOne('/api/users/u1/permission-groups').flush({ data: [] });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    httpMock.expectOne('/api/users/u1/placement').flush({ data: { areas: [], extras: [] } });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect([...el.querySelectorAll('button')].some((b) => b.textContent?.includes('upload_file'))).toBe(false);
+    expect(el.querySelector('app-user-retire')).toBeNull();
+    expect(el.querySelector('app-admin-birthdays')).toBeNull();
+    expect(el.textContent).toContain('Ves las áreas de tu departamento');
+    expect(el.textContent).not.toContain('Auditor');
+  });
 });

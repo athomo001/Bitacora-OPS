@@ -159,6 +159,8 @@ func TestAltaDeUsuario_ValidaYDistingueElDuplicado(t *testing.T) {
 	tx, log := securityTx(t)
 	h := &UsersHandler{Queries: db.New(tx), AuditLog: log}
 	n := "al" + uuid.NewString()[:8]
+	// Crear depende de quién llama (el admin de departamento solo crea usuarios).
+	admin := middleware.WithUser(context.Background(), middleware.AuthenticatedUser{ID: uuid.New(), Username: "admin", Role: "admin"})
 	body := func(email, role string) string {
 		return `{"username":"` + n + `","email":"` + email + `","password":"una-clave-larga-1","role":"` + role + `"}`
 	}
@@ -171,7 +173,7 @@ func TestAltaDeUsuario_ValidaYDistingueElDuplicado(t *testing.T) {
 		{n + "@test.local", "user", 201},
 		{n + "@test.local", "user", 409}, // al final: el duplicado aborta la transacción
 	} {
-		if code, _ := call(h.Create, context.Background(), body(c.email, c.role)); code != c.want {
+		if code, _ := call(h.Create, admin, body(c.email, c.role)); code != c.want {
 			t.Fatalf("%s/%s: %d, esperaba %d", c.email, c.role, code, c.want)
 		}
 	}

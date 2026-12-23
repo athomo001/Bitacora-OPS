@@ -48,6 +48,8 @@ export interface Department {
   areas: string[];
   shared: string[];
   leads: { id: string; name: string }[];
+  /** Admins del departamento: administran la gente y los grupos de sus áreas. */
+  admins?: { id: string; name: string }[];
   /** Las CSM asignadas y a qué áreas va cada una (vacío = todas las del departamento). */
   csms: { id: string; name: string; areas: string[] }[];
 }
@@ -164,6 +166,10 @@ export class AreasService {
 
   async setDepartmentLeads(id: string, userIds: string[]): Promise<Department> {
     return (await firstValueFrom(this.http.put<ApiEnvelope<Department>>(`/api/departments/${id}/leads`, { userIds }))).data;
+  }
+
+  async setDepartmentAdmins(id: string, userIds: string[]): Promise<Department> {
+    return (await firstValueFrom(this.http.put<ApiEnvelope<Department>>(`/api/departments/${id}/admins`, { userIds }))).data;
   }
 
   async deleteDepartment(id: string): Promise<void> {

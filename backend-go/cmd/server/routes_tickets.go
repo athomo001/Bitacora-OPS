@@ -87,7 +87,8 @@ func (a *app) ticketsRoutes(mux *http.ServeMux) {
 
 	// Notas Operativas (Fase 9): pizarrón admin + libreta personal.
 	mux.Handle("GET /api/notes/admin", a.authed(a.notesHandler.GetAdmin))
-	mux.Handle("PUT /api/notes/admin", a.admin(a.notesHandler.PutAdmin))
+	// El pizarrón de cada departamento: el admin o el admin del departamento.
+	mux.Handle("PUT /api/notes/admin", a.operator(a.notesHandler.PutAdmin))
 	mux.Handle("GET /api/notes/personal", a.authed(a.notesHandler.GetPersonal))
 	mux.Handle("PUT /api/notes/personal", a.selfService(a.notesHandler.PutPersonal))
 

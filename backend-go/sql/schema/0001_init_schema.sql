@@ -3069,3 +3069,18 @@ CREATE INDEX idx_work_shifts_area ON work_shifts(area_id);
 ALTER TABLE report_history
   ADD COLUMN area_id UUID NOT NULL DEFAULT 'a0000000-0000-4000-8000-000000000001' REFERENCES areas(id) ON DELETE RESTRICT;
 CREATE INDEX idx_report_history_area ON report_history(area_id, created_at DESC);
+
+-- ===== 000083: admin de departamento y pizarrón por departamento =====
+CREATE TABLE department_admins (
+  department_id UUID NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (department_id, user_id)
+);
+CREATE INDEX idx_department_admins_user ON department_admins(user_id);
+
+CREATE TABLE department_notes (
+  department_id UUID PRIMARY KEY REFERENCES departments(id) ON DELETE CASCADE,
+  content TEXT NOT NULL DEFAULT '',
+  last_edited_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

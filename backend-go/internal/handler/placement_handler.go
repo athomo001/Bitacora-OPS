@@ -224,12 +224,45 @@ func activeSet(areas map[string]db.Area) map[string]bool {
 	return out
 }
 
+// scoped: lo que ve el admin de departamento de la ubicación de alguien: sus
+// áreas, sin los permisos extra (se comparten entre departamentos).
+func (s adminScope) scoped(p placementDTO) placementDTO {
+	if s.all {
+		return p
+	}
+	out := placementDTO{Areas: []placementArea{}, Extras: []string{}}
+	for _, a := range p.Areas {
+		if s.areas[a.Code] {
+			out.Areas = append(out.Areas, a)
+		}
+	}
+	return out
+}
+
+// merged: lo elegido por el admin de departamento en sus áreas, con lo demás
+// de la persona tal como estaba (otras áreas y permisos extra).
+func (s adminScope) merged(current, req placementDTO) placementDTO {
+	if s.all {
+		return req
+	}
+	out := placementDTO{Areas: slices.Clone(req.Areas), Extras: current.Extras}
+	for _, a := range current.Areas {
+		if !s.areas[a.Code] {
+			out.Areas = append(out.Areas, a)
+		}
+	}
+	return out
+}
+
 // Get es GET /api/users/{id}/placement.
 func (h *PlacementHandler) Get(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	id, err := uuid.Parse(r.PathValue("id"))
-	if err != nil {
-		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "id inválido")
+	scope, ok := userAdminScope(w, r, h.Queries)
+	if !ok {
+		return
+	}
+	target, ok := managedUser(w, r, h.Queries, scope)
+	if !ok {
 		return
 	}
 	areas, _, err := h.catalog(ctx)
@@ -237,12 +270,12 @@ func (h *PlacementHandler) Get(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer las áreas")
 		return
 	}
-	rows, err := h.Queries.ListUserGroupShapes(ctx, id)
+	rows, err := h.Queries.ListUserGroupShapes(ctx, target.ID)
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer sus grupos")
 		return
 	}
-	writeData(w, http.StatusOK, derivePlacement(shapesOf(rows), activeSet(areas)))
+	writeData(w, http.StatusOK, scope.scoped(derivePlacement(shapesOf(rows), activeSet(areas))))
 }
 
 // ensureShapedGroup busca el grupo automático con esa forma o lo crea.
@@ -312,18 +345,18 @@ func ensureShapedGroup(ctx context.Context, q *db.Queries, spec shapeSpec, areas
 // niveles, con esa jefatura y esos permisos extra.
 func (h *PlacementHandler) Put(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	id, err := uuid.Parse(r.PathValue("id"))
-	if err != nil {
-		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "id inválido")
+	scope, ok := userAdminScope(w, r, h.Queries)
+	if !ok {
 		return
 	}
+	target, ok := managedUser(w, r, h.Queries, scope)
+	if !ok {
+		return
+	}
+	id := target.ID
 	var req placementDTO
 	if err := decodeJSON(w, r, &req); err != nil {
 		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "cuerpo de la request inválido")
-		return
-	}
-	if _, err := h.Queries.GetUserByID(ctx, id); err != nil {
-		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "usuario no encontrado")
 		return
 	}
 	areas, levels, err := h.catalog(ctx)
@@ -338,6 +371,10 @@ func (h *PlacementHandler) Put(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		seen[a.Code] = true
+		if !scope.all && !scope.areas[a.Code] {
+			problemdetails.Write(w, r, http.StatusForbidden, "forbidden", "esa área no es de tu departamento: "+a.Code)
+			return
+		}
 		if _, ok := levels[a.LevelID]; a.LevelID != "" && !ok {
 			problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "nivel inválido")
 			return
@@ -363,7 +400,8 @@ func (h *PlacementHandler) Put(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		// Lo que cambia en un área que comparte equipo vale para sus hermanas.
-		want := shareTeam(derivePlacement(shapesOf(rows), activeSet(areas)), req, sets)
+		current := derivePlacement(shapesOf(rows), activeSet(areas))
+		want := shareTeam(current, scope.merged(current, req), sets)
 		added, removed, err = applyPlacement(ctx, q, id, want, areas, levels, actor.ID)
 		return err
 	})
@@ -376,7 +414,7 @@ func (h *PlacementHandler) Put(w http.ResponseWriter, r *http.Request) {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron leer sus grupos")
 		return
 	}
-	placement := derivePlacement(shapesOf(rows), activeSet(areas))
+	placement := scope.scoped(derivePlacement(shapesOf(rows), activeSet(areas)))
 	summary := make([]string, 0, len(placement.Areas))
 	for _, a := range placement.Areas {
 		s := a.Code

@@ -11,6 +11,8 @@ interface Capabilities {
   areas?: string[];
   /** Perfiles de sus grupos (operativo, resolutor, gestion). */
   profiles?: string[];
+  /** Admin de un departamento: Usuarios y grupos de sus áreas (spec/16 §3.7.2). */
+  departmentAdmin?: boolean;
 }
 
 /**
@@ -50,6 +52,8 @@ export class PermissionsService {
   readonly management = computed(() => this.isAdmin() || !!this._caps()?.profiles?.includes('gestion') || !!this._caps()?.capabilities.includes('area:lead'));
   /** Mi equipo: la jefatura de área, el admin y el auditor (que solo ve la Calidad, 10f). */
   readonly team = computed(() => this.isAdmin() || this._user()?.role === 'auditor' || !!this._caps()?.capabilities.includes('area:lead'));
+  /** Admin de departamento (no el admin): en Administración ve solo Usuarios y grupos de sus áreas. */
+  readonly departmentAdmin = computed(() => !this.isAdmin() && !!this._caps()?.departmentAdmin);
   readonly canWriteDirectory = this.can('directory:write');
   readonly canDeleteDirectory = this.can('directory:delete');
 

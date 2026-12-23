@@ -2,7 +2,7 @@
 
 > Generado por `backend-go/cmd/er-docs` desde `backend-go/sql/schema/0001_init_schema.sql`, el esquema que usa sqlc, con todas las migraciones aplicadas. **No se edita a mano**: si cambia el esquema, se regenera con `go run ./cmd/er-docs` desde `backend-go/`.
 
-131 tablas en PostgreSQL, agrupadas en 17 dominios. Notación pata de gallo: `||` uno, `|o` / `o|` cero o uno, `o{` cero o muchos. La etiqueta de cada línea es la columna que hace la referencia.
+133 tablas en PostgreSQL, agrupadas en 17 dominios. Notación pata de gallo: `||` uno, `|o` / `o|` cero o uno, `o{` cero o muchos. La etiqueta de cada línea es la columna que hace la referencia.
 
 - Cada entidad muestra todas sus columnas salvo `created_at` y `updated_at`. `PK` clave primaria, `FK` referencia a otra tabla, `UK` valor único.
 - Las tablas de otros dominios aparecen como cajas sin columnas: son la misma tabla, dibujada donde se une.
@@ -11,7 +11,7 @@
 
 ## Índice
 
-1. [Usuarios, acceso y permisos](#1-usuarios-acceso-y-permisos) — 12 tablas
+1. [Usuarios, acceso y permisos](#1-usuarios-acceso-y-permisos) — 13 tablas
 2. [Territorio, organizaciones y activos](#2-territorio-organizaciones-y-activos) — 19 tablas
 3. [Directorio de contactos](#3-directorio-de-contactos) — 2 tablas
 4. [Ticketera](#4-ticketera) — 8 tablas
@@ -24,7 +24,7 @@
 11. [Checklists](#11-checklists) — 4 tablas
 12. [Bitácora](#12-bitácora) — 6 tablas
 13. [Reportes y avisos por cliente](#13-reportes-y-avisos-por-cliente) — 5 tablas
-14. [Auditoría, notas y alertas de sala](#14-auditoría-notas-y-alertas-de-sala) — 4 tablas
+14. [Auditoría, notas y alertas de sala](#14-auditoría-notas-y-alertas-de-sala) — 5 tablas
 15. [Configuración y respaldos](#15-configuración-y-respaldos) — 6 tablas
 16. [Complementos](#16-complementos) — 5 tablas
 17. [Ingesta de alertas (después del corte)](#17-ingesta-de-alertas-después-del-corte) — 2 tablas
@@ -115,6 +115,10 @@ erDiagram
         text name
         int sort_order
     }
+    DEPARTMENT_ADMINS {
+        uuid department_id PK, FK
+        uuid user_id PK, FK
+    }
     LEVELS {
         uuid id PK
         text code UK
@@ -169,12 +173,14 @@ erDiagram
     DEPARTMENTS |o--o{ AREAS : "department_id"
     DEPARTMENTS |o--o{ USERS : "ldap_department_id"
     DEPARTMENTS |o--o| PERMISSION_GROUPS : "department_id"
+    DEPARTMENTS ||--o{ DEPARTMENT_ADMINS : "department_id"
     DEPARTMENTS ||--o{ LDAP_RULES : "department_id"
     LEVELS |o--o{ LDAP_RULES : "level_id"
     LEVELS |o--o{ PERMISSION_GROUPS : "level_id"
     PERMISSION_GROUPS ||--o{ PERMISSION_GROUP_AREAS : "permission_group_id"
     PERMISSION_GROUPS ||--o{ USER_PERMISSION_GROUPS : "permission_group_id"
     TICKET_NUMBER_SERIES |o--o{ AREAS : "ticket_series_id"
+    USERS ||--o{ DEPARTMENT_ADMINS : "user_id"
     USERS ||--o{ PRIVACY_ACCEPTANCES : "user_id"
     USERS ||--o{ TOKEN_DENYLIST : "user_id"
     USERS ||--o{ USER_PERMISSION_GROUPS : "user_id"
@@ -1753,6 +1759,11 @@ erDiagram
         text content
         uuid last_edited_by FK
     }
+    DEPARTMENT_NOTES {
+        uuid department_id PK, FK
+        text content
+        uuid last_edited_by FK
+    }
     PERSONAL_NOTES {
         uuid id PK
         uuid user_id FK, UK
@@ -1776,6 +1787,7 @@ erDiagram
         uuid created_by FK
     }
 
+    DEPARTMENTS ||--o| DEPARTMENT_NOTES : "department_id"
     MESSAGE_TEMPLATES |o--o{ SCHEDULED_ALERTS : "suggested_template_id"
     USERS |o--o{ AUDIT_LOG : "actor_user_id"
     USERS |o--o{ SCHEDULED_ALERTS : "target_user_id"

@@ -50,7 +50,7 @@ type domain struct {
 
 var domains = []domain{
 	{"Usuarios, acceso y permisos", "Cuentas, sesiones revocadas, quién aceptó el aviso de privacidad, llaves de API y los grupos de permisos que acotan qué módulos y capacidades tiene cada usuario. La conexión con el directorio del dominio (LDAP) valida contraseñas y, con reglas, dice de qué departamento es cada persona: las áreas, el nivel y los grupos se manejan acá.",
-		[]string{"users", "login_rate_limits", "token_denylist", "privacy_acceptances", "permission_groups", "permission_group_areas", "areas", "departments", "levels", "user_permission_groups", "ldap_config", "ldap_rules"}},
+		[]string{"users", "login_rate_limits", "token_denylist", "privacy_acceptances", "permission_groups", "permission_group_areas", "areas", "departments", "department_admins", "levels", "user_permission_groups", "ldap_config", "ldap_rules"}},
 	{"Territorio, organizaciones y activos", "Árbol territorial genérico (país → región → zona → sitio), organizaciones con tipos configurables, sus servicios y los activos (el Inventario: tipos con sus campos, IP, responsables, historial y solicitudes de baja), más la importación desde GLPI (conexión, reglas y cada corrida).",
 		[]string{"territorial_units", "organization_types", "organizations", "organization_logos", "organization_departments", "services", "catalog_log_sources", "assets", "asset_kinds", "asset_groups", "responsibility_types", "asset_ips", "asset_responsibles", "asset_events", "asset_requests", "glpi_config", "glpi_import_runs", "glpi_ticket_runs", "glpi_outbox"}},
 	{"Directorio de contactos", "Personas externas e internas a las que se avisa, con sus canales.",
@@ -76,7 +76,7 @@ var domains = []domain{
 	{"Reportes y avisos por cliente", "Historial de reportes enviados, tipos de operación, eventos del informe y las reglas de aviso por cliente con su acuse.",
 		[]string{"report_history", "report_operation_types", "report_events", "client_alert_rules", "client_alert_acks"}},
 	{"Auditoría, notas y alertas de sala", "Registro de auditoría (solo se agrega), notas del admin y personales, y alertas programadas en pantalla.",
-		[]string{"audit_log", "admin_notes", "personal_notes", "scheduled_alerts"}},
+		[]string{"audit_log", "admin_notes", "department_notes", "personal_notes", "scheduled_alerts"}},
 	{"Configuración y respaldos", "Configuración única de la instalación, correo, marca, funcionalidades activables y respaldos.",
 		[]string{"app_config", "smtp_config", "app_branding", "system_features", "backup_config", "backup_runs"}},
 	{"Complementos", "Complementos instalados, sus archivos y su almacenamiento.",

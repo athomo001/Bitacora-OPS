@@ -41,6 +41,8 @@ type departmentDTO struct {
 	Areas  []string            `json:"areas"`
 	Shared []string            `json:"shared"`
 	Leads  []departmentLeadDTO `json:"leads"`
+	// Admins: quienes administran la gente y los grupos del departamento.
+	Admins []departmentLeadDTO `json:"admins"`
 	// CSMs: las CSM asignadas y a qué áreas va cada una.
 	CSMs []departmentCSMDTO `json:"csms"`
 }
@@ -58,9 +60,13 @@ func (h *DepartmentsHandler) list(ctx context.Context) ([]departmentDTO, error) 
 	if err != nil {
 		return nil, err
 	}
+	admins, err := h.Queries.ListDepartmentAdmins(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]departmentDTO, 0, len(rows))
 	for _, d := range rows {
-		dto := departmentDTO{ID: d.ID, Name: d.Name, Areas: d.AreaCodes, Shared: d.SharedCodes, Leads: []departmentLeadDTO{}, CSMs: csms[d.ID]}
+		dto := departmentDTO{ID: d.ID, Name: d.Name, Areas: d.AreaCodes, Shared: d.SharedCodes, Leads: []departmentLeadDTO{}, Admins: []departmentLeadDTO{}, CSMs: csms[d.ID]}
 		if dto.CSMs == nil {
 			dto.CSMs = []departmentCSMDTO{}
 		}
@@ -70,6 +76,11 @@ func (h *DepartmentsHandler) list(ctx context.Context) ([]departmentDTO, error) 
 		for _, l := range leads {
 			if l.DepartmentID == d.ID {
 				dto.Leads = append(dto.Leads, departmentLeadDTO{ID: l.UserID, Name: l.Name})
+			}
+		}
+		for _, a := range admins {
+			if a.DepartmentID == d.ID {
+				dto.Admins = append(dto.Admins, departmentLeadDTO{ID: a.UserID, Name: a.Name})
 			}
 		}
 		out = append(out, dto)
@@ -384,6 +395,57 @@ func (h *DepartmentsHandler) SetLeads(w http.ResponseWriter, r *http.Request) {
 }
 
 var errUnknownUser = errors.New("persona desconocida")
+
+// SetAdmins es PUT /api/departments/{id}/admins {userIds}: los admins del
+// departamento (spec/16 §3.7.2). Son personas con rol usuario: el admin ya
+// administra todo y el auditor solo lee.
+func (h *DepartmentsHandler) SetAdmins(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "id inválido")
+		return
+	}
+	var req struct {
+		UserIDs []uuid.UUID `json:"userIds"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "cuerpo de la request inválido")
+		return
+	}
+	if _, ok, err := h.find(ctx, id); err != nil || !ok {
+		problemdetails.Write(w, r, http.StatusNotFound, "not-found", "departamento no encontrado")
+		return
+	}
+	names := []string{}
+	err = pgx.BeginFunc(ctx, h.Pool, func(tx pgx.Tx) error {
+		q := h.Queries.WithTx(tx)
+		if err := q.ClearDepartmentAdmins(ctx, id); err != nil {
+			return err
+		}
+		for _, u := range req.UserIDs {
+			person, err := q.GetUserByID(ctx, u)
+			if err != nil || !person.Active || person.Role != db.UserRoleUser {
+				return errUnknownUser
+			}
+			if err := q.AddDepartmentAdmin(ctx, db.AddDepartmentAdminParams{DepartmentID: id, UserID: u}); err != nil {
+				return err
+			}
+			names = append(names, person.Username)
+		}
+		return nil
+	})
+	if errors.Is(err, errUnknownUser) {
+		problemdetails.Write(w, r, http.StatusBadRequest, "invalid-payload", "alguna persona no existe, no está activa o no tiene rol usuario")
+		return
+	}
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudieron guardar los admins")
+		return
+	}
+	h.AuditLog.Log(ctx, "department.admins", audit.LevelInfo, audit.Success(), map[string]any{"departmentId": id.String(), "admins": strings.Join(names, ", ")})
+	h.writeOne(w, r, id, http.StatusOK)
+}
 
 // Delete es DELETE /api/departments/{id}: sus áreas quedan sin departamento
 // y su jefatura se borra; la gente de las áreas no cambia.

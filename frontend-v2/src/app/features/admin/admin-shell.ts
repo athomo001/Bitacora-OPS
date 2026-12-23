@@ -271,7 +271,9 @@ export class AdminShellComponent {
           (!item.requiresModule || this.modules.has(item.requiresModule)) &&
           (!item.requiresSocOrNoc || this.socOrNoc()) &&
           (!item.requiresFeature || this.features.isEnabled(item.requiresFeature)) &&
-          (item.id !== 'ldap' || !!this.perms.user()?.ldapAccess),
+          (item.id !== 'ldap' || !!this.perms.user()?.ldapAccess) &&
+          // El admin de departamento administra solo la gente y los grupos de sus áreas.
+          (!this.perms.departmentAdmin() || item.id === 'access'),
       ),
     })).filter(
       (group) => group.items.length > 0,

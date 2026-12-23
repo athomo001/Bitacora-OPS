@@ -191,10 +191,24 @@ PostgreSQL 18 con 78 tablas. Las principales por área:
 | Secretos en reposo | AES-256-GCM con `APP_ENCRYPTION_KEY`: contraseña SMTP, secretos MFA y frase de respaldos. |
 | Fuerza bruta | Por persona y red: tras 5 contraseñas malas, una pausa que crece de 30 s a 15 min (la misma respuesta exista o no la cuenta). Por IP: 20 intentos fallidos cada 15 minutos. Ambos en PostgreSQL, sobreviven reinicios. Límites de API por IP y por usuario. 30 intentos de PIN por enlace público. |
 | Permisos | Rol, módulo y capacidades **en el servidor**. Auditor e invitado solo leen (`middleware.ReadOnlyRoles`), salvo lo propio. El frontend solo esconde: nunca es la barrera. |
+| Departamentos | Aislamiento por departamento, también **en el servidor** (ver abajo). |
 | Auditoría | Toda escritura queda en `audit_log` con actor, evento y resultado. También las lecturas sensibles (a quién llamar, Directorio). Una prueba automática falla si una ruta que escribe no audita. |
 | Complementos | Se sirven desde otro origen (otro puerto o subdominio) y no pueden leer la sesión de la app. Usan tokens propios de corta duración y permisos por ruta. |
 | Contenedor | Imagen *distroless* sin shell, usuario sin privilegios; la base y la app solo escuchan en `127.0.0.1` o en la red interna. |
 | Enlaces públicos | Token aleatorio + PIN. Cambiar el cliente de un ticket renueva ambos. |
+
+### Aislamiento por departamento
+
+Los departamentos no comparten información, salvo la Ticketera, la Gestión CSM, las guardias, el directorio, el catálogo de clientes y la vista del inventario (qué se separa: [guía de uso](guia-de-uso.md#departamentos-qué-ve-cada-uno)). Lo aplica el backend en cada ruta, nunca el menú:
+
+- **Un solo cálculo de visibilidad** (`internal/handler/area_access.go`, `loadAreaAccess`): las áreas propias de quien llama (las de sus grupos activos) más las otras áreas de sus departamentos (`ListUserDepartmentAreas`). El administrador ve todo; el auditor, todo en solo lectura; quien no tiene áreas, nada. Un área sin departamento es su propio departamento.
+- **Área dueña en cada dato separado**: `entries` (ámbito), `escalation_policies` (y `escalation_policy_areas`, «También la ven»), `escalation_incidents`, pools, RACI, `work_shifts` (los checklists, cierres y relevo toman la de su turno), `report_history` y `assets` (el departamento del área dueña modifica; las responsables de otro departamento solo anotan trabajos). Las consultas reciben las áreas visibles (`visible_areas`) y filtran en SQL; lo que no se ve responde `404`, no `403`, para no revelar que existe.
+- **Clientes**: `organizations.all_departments` y `organization_departments` dicen qué departamentos atienden a cada cliente; Escalamiento solo ofrece los servicios de los clientes de los departamentos de quien mira.
+- **CSM**: alcance explícito en `management_scopes` (fila «todo», o departamentos y áreas).
+- **Admin de departamento** (`department_admins`, `internal/handler/department_admin.go`): `adminScope` da las áreas de los departamentos que alguien administra. Las rutas de usuarios, grupos, ubicación, áreas y niveles dejan pasar al administrador o a un admin de departamento y el handler recorta: solo gente con rol usuario de esas áreas (o sin área), grupos de esas áreas con, de capacidades, solo `area:lead`, y lo que la persona tiene fuera se conserva al guardar.
+- **Pizarrón**: `department_notes`, uno por departamento; `admin_notes` queda para quien no está en ninguno.
+
+Cada fase tiene pruebas de integración por perfil (`*_departamentos_integration_test.go`, `admin_departamento_integration_test.go`).
 
 ---
 

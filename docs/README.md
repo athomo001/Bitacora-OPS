@@ -5,6 +5,7 @@
 | Quiero… | Lee |
 | --- | --- |
 | Saber qué hace cada pantalla | [Guía de uso](guia-de-uso.md) |
+| Saber qué ve cada departamento y qué cambia al actualizar | [Departamentos](guia-de-uso.md#departamentos-qué-ve-cada-uno) y [Actualizar](operacion.md#3-actualizar-a-una-versión-nueva) |
 | Instalarlo (desarrollo o producción) | [Instalación](instalacion.md) |
 | Saber qué significa cada variable o ajuste | [Configuración](configuracion.md) |
 | Respaldar, restaurar, actualizar o resolver un problema | [Operación](operacion.md) |
@@ -34,6 +35,7 @@
 | [0011](adr/0011-design-system-geist-sans-paleta-grafito.md) | Sistema de diseño: Geist Sans y JetBrains Mono sobre paleta grafito |
 | [0012](adr/0012-repo-monolito-carpetas-nuevas.md) | Un repositorio con carpetas nuevas para la 2.0 |
 | [0013](adr/0013-nombre-producto-bitacora-ops.md) | El producto se llama "Bitácora Ops" |
+| [0014](adr/0014-aislamiento-por-departamento.md) | Los departamentos no comparten información |
 
 ## Historial
 

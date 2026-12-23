@@ -41,7 +41,7 @@ describe('EntriesComponent (Bitácora)', () => {
     await tick();
     httpMock.expectOne((r) => r.url === '/api/entries').flush({ data: firstPage });
     await tick();
-    httpMock.expectOne('/api/notes/admin').flush({ data: { content: 'Pizarrón de prueba' } });
+    httpMock.expectOne('/api/notes/admin').flush({ data: { content: 'Pizarrón de prueba', canEdit: true } });
     httpMock.expectOne('/api/notes/personal').flush({ data: { content: 'Nota personal' } });
     await tick();
     httpMock.expectOne((r) => r.url === '/api/drafts').flush({ data: { items: [] } });

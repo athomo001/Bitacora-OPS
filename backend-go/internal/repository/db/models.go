@@ -1804,6 +1804,18 @@ type Department struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
+type DepartmentAdmin struct {
+	DepartmentID uuid.UUID `json:"department_id"`
+	UserID       uuid.UUID `json:"user_id"`
+}
+
+type DepartmentNote struct {
+	DepartmentID uuid.UUID          `json:"department_id"`
+	Content      string             `json:"content"`
+	LastEditedBy pgtype.UUID        `json:"last_edited_by"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Entry struct {
 	ID                  uuid.UUID          `json:"id"`
 	UserID              uuid.UUID          `json:"user_id"`

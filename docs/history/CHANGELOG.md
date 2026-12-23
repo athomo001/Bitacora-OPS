@@ -4,6 +4,20 @@ Registro de cambios relevantes del proyecto.
 
 > Las entradas `[Rewrite]` registran avance de la reescritura Go/Angular especificada en `spec/` (ver `spec/02-alcance-y-roadmap.md`), fase por fase. No llevan número de versión de `package.json` porque documentan spec/decisiones/código de un sistema todavía no desplegado — el sistema en producción sigue siendo el de las entradas versionadas de abajo hasta el corte (Fase 14).
 
+## [Rewrite] Aislamiento por departamento - 2026-12-23
+
+**Cambio grande: los departamentos ya no comparten información** ([ADR 0014](../adr/0014-aislamiento-por-departamento.md), [qué ve cada uno](../guia-de-uso.md#departamentos-qué-ve-cada-uno)). Se comparten la Ticketera, la Gestión CSM, las guardias, el directorio y los clientes; el inventario lo ven todos y lo modifica su departamento dueño. Se hizo en seis fases:
+
+1. **Bitácora**: solo el perfil Operativo de SOC y NOC, el administrador y el auditor. SOC ve SOC y General; NOC, NOC y General. TI trabaja desde la Ticketera.
+2. **Base**: quien no tiene áreas no ve tickets (salvo los que creó), inventario ni agenda. Cada CSM tiene un alcance explícito («todo», o departamentos y áreas). Cada cliente dice qué departamentos lo atienden (Organizaciones, columna Departamentos).
+3. **Escalamiento**: políticas, incidentes, intentos, pools y RACI por departamento; una política puede quedar solo para un área («También la ven»).
+4. **Turnos, checklists, Dotación y reportes**: cada turno de trabajo tiene área dueña; checklists, cierres, relevo, la grilla de Dotación y el historial de reportes se ven en su departamento. Las guardias las ven todos. Los enlaces de TV de Teletrabajo eligen sus áreas.
+5. **Inventario**: todos lo ven; crea, edita, importa y pide la baja el departamento del área dueña. Las áreas responsables de otro departamento solo **Registran trabajo**. Cada equipo muestra su departamento dueño.
+6. **Admin de departamento y pizarrón**: el administrador nombra admins de cada departamento (Áreas y niveles → un departamento → Admins). Un admin de departamento ve en Administración solo Usuarios y grupos, con la gente de sus áreas: crea cuentas con rol usuario, las edita, las ubica en sus áreas y maneja los grupos de sus áreas; no cambia roles, no da de baja ni da permisos compartidos. El pizarrón de la sala es uno por departamento.
+
+- **Al actualizar**: migraciones `000080` a `000083`. **Cambia lo que ve cada persona**: arma los departamentos (un área sin departamento no comparte con nadie: pon a SOC y NOC juntos), ubica en un área a quien no tenga y revisa el alcance de las CSM (las que no tenían quedaron con «todo»). Lo existente de escalamiento, turnos, reportes y el pizarrón quedó en SOC; las políticas de SOC y NOC, visibles para las dos; los clientes, en todos los departamentos. Los enlaces de Teletrabajo anteriores, sin áreas, siguen mostrando a todos: créalos de nuevo. Los administradores actuales siguen viendo todo. Pasos: [operación](../operacion.md#3-actualizar-a-una-versión-nueva).
+- **API**: `PUT /api/departments/{id}/admins`; las rutas de usuarios, grupos, ubicación, áreas y niveles aceptan también al admin de departamento; `GET /api/users/me/capabilities` trae `departmentAdmin`; `GET/PUT /api/notes/admin` son por departamento ([api.md](../api.md)).
+
 ## [Rewrite] Repositorio nuevo: Bitacora-OPS - 2026-12-16
 
 - El proyecto sigue en `github.com/athomo001/Bitacora-OPS`, con historial nuevo. El módulo de Go pasa a `github.com/athomo001/Bitacora-OPS/backend-go`.

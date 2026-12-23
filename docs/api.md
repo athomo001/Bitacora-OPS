@@ -196,11 +196,11 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `GET` | `/api/users/me` | Sesión (también con cambio de clave pendiente) |
 | `PATCH` | `/api/users/me` | Sesión (también con cambio de clave pendiente) |
 | `PUT` | `/api/users/me/password` | Sesión (también con cambio de clave pendiente) |
-| `GET` | `/api/users/me/capabilities` | Sesión |
-| `GET` | `/api/users` | Admin |
-| `GET` | `/api/users/cargos` | Admin |
-| `POST` | `/api/users` | Admin |
-| `PATCH` | `/api/users/{id}` | Admin — `superAdmin: bool` (solo un super admin; no a sí mismo; exige rol admin, bajar el rol lo quita) · `authSource: auto\|local` cambia de dónde sale la contraseña (no la propia); la respuesta trae `authSource: auto\|ldap\|local` |
+| `GET` | `/api/users/me/capabilities` | Sesión — `{moduleScope, capabilities, areas, profiles, departmentAdmin}`; `departmentAdmin`: administra la gente de un departamento |
+| `GET` | `/api/users` | Admin o admin de departamento — este último ve a la gente con rol usuario de sus áreas y a la que todavía no tiene área |
+| `GET` | `/api/users/cargos` | Admin o admin de departamento |
+| `POST` | `/api/users` | Admin o admin de departamento — este último solo crea cuentas con rol usuario |
+| `PATCH` | `/api/users/{id}` | Admin o admin de departamento (no cambia el rol, `superAdmin` ni `authSource`: `403`; alguien que no es suyo: `404`) — `superAdmin: bool` (solo un super admin; no a sí mismo; exige rol admin, bajar el rol lo quita) · `authSource: auto\|local` cambia de dónde sale la contraseña (no la propia); la respuesta trae `authSource: auto\|ldap\|local` |
 | `DELETE` | `/api/users/{id}` | Admin — `200 {deleted}`: borra de verdad (y de todos lados) a quien no tiene historial; si tiene, queda bloqueado (`deleted: false`). No a uno mismo (`409`) |
 | `GET` | `/api/users/{id}/links` | Admin — lo que tiene a su nombre antes de bloquearlo: `[{kind: guard\|escalation\|pool\|shift\|client\|ticket\|task\|goal\|asset, label, detail}]` (en `guard`, `detail` = turnos por venir) |
 | `POST` | `/api/users/{id}/anonymize` | Admin — borra los datos personales de una cuenta **desactivada** (si no, `409 user-active`) y conserva lo que hizo. Responde la cuenta ya sin datos |
@@ -208,10 +208,10 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `POST` | `/api/users/import` | Admin — `?dryRun=true` revisa sin guardar; cuerpo CSV (hasta 5 MB; no se guarda). Por usuario: crea (con `secret`, la contraseña temporal, que se muestra una vez) o actualiza; `areas` deja a la persona en esas áreas y niveles. `200 {rows, created, updated, unchanged, errors, applied}` |
 | `GET` | `/api/users/import/template` | Admin |
 | `GET` | `/api/users/export` | Admin — los usuarios activos en el formato de la carga |
-| `GET` | `/api/users/{id}/permission-groups` | Admin |
-| `PUT` | `/api/users/{id}/permission-groups` | Admin |
-| `GET` | `/api/users/{id}/placement` | Admin |
-| `PUT` | `/api/users/{id}/placement` | Admin |
+| `GET` | `/api/users/{id}/permission-groups` | Admin o admin de departamento — este último ve solo los grupos que maneja |
+| `PUT` | `/api/users/{id}/permission-groups` | Admin o admin de departamento — este último elige entre sus grupos; los demás de la persona se mantienen |
+| `GET` | `/api/users/{id}/placement` | Admin o admin de departamento — este último ve solo sus áreas, sin permisos extra |
+| `PUT` | `/api/users/{id}/placement` | Admin o admin de departamento — este último ubica solo en sus áreas; las demás áreas y los permisos extra de la persona se mantienen |
 | `GET` | `/api/users/{id}/channels` | Sesión |
 | `POST` | `/api/users/{id}/channels` | Admin |
 | `DELETE` | `/api/users/{id}/channels/{channelId}` | Admin |
@@ -220,15 +220,15 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/permission-groups` | Sesión |
-| `POST` | `/api/permission-groups` | Admin |
-| `PATCH` | `/api/permission-groups/{id}` | Admin |
+| `GET` | `/api/permission-groups` | Sesión (el admin de departamento ve los que maneja) |
+| `POST` | `/api/permission-groups` | Admin o admin de departamento — este último: solo áreas de su departamento y, de permisos, solo `area:lead` |
+| `PATCH` | `/api/permission-groups/{id}` | Admin o admin de departamento — este último, solo sus grupos (no la jefatura de un departamento) |
 
 ### Áreas y niveles
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/areas` | Admin |
+| `GET` | `/api/areas` | Admin o admin de departamento (este último ve las de su departamento) |
 | `POST` | `/api/areas` | Admin |
 | `PATCH` | `/api/areas/{code}` | Admin |
 | `GET` | `/api/areas/{code}/usage` | Admin — su gente y sus datos (`empty` = se puede borrar) |
@@ -236,12 +236,13 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 | `POST` | `/api/areas/{code}/merge` | Admin — `{into}`: toda su gente (con su nivel) y sus datos pasan al área destino; queda vacía |
 | `GET` | `/api/areas/{code}/people` | Admin |
 | `POST` | `/api/areas/{code}/people` | Admin |
-| `GET` | `/api/departments` | Admin — departamentos con sus áreas, las que comparten equipo y su jefatura |
+| `GET` | `/api/departments` | Admin — departamentos con sus áreas, las que comparten equipo, su jefatura y sus admins |
 | `POST` | `/api/departments` | Admin — `{name}`; crea también su grupo de jefatura |
 | `PATCH` | `/api/departments/{id}` | Admin — `{name?, areas?, shared?}`; marcar áreas que comparten equipo iguala su gente |
 | `PUT` | `/api/departments/{id}/leads` | Admin — `{userIds}`: jefatura de todas sus áreas |
+| `PUT` | `/api/departments/{id}/admins` | Admin — `{userIds}`: admins del departamento (personas activas con rol usuario); administran la gente y los grupos de sus áreas |
 | `DELETE` | `/api/departments/{id}` | Admin — sus áreas quedan sin departamento |
-| `GET` | `/api/levels` | Admin |
+| `GET` | `/api/levels` | Admin o admin de departamento |
 | `POST` | `/api/levels` | Admin |
 | `PUT` | `/api/levels/order` | Admin |
 | `PATCH` | `/api/levels/{id}` | Admin |
@@ -377,8 +378,8 @@ Generada desde `backend-go/cmd/server/routes_*.go`, donde se registran las rutas
 
 | Método | Ruta | Acceso |
 | --- | --- | --- |
-| `GET` | `/api/notes/admin` | Sesión |
-| `PUT` | `/api/notes/admin` | Admin |
+| `GET` | `/api/notes/admin` | Sesión — el pizarrón del departamento de quien mira `{content, departmentId?, departmentName?, canEdit, departments?}`; el admin y el auditor eligen con `?department=` (`departments` trae la lista). Sin departamento, el general |
+| `PUT` | `/api/notes/admin` | Admin o admin del departamento — `{content, departmentId?}`; sin `departmentId`, el general (solo el admin) |
 | `GET` | `/api/notes/personal` | Sesión |
 | `PUT` | `/api/notes/personal` | Sesión |
 

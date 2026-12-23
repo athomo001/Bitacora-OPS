@@ -105,13 +105,18 @@ Todas las imágenes usan datos inventados. Haz clic en una para verla grande.
 | **Directorio** | Contactos internos y externos con sus canales (teléfono, WhatsApp, correo). |
 | **Reportes** | Informes de incidente y boletines para clientes, con vista previa y envío por correo. |
 | **Complementos** | Mini-aplicaciones propias embebidas en un origen aislado. |
-| **Administración** | Usuarios, áreas y niveles, guardias, turnos, checklist, escalamiento, ticketera, correo, notificaciones, agenda, organizaciones, territorio, inventario, equipos, marca, módulos, GLPI, respaldos y auditoría. |
+| **Administración** | Usuarios, áreas, niveles y departamentos (con sus admins de departamento), guardias, turnos, checklist, escalamiento, ticketera, correo, notificaciones, agenda, organizaciones, territorio, inventario, equipos, marca, módulos, GLPI, respaldos y auditoría. |
 
 La aplicación está en **español e inglés**. Tiene 3 temas (claro, oscuro y rosa), una fuente para dislexia (OpenDyslexic) y 6 temas de pantalla de login.
 
 **Módulos.** Una instalación puede ser solo **SOC**, solo **NOC**, ambos, o **solo Ticketera**. Lo que está apagado no aparece en los menús.
 
 **Áreas y perfiles.** Cada persona tiene un nivel (N1, N2, N3) en una o más áreas, y cada área tiene un perfil que decide qué ve: el perfil *Operativo* abre Bitácora, Turnos, Escalamiento y Reportes; *Resolutor* y *Gestión* trabajan desde la Ticketera, el Inventario y la Agenda. Nadie ve lo que no le sirve.
+
+**Departamentos.** Las áreas se agrupan en departamentos (por ejemplo, CDC con SOC y NOC, y TI) y **los departamentos no comparten información entre sí**. Cada uno ve solo su Bitácora, escalamiento, turnos, checklists, Dotación, reportes enviados y pizarrón. Se comparten la Ticketera, la Gestión CSM, las guardias, el directorio y los clientes, y el inventario lo ven todos pero solo lo modifica su departamento dueño. Cada departamento puede tener su **admin de departamento**, que administra su gente y sus grupos. El administrador ve todo; el auditor, todo en solo lectura; quien no tiene áreas no ve nada.
+
+> [!IMPORTANT]
+> **Cambio importante (2026-12-23): aislamiento por departamento.** Si actualizas desde una versión anterior, cambia lo que ve cada persona: quien no está en ningún área deja de ver tickets, inventario y agenda; un área sin departamento no comparte con nadie (pon a SOC y NOC en el mismo departamento si deben ver lo mismo), y lo que ya existía de escalamiento, turnos, reportes y el pizarrón queda en SOC. Antes de actualizar lee **[qué hacer al actualizar](docs/operacion.md#3-actualizar-a-una-versión-nueva)** y **[qué ve cada uno](docs/guia-de-uso.md#departamentos-qué-ve-cada-uno)**.
 
 Guía completa por pantalla: **[docs/guia-de-uso.md](docs/guia-de-uso.md)**.
 
