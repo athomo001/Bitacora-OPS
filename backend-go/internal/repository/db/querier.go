@@ -184,6 +184,10 @@ type Querier interface {
 	CreateEntry(ctx context.Context, arg CreateEntryParams) (Entry, error)
 	// Un seguimiento deja la entrada «En seguimiento» (10j), también los de
 	// sistema que deja Escalamiento.
+	GetShiftCheckForEntry(ctx context.Context, arg GetShiftCheckForEntryParams) (ShiftCheck, error)
+	CountEntryEdits(ctx context.Context, entryID uuid.UUID) (int32, error)
+	CreateEntryEdit(ctx context.Context, arg CreateEntryEditParams) error
+	ListEntryEdits(ctx context.Context, entryID uuid.UUID) ([]ListEntryEditsRow, error)
 	CreateEntryComment(ctx context.Context, arg CreateEntryCommentParams) (CreateEntryCommentRow, error)
 	CreateEscalationIncident(ctx context.Context, arg CreateEscalationIncidentParams) (EscalationIncident, error)
 	CreateEscalationPool(ctx context.Context, arg CreateEscalationPoolParams) (EscalationPool, error)

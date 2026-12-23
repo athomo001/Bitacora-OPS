@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"bytes"
 	"crypto/sha256"
 	"encoding/csv"
@@ -137,9 +138,33 @@ type entryCommentDTO struct {
 	Via *string `json:"via,omitempty"`
 }
 
+// maxEntryEdits: cuántas veces se puede editar una entrada, también el super admin.
+const maxEntryEdits = 2
+
+type entryEditDTO struct {
+	EditorUsername string    `json:"editorUsername"`
+	BySuperAdmin   bool      `json:"bySuperAdmin"`
+	ContentBefore  string    `json:"contentBefore"`
+	CreatedAt      time.Time `json:"createdAt"`
+}
+
+// entryChecklistDTO: el checklist detrás de una entrada de tipo checklist.
+type entryChecklistDTO struct {
+	CheckType      string                 `json:"checkType"`
+	HasRedServices bool                   `json:"hasRedServices"`
+	Services       []shiftCheckServiceDTO `json:"services"`
+}
+
 type entryDetailDTO struct {
 	entryDTO
 	Comments []entryCommentDTO `json:"comments"`
+	// Ediciones: lo que decía antes cada vez, quién y cuándo (máx. maxEntryEdits).
+	Edits []entryEditDTO `json:"edits"`
+	Checklist *entryChecklistDTO `json:"checklist,omitempty"`
+	// EditsLeft: intentos que le quedan a quien mira; -1 si no tiene tope (super admin).
+	EditsLeft int `json:"editsLeft"`
+	// CanEdit: quien mira es el autor o el super admin y le quedan intentos.
+	CanEdit bool `json:"canEdit"`
 	// GlpiWrite: «Escribir en GLPI» encendido (10d.2): se ofrece «Crear en
 	// GLPI» y «También en GLPI».
 	GlpiWrite bool `json:"glpiWrite"`
@@ -333,18 +358,56 @@ func (h *EntriesHandler) Get(w http.ResponseWriter, r *http.Request) {
 		}
 		comments = append(comments, comment)
 	}
+	editRows, err := h.Queries.ListEntryEdits(ctx, id)
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo cargar el historial de ediciones")
+		return
+	}
+	edits := make([]entryEditDTO, 0, len(editRows))
+	for _, e := range editRows {
+		edits = append(edits, entryEditDTO{EditorUsername: e.EditorUsername, BySuperAdmin: e.BySuperAdmin, ContentBefore: e.ContentBefore, CreatedAt: e.CreatedAt.Time})
+	}
+	viewer, _ := middleware.UserFromContext(ctx)
+	editsLeft := max(maxEntryEdits-len(edits), 0)
+	if viewer.IsSuperAdmin {
+		editsLeft = -1
+	}
+	canEdit := (row.UserID == viewer.ID || viewer.IsSuperAdmin) && editsLeft != 0 && row.EntryType != db.EntryTypeChecklist
 	entry := db.Entry{
 		ID: row.ID, UserID: row.UserID, EntryType: row.EntryType, Scope: row.Scope, Content: row.Content, Tags: row.Tags,
 		ServiceID: row.ServiceID, AssetID: row.AssetID, ImageUrl: row.ImageUrl, ImageHash: row.ImageHash,
 		ImageSizeBytes: row.ImageSizeBytes, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, ApiKeyName: row.ApiKeyName,
 		FollowUpOpen: row.FollowUpOpen,
 	}
-	dto := entryDetailDTO{entryDTO: toEntryDTO(entry, row.AuthorUsername), Comments: comments,
+	dto := entryDetailDTO{entryDTO: toEntryDTO(entry, row.AuthorUsername), Comments: comments, Edits: edits, EditsLeft: editsLeft, CanEdit: canEdit,
 		FollowUpClosedAt: timestamptzPtr(row.FollowUpClosedAt), FollowUpClosedBy: row.FollowUpClosedByName, FollowUpCloseNote: textPtr(row.FollowUpCloseNote)}
 	dto.FollowUpCount = int32(len(comments))
+	dto.Checklist = h.entryChecklist(ctx, row)
 	dto.GlpiWrite = h.Glpi.WriteReady(ctx)
 	h.entryLinks(ctx, &dto, row.TicketID, row.GlpiTicketID)
 	writeData(w, http.StatusOK, dto)
+}
+
+// entryChecklist: el checklist guardado detrás de una entrada de tipo checklist
+// (tags: checklist + inicio|cierre); nil si no se encuentra.
+func (h *EntriesHandler) entryChecklist(ctx context.Context, row db.GetEntryRow) *entryChecklistDTO {
+	if row.EntryType != db.EntryTypeChecklist || !row.WorkShiftID.Valid || len(row.Tags) < 2 {
+		return nil
+	}
+	check, err := h.Queries.GetShiftCheckForEntry(ctx, db.GetShiftCheckForEntryParams{
+		WorkShiftID: uuid.UUID(row.WorkShiftID.Bytes), CheckType: db.ChecklistCheckType(row.Tags[1]), At: row.CreatedAt})
+	if err != nil {
+		return nil
+	}
+	services, err := h.Queries.ListShiftCheckServices(ctx, check.ID)
+	if err != nil {
+		return nil
+	}
+	out := &entryChecklistDTO{CheckType: string(check.CheckType), HasRedServices: check.HasRedServices, Services: make([]shiftCheckServiceDTO, 0, len(services))}
+	for _, s := range services {
+		out.Services = append(out.Services, toShiftCheckServiceDTO(s))
+	}
+	return out
 }
 
 // ===== Editar =====
@@ -392,8 +455,19 @@ func (h *EntriesHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user, _ := middleware.UserFromContext(ctx)
-	if existing.UserID != user.ID && user.Role != "admin" {
-		problemdetails.Write(w, r, http.StatusForbidden, "forbidden", "solo el autor o un admin pueden editar esta entrada")
+	if existing.EntryType == db.EntryTypeChecklist {
+		problemdetails.Write(w, r, http.StatusConflict, "checklist-entry", "una entrada de checklist no se edita")
+		return
+	}
+	if existing.UserID != user.ID && !user.IsSuperAdmin {
+		problemdetails.Write(w, r, http.StatusForbidden, "forbidden", "solo el autor o el super admin pueden editar esta entrada")
+		return
+	}
+	if n, err := h.Queries.CountEntryEdits(ctx, id); err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo comprobar el historial de ediciones")
+		return
+	} else if n >= maxEntryEdits && !user.IsSuperAdmin {
+		problemdetails.Write(w, r, http.StatusConflict, "edit-limit-reached", "esta entrada ya se editó el máximo de veces (2): te quedan 0 intentos")
 		return
 	}
 	var req patchEntryRequest
@@ -409,7 +483,14 @@ func (h *EntriesHandler) Patch(w http.ResponseWriter, r *http.Request) {
 		}
 		scope = db.NullEntryScope{EntryScope: db.EntryScope(*req.Scope), Valid: true}
 	}
-	entry, err := h.Queries.PatchEntry(ctx, db.PatchEntryParams{
+	tx, err := h.Pool.Begin(ctx)
+	if err != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo iniciar la operación")
+		return
+	}
+	defer tx.Rollback(ctx)
+	q := h.Queries.WithTx(tx)
+	entry, err := q.PatchEntry(ctx, db.PatchEntryParams{
 		ID: id, Scope: scope, Content: nonEmptyText(req.Content), Tags: req.Tags,
 		SetService: req.ServiceID.Set, ServiceID: optionalUUID(req.ServiceID.Value), SetAsset: req.AssetID.Set, AssetID: optionalUUID(req.AssetID.Value),
 	})
@@ -419,6 +500,12 @@ func (h *EntriesHandler) Patch(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo actualizar la entrada")
+		return
+	}
+	if err := q.CreateEntryEdit(ctx, db.CreateEntryEditParams{
+		EntryID: id, EditorID: user.ID, BySuperAdmin: user.IsSuperAdmin && existing.UserID != user.ID, ContentBefore: existing.Content,
+	}); err != nil || tx.Commit(ctx) != nil {
+		problemdetails.Write(w, r, http.StatusInternalServerError, "internal-error", "no se pudo guardar la edición")
 		return
 	}
 	details := entryBefore(existing, entry)

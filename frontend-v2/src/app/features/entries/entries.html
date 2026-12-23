@@ -209,7 +209,50 @@
         </div>
         <div class="en__side-body">
           <p class="adm-small adm-secondary">{{ entry.authorUsername }}@if (entry.apiKeyName) { (API · {{ entry.apiKeyName }}) } · <span class="mono">{{ entry.createdAt | date: 'dd/MM/yyyy HH:mm' }}</span>@if (targetName(entry) !== '—') { · {{ targetName(entry) }} }</p>
-          <app-markdown [content]="entry.content" />
+          @if (entry.checklist; as ck) {
+            <div class="en__ck" [class.en__ck--red]="ck.hasRedServices">
+              <p class="en__ck-sum">
+                <mat-icon>{{ ck.hasRedServices ? 'error' : 'check_circle' }}</mat-icon>
+                {{ i18n.t(ck.hasRedServices ? 'entries.ck.withRed' : 'entries.ck.allOk') }}
+              </p>
+              <ul class="en__ck-list">
+                @for (s of ck.services; track s.id) {
+                  <li class="en__ck-item" [class.en__ck-item--red]="s.status === 'rojo'">
+                    <mat-icon>{{ s.status === 'rojo' ? 'cancel' : 'check_circle' }}</mat-icon>
+                    <span class="en__ck-body"><strong>{{ s.serviceTitle }}</strong>@if (s.observation) { <span class="adm-small">{{ s.observation }}</span> }</span>
+                  </li>
+                }
+              </ul>
+            </div>
+          } @else if (entry.entryType === 'checklist') {
+            <app-markdown [content]="entry.content" />
+          } @else if (editing()) {
+            <textarea class="adm-input" rows="6" name="editText" [attr.aria-label]="i18n.t('entries.edit')" [ngModel]="editText()" (ngModelChange)="editText.set($event)"></textarea>
+            <p class="adm-hint">{{ entry.editsLeft < 0 ? i18n.t('entries.editsUnlimited') : i18n.t('entries.editsLeft').replace('{n}', '' + entry.editsLeft) }}</p>
+            <div class="en__link-form">
+              <button type="button" class="adm-btn" (click)="editing.set(false)">{{ i18n.t('adminChecklist.cancel') }}</button>
+              <button type="button" class="adm-btn adm-btn--primary" [disabled]="editBusy() || !editText().trim() || editText().trim() === entry.content" (click)="saveEdit(entry)">{{ i18n.t('entries.saveEdit') }}</button>
+            </div>
+          } @else {
+            <app-markdown [content]="entry.content" />
+            @if (entry.canEdit) {
+              <button type="button" class="adm-btn" (click)="startEdit(entry)"><mat-icon>edit</mat-icon>{{ i18n.t('entries.edit') }}
+                <span class="adm-small adm-secondary">({{ entry.editsLeft < 0 ? i18n.t('entries.editsUnlimited') : i18n.t('entries.editsLeft').replace('{n}', '' + entry.editsLeft) }})</span></button>
+            } @else if (entry.editsLeft === 0 && entry.authorUsername === auth.user()?.username) {
+              <p class="adm-hint">{{ i18n.t('entries.editsLeft').replace('{n}', '0') }}</p>
+            }
+          }
+          @if (entry.edits.length) {
+            <button type="button" class="adm-btn" [attr.aria-expanded]="showEdits()" (click)="showEdits.set(!showEdits())"><mat-icon>history</mat-icon>{{ i18n.t('entries.editHistory') }} ({{ entry.edits.length }})</button>
+            @if (showEdits()) {
+              @for (ed of entry.edits; track ed.createdAt) {
+                <div class="en__edit">
+                  <p class="adm-small adm-secondary">{{ ed.createdAt | date: 'dd/MM/yyyy HH:mm' }} · {{ ed.editorUsername }}@if (ed.bySuperAdmin) { · {{ i18n.t('entries.bySuperAdmin') }} }</p>
+                  <app-markdown [content]="ed.contentBefore" />
+                </div>
+              }
+            }
+          }
           @if (entry.imageUrl) { <img class="en__detail-img" [appAuthSrc]="entry.imageUrl" [alt]="i18n.t('entries.evidence')" /> }
           @if (entry.tags.length) {
             <p class="en__tags-row">@for (tag of entry.tags; track tag) { <span class="pill tone-neutral">{{ tag }}</span> }</p>
@@ -271,6 +314,7 @@
             </details>
           }
 
+          @if (entry.entryType !== 'checklist') {
           <div class="en__fu-head">
             <span class="adm-label">{{ i18n.t('entries.followUps') }}</span>
             @if (entry.followUpOpen) {
@@ -312,6 +356,7 @@
             </div>
           }
 
+          }
           @if (canModify(entry)) {
             <div class="en__danger">
               @if (confirmDelete()) {

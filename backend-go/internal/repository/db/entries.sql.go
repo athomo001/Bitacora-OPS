@@ -814,3 +814,76 @@ func (q *Queries) UpdateEntryTicket(ctx context.Context, arg UpdateEntryTicketPa
 	)
 	return i, err
 }
+
+const countEntryEdits = `-- name: CountEntryEdits :one
+SELECT count(*)::int FROM entry_edits WHERE entry_id = $1
+`
+
+func (q *Queries) CountEntryEdits(ctx context.Context, entryID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countEntryEdits, entryID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const createEntryEdit = `-- name: CreateEntryEdit :exec
+INSERT INTO entry_edits (entry_id, editor_id, by_super_admin, content_before) VALUES ($1, $2, $3, $4)
+`
+
+type CreateEntryEditParams struct {
+	EntryID       uuid.UUID `json:"entry_id"`
+	EditorID      uuid.UUID `json:"editor_id"`
+	BySuperAdmin  bool      `json:"by_super_admin"`
+	ContentBefore string    `json:"content_before"`
+}
+
+// Antes del UPDATE: guarda lo que decía la entrada.
+func (q *Queries) CreateEntryEdit(ctx context.Context, arg CreateEntryEditParams) error {
+	_, err := q.db.Exec(ctx, createEntryEdit,
+		arg.EntryID,
+		arg.EditorID,
+		arg.BySuperAdmin,
+		arg.ContentBefore,
+	)
+	return err
+}
+
+const listEntryEdits = `-- name: ListEntryEdits :many
+SELECT ed.id, ed.by_super_admin, ed.content_before, ed.created_at, u.username AS editor_username
+FROM entry_edits ed JOIN users u ON u.id = ed.editor_id
+WHERE ed.entry_id = $1 ORDER BY ed.created_at ASC
+`
+
+type ListEntryEditsRow struct {
+	ID             uuid.UUID          `json:"id"`
+	BySuperAdmin   bool               `json:"by_super_admin"`
+	ContentBefore  string             `json:"content_before"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	EditorUsername string             `json:"editor_username"`
+}
+
+func (q *Queries) ListEntryEdits(ctx context.Context, entryID uuid.UUID) ([]ListEntryEditsRow, error) {
+	rows, err := q.db.Query(ctx, listEntryEdits, entryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEntryEditsRow
+	for rows.Next() {
+		var i ListEntryEditsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.BySuperAdmin,
+			&i.ContentBefore,
+			&i.CreatedAt,
+			&i.EditorUsername,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

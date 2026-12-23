@@ -67,7 +67,7 @@ describe('EntriesComponent (Bitácora)', () => {
     const { fixture, el, button } = await render();
     (el.querySelector('tr.en-row') as HTMLElement).click();
     await tick();
-    httpMock.expectOne('/api/entries/e1').flush({ data: { ...ENTRY, comments: [] } });
+    httpMock.expectOne('/api/entries/e1').flush({ data: { edits: [], editsLeft: 2, canEdit: false, ...ENTRY, comments: [] } });
     await tick();
     fixture.detectChanges();
     button('Enlazar ticket').click();
@@ -84,7 +84,7 @@ describe('EntriesComponent (Bitácora)', () => {
     expect(put.request.body).toEqual({ glpiTicketId: '#4521' });
     put.flush({ data: {} });
     await tick();
-    httpMock.expectOne('/api/entries/e1').flush({ data: { ...ENTRY, comments: [], glpiTicketId: '4521', glpiTicketUrl: 'https://glpi.x.cl/front/ticket.form.php?id=4521' } });
+    httpMock.expectOne('/api/entries/e1').flush({ data: { edits: [], editsLeft: 2, canEdit: false, ...ENTRY, comments: [], glpiTicketId: '4521', glpiTicketUrl: 'https://glpi.x.cl/front/ticket.form.php?id=4521' } });
     await tick();
     fixture.detectChanges();
     const link = [...el.querySelectorAll('.en__link a')].find((a) => a.textContent?.includes('GLPI #4521')) as HTMLAnchorElement;
@@ -95,7 +95,7 @@ describe('EntriesComponent (Bitácora)', () => {
     expect(clear.request.body).toEqual({ glpiTicketId: '' });
     clear.flush({ data: {} });
     await tick();
-    httpMock.expectOne('/api/entries/e1').flush({ data: { ...ENTRY, comments: [] } });
+    httpMock.expectOne('/api/entries/e1').flush({ data: { edits: [], editsLeft: 2, canEdit: false, ...ENTRY, comments: [] } });
   });
 
   it('el auditor lee la entrada sin redactor ni acciones', async () => {
@@ -103,7 +103,7 @@ describe('EntriesComponent (Bitácora)', () => {
     expect(el.querySelector('.en__composer')).toBeNull();
     (el.querySelector('tr.en-row') as HTMLElement).click();
     await tick();
-    httpMock.expectOne('/api/entries/e1').flush({ data: { ...ENTRY, glpiTicketId: 7, followUpOpen: true, comments: [] } });
+    httpMock.expectOne('/api/entries/e1').flush({ data: { edits: [], editsLeft: 2, canEdit: false, ...ENTRY, glpiTicketId: 7, followUpOpen: true, comments: [] } });
     await tick();
     fixture.detectChanges();
     expect(el.querySelector('.en__side')?.textContent).toContain('Corte de fibra confirmado');
@@ -182,7 +182,7 @@ describe('EntriesComponent (Bitácora)', () => {
     const { fixture, el } = await render();
     (el.querySelector('tr.en-row') as HTMLElement).click();
     await tick();
-    httpMock.expectOne('/api/entries/e1').flush({ data: { ...ENTRY, comments: [{ id: 'c1', entryId: 'e1', authorUsername: 'admin', comment: 'Seguimiento', isSystemGenerated: false, createdAt: new Date().toISOString() }] } });
+    httpMock.expectOne('/api/entries/e1').flush({ data: { edits: [], editsLeft: 2, canEdit: false, ...ENTRY, comments: [{ id: 'c1', entryId: 'e1', authorUsername: 'admin', comment: 'Seguimiento', isSystemGenerated: false, createdAt: new Date().toISOString() }] } });
     await tick();
     fixture.detectChanges();
     expect(el.querySelector('.en__side')?.textContent).toContain('Seguimiento');
@@ -202,7 +202,7 @@ describe('EntriesComponent (Bitácora)', () => {
 
     (el.querySelector('tr.en-row') as HTMLElement).click();
     await tick();
-    httpMock.expectOne('/api/entries/e1').flush({ data: { ...open, comments: [] } });
+    httpMock.expectOne('/api/entries/e1').flush({ data: { edits: [], editsLeft: 2, canEdit: false, ...open, comments: [] } });
     await tick();
     fixture.detectChanges();
     expect(el.querySelector('.en__fu-head')!.textContent).toContain('En seguimiento');

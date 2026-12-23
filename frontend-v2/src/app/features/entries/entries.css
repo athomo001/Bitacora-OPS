@@ -506,3 +506,19 @@ mat-icon {
   display: inline-flex;
   gap: 4px;
 }
+
+.en__edit {
+  border-left: 2px solid var(--adm-border, #444);
+  padding-left: 0.75rem;
+  margin-block: 0.5rem;
+  opacity: 0.85;
+}
+
+.en__ck-sum { display: flex; align-items: center; gap: 0.4rem; font-weight: 600; margin: 0 0 0.5rem; color: var(--adm-ok, #4ade80); }
+.en__ck--red .en__ck-sum { color: var(--adm-bad, #f87171); }
+.en__ck-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.en__ck-item { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.4rem 0.6rem; border-radius: 6px; background: color-mix(in srgb, #4ade80 10%, transparent); }
+.en__ck-item mat-icon { color: #4ade80; flex: none; }
+.en__ck-item--red { background: color-mix(in srgb, #f87171 14%, transparent); }
+.en__ck-item--red mat-icon { color: #f87171; }
+.en__ck-body { display: grid; gap: 0.15rem; }

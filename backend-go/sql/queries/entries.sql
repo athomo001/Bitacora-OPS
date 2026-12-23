@@ -162,3 +162,15 @@ SELECT EXISTS (
   WHERE user_id = sqlc.arg('user_id') AND date_trunc('minute', created_at) = date_trunc('minute', sqlc.arg('created_at')::timestamptz)
     AND content = sqlc.arg('content')
 )::boolean;
+
+-- name: CreateEntryEdit :exec
+-- Antes del UPDATE: guarda lo que decía la entrada.
+INSERT INTO entry_edits (entry_id, editor_id, by_super_admin, content_before) VALUES ($1, $2, $3, $4);
+
+-- name: ListEntryEdits :many
+SELECT ed.id, ed.by_super_admin, ed.content_before, ed.created_at, u.username AS editor_username
+FROM entry_edits ed JOIN users u ON u.id = ed.editor_id
+WHERE ed.entry_id = $1 ORDER BY ed.created_at ASC;
+
+-- name: CountEntryEdits :one
+SELECT count(*)::int FROM entry_edits WHERE entry_id = $1;

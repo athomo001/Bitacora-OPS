@@ -1402,3 +1402,31 @@ func (q *Queries) UpdateChecklistTemplate(ctx context.Context, arg UpdateCheckli
 	)
 	return i, err
 }
+
+const getShiftCheckForEntry = `-- name: GetShiftCheckForEntry :one
+SELECT id, checklist_template_id, user_id, work_shift_id, check_type, check_date, has_red_services FROM shift_checks
+WHERE work_shift_id = $1 AND check_type = $2::checklist_check_type
+ORDER BY abs(extract(epoch FROM check_date - $3::timestamptz)) LIMIT 1
+`
+
+type GetShiftCheckForEntryParams struct {
+	WorkShiftID uuid.UUID          `json:"work_shift_id"`
+	CheckType   ChecklistCheckType `json:"check_type"`
+	At          pgtype.Timestamptz `json:"at"`
+}
+
+// El checklist que originó una entrada de bitácora: mismo turno y tipo, el más cercano en el tiempo.
+func (q *Queries) GetShiftCheckForEntry(ctx context.Context, arg GetShiftCheckForEntryParams) (ShiftCheck, error) {
+	row := q.db.QueryRow(ctx, getShiftCheckForEntry, arg.WorkShiftID, arg.CheckType, arg.At)
+	var i ShiftCheck
+	err := row.Scan(
+		&i.ID,
+		&i.ChecklistTemplateID,
+		&i.UserID,
+		&i.WorkShiftID,
+		&i.CheckType,
+		&i.CheckDate,
+		&i.HasRedServices,
+	)
+	return i, err
+}
